@@ -3,6 +3,22 @@
 {% block content %}
 <div class="mx-auto max-w-lg space-y-5 px-4 py-6">
 <section class="rounded-3xl border border-gray-800 bg-gray-900 p-6 text-center"><h1 class="text-lg font-black text-white">شحن رصيد المحفظة</h1><p class="mt-2 text-xs text-gray-400">اختر طريقة الدفع المناسبة ثم أرسل طلب الشحن للمراجعة.</p>{% if current_user %}<p class="mt-4 text-sm font-black text-cyan-400">رصيدك الحالي: ${{ current_user.balance_usd|money }}</p>{% endif %}</section>
+{% if current_user %}
+<section class="rounded-3xl border border-emerald-400/30 bg-gray-900 p-5 space-y-3">
+  <h2 class="text-base font-black text-emerald-300">⚡ شحن تلقائي عبر شام كاش</h2>
+  <p class="text-xs leading-6 text-gray-300">حوّل إلى حساب شام كاش المعتمد، ثم أدخل رقم العملية والمبلغ والعملة. يُضاف الرصيد فقط بعد التحقق من العملية، ولا يمكن استخدام رقم العملية مرتين.</p>
+  <div class="grid grid-cols-2 gap-2"><div class="rounded-xl border border-gray-800 bg-gray-950 p-3"><p class="text-[11px] text-gray-400">رصيد الدولار</p><p class="mt-1 text-lg font-black text-cyan-300">${{ current_user.balance_usd|money }}</p></div><div class="rounded-xl border border-gray-800 bg-gray-950 p-3"><p class="text-[11px] text-gray-400">رصيد الليرة السورية</p><p class="mt-1 text-lg font-black text-emerald-300">{{ current_user.balance_syp|money }} ل.س</p></div></div>
+  {% if shamcash_enabled %}
+  <form method="post" class="space-y-3">
+    <input type="hidden" name="deposit_mode" value="shamcash">
+    <label class="block text-xs text-gray-400">رقم عملية التحويل في شام كاش</label><input name="transaction_id" required inputmode="numeric" pattern="[0-9]{3,30}" maxlength="30" placeholder="أدخل رقم العملية فقط" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+    <label class="block text-xs text-gray-400">العملة التي حوّلت بها</label><select name="currency" required class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white"><option value="USD">دولار أمريكي (USD)</option><option value="SYP">ليرة سورية (SYP)</option></select>
+    <label class="block text-xs text-gray-400">المبلغ المحوّل</label><input type="number" name="amount" min="0.01" step="0.01" required placeholder="المبلغ كما يظهر في التحويل" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+    <button class="w-full rounded-xl bg-emerald-500 p-3 text-sm font-black text-gray-950">تحقق من التحويل واشحن رصيدي</button>
+  </form>
+  {% else %}<p class="rounded-xl border border-amber-400/20 bg-amber-500/10 p-3 text-xs text-amber-200">الشحن التلقائي غير مفعّل حالياً. يمكنك استخدام طرق الشحن اليدوية أدناه.</p>{% endif %}
+</section>
+{% endif %}
 {% if agents %}
 <section class="rounded-3xl border border-emerald-400/30 bg-gradient-to-br from-emerald-950 to-gray-900 p-5 space-y-3">
   <div class="flex items-center justify-between gap-2"><h2 class="text-base font-black text-emerald-300">🤝 وكلاء الشحن المعتمدون</h2><a href="/agents" class="text-[11px] font-bold text-emerald-200 underline">عرض الكل</a></div>

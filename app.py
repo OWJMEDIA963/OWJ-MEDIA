@@ -123,6 +123,7 @@ class User(db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(20), default='user')
     balance_usd = db.Column(db.Float, default=0.0)
+    balance_syp = db.Column(db.Float, default=0.0)
     loyalty_points = db.Column(db.Integer, default=0, nullable=False)
     referral_code = db.Column(db.String(20), unique=True, index=True, default='')
     referred_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True, index=True)
@@ -356,7 +357,19 @@ class DepositRequest(db.Model):
     status = db.Column(db.String(30), default='قيد المراجعة')
     rejection_reason = db.Column(db.String(500), default='')
     payment_method_name = db.Column(db.String(120), default='')
+    currency = db.Column(db.String(8), default='USD', nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    user = db.relationship('User')
+
+
+class ShamCashCredit(db.Model):
+    __tablename__ = 'shamcash_credit'
+    id = db.Column(db.Integer, primary_key=True)
+    transaction_id = db.Column(db.String(40), unique=True, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    amount = db.Column(db.Float, nullable=False)
+    currency = db.Column(db.String(8), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     user = db.relationship('User')
 
 
@@ -427,6 +440,19 @@ def get_site_setting(key, default=''):
         return row.value if row and row.value is not None else default
     except Exception:
         return default
+
+def set_site_setting(key, value):
+    row = SiteSetting.query.filter_by(key=key).first()
+    if row is None:
+        row = SiteSetting(key=key, value=str(value or ''))
+        db.session.add(row)
+    else:
+        row.value = str(value or '')
+
+
+def shamcash_api_key():
+    return reveal_api_key(get_site_setting('shamcash_api_key_enc', ''))
+
 
 
 class SocialRewardRequest(db.Model):
@@ -1476,6 +1502,56 @@ def deposit():
     payments = PaymentMethod.query.order_by(PaymentMethod.id.desc()).all()
     if request.method == 'POST':
         if not session.get('user_id'): return redirect(url_for('login'))
+        deposit_mode = request.form.get('deposit_mode', 'manual')
+        if deposit_mode == 'shamcash':
+            user = current_user()
+            if get_site_setting('shamcash_enabled', '0') != '1':
+                flash('الشحن التلقائي عبر شام كاش غير مفعّل حالياً.', 'error')
+                return redirect(url_for('deposit'))
+            api_key = shamcash_api_key()
+            account_address = get_site_setting('shamcash_account_address', '').strip()
+            tx_id = request.form.get('transaction_id', '').strip()
+            currency = request.form.get('currency', 'USD').upper().strip()
+            try: expected_amount = float(request.form.get('amount', '0'))
+            except (TypeError, ValueError): expected_amount = 0
+            if not api_key or not account_address:
+                flash('لم تكتمل إعدادات شام كاش لدى الإدارة.', 'error')
+                return redirect(url_for('deposit'))
+            if not tx_id.isdigit() or not (3 <= len(tx_id) <= 30) or currency not in ('USD','SYP') or expected_amount <= 0:
+                flash('تحقق من رقم العملية والمبلغ والعملة.', 'error')
+                return redirect(url_for('deposit'))
+            try:
+                response = requests.get('https://apisyria.com/api/v1', params={'resource':'shamcash','action':'find_tx','tx':tx_id,'account_address':account_address}, headers={'X-Api-Key':api_key,'Accept':'application/json'}, timeout=20)
+                payload = response.json()
+                data = payload.get('data') or {}
+                tx = data.get('transaction') or {}
+                if not response.ok or not payload.get('success') or not data.get('found'):
+                    flash('لم يتم العثور على عملية التحويل. تأكد من الرقم وانتظر قليلاً إذا كانت العملية حديثة.', 'error')
+                    return redirect(url_for('deposit'))
+                tx_currency = str(tx.get('currency','')).upper()
+                try: actual_amount = float(tx.get('amount', 0))
+                except (TypeError, ValueError): actual_amount = 0
+                tx_account = str(tx.get('account') or (data.get('account') or {}).get('account_address') or '').strip()
+                if tx_account != account_address or tx_currency != currency or abs(actual_amount - expected_amount) > 0.000001:
+                    flash('بيانات التحويل لا تطابق الحساب المستقبِل أو العملة أو المبلغ المدخل.', 'error')
+                    return redirect(url_for('deposit'))
+                credit = ShamCashCredit(transaction_id=tx_id, user_id=user.id, amount=actual_amount, currency=currency)
+                db.session.add(credit)
+                # Unique transaction_id prevents crediting the same transfer more than once.
+                if currency == 'USD': user.balance_usd = (user.balance_usd or 0) + actual_amount
+                else: user.balance_syp = (user.balance_syp or 0) + actual_amount
+                db.session.flush()
+                send_user_notification(user.id, 'تم شحن محفظتك تلقائياً', f'تمت إضافة {format_money(actual_amount)} {currency} إلى رصيدك عبر شام كاش.', url_for('deposit'))
+                db.session.commit()
+                flash(f'تم التحقق من التحويل وإضافة {format_money(actual_amount)} {currency} إلى محفظتك بنجاح.', 'success')
+            except Exception as exc:
+                db.session.rollback()
+                if 'shamcash_credit' in str(exc).lower() or 'unique' in str(exc).lower() or 'duplicate' in str(exc).lower():
+                    flash('رقم عملية التحويل مستخدم سابقاً ولا يمكن شحنه مرة أخرى.', 'error')
+                else:
+                    app.logger.exception('ShamCash deposit verification failed')
+                    flash('تعذر التحقق من العملية حالياً. لم تتم إضافة أي رصيد؛ حاول لاحقاً.', 'error')
+            return redirect(url_for('deposit'))
         try: amount = float(request.form.get('amount', '0'))
         except ValueError: amount = 0
         if amount <= 0:
@@ -1506,7 +1582,7 @@ def deposit():
             return redirect(url_for('deposit'))
     user = current_user() if session.get('user_id') else None
     my_deposits = DepositRequest.query.filter_by(user_id=user.id).order_by(DepositRequest.id.desc()).all() if user else []
-    return render_template('deposit.html', payments=payments, my_deposits=my_deposits, agents=Agent.query.order_by(Agent.id.desc()).all())
+    return render_template('deposit.html', payments=payments, my_deposits=my_deposits, agents=Agent.query.order_by(Agent.id.desc()).all(), shamcash_enabled=get_site_setting('shamcash_enabled','0') == '1')
 
 @app.route('/agents')
 def agents(): return render_template('agents.html', agents=Agent.query.order_by(Agent.id.desc()).all())
@@ -1894,6 +1970,46 @@ def update_site_settings():
     return redirect(url_for('admin') + '#site-appearance')
 
 
+@app.route('/admin/shamcash/settings', methods=['POST'])
+@admin_required
+def admin_shamcash_settings():
+    new_key = request.form.get('api_key', '').strip()
+    address = request.form.get('account_address', '').strip()
+    enabled = request.form.get('enabled') == '1'
+    if new_key:
+        set_site_setting('shamcash_api_key_enc', protect_api_key(new_key))
+    set_site_setting('shamcash_account_address', address)
+    set_site_setting('shamcash_enabled', '1' if enabled else '0')
+    db.session.commit()
+    flash('تم حفظ إعدادات شام كاش. المفتاح محفوظ مشفراً ولا يتم عرضه بعد الحفظ.', 'success')
+    return redirect(url_for('admin') + '#shamcash-settings')
+
+
+@app.route('/admin/shamcash/test', methods=['POST'])
+@admin_required
+def admin_shamcash_test():
+    key = shamcash_api_key()
+    address = get_site_setting('shamcash_account_address', '').strip()
+    if not key or not address:
+        flash('أدخل مفتاح API وعنوان حساب شام كاش واحفظهما أولاً.', 'error')
+        return redirect(url_for('admin') + '#shamcash-settings')
+    try:
+        response = requests.get('https://apisyria.com/api/v1', params={'resource':'accounts','action':'list'}, headers={'X-Api-Key': key, 'Accept':'application/json'}, timeout=15)
+        payload = response.json()
+        accounts = (payload.get('data') or {}).get('shamcash') or []
+        matched = any(str(item.get('account_address','')).strip() == address for item in accounts)
+        if response.ok and payload.get('success') and matched:
+            flash('نجح الاتصال وتم العثور على عنوان حساب شام كاش ضمن الحسابات المرتبطة.', 'success')
+        elif response.ok and payload.get('success'):
+            flash('الاتصال بالمفتاح ناجح، لكن عنوان الحساب المدخل غير موجود ضمن حسابات شام كاش المرتبطة. تحقق من account_address.', 'error')
+        else:
+            flash('فشل اختبار API SYRIA. تحقق من المفتاح وصلاحية الحساب ثم حاول مجدداً.', 'error')
+    except Exception:
+        app.logger.exception('ShamCash API connection test failed')
+        flash('تعذر الاتصال بـ API SYRIA حالياً. حاول لاحقاً.', 'error')
+    return redirect(url_for('admin') + '#shamcash-settings')
+
+
 @app.route('/admin')
 @admin_required
 def admin():
@@ -1902,7 +2018,7 @@ def admin():
     all_categories = Category.query.all()
     ordered_categories = sorted(all_categories, key=lambda item: (0 if item.parent_id is None else item.parent_id, item.sort_order or 0, item.id))
     links = SocialLink.query.all()
-    return render_template('admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0))
+    return render_template('admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), shamcash_configured=bool(shamcash_api_key()), shamcash_account_address=get_site_setting('shamcash_account_address',''), shamcash_enabled=get_site_setting('shamcash_enabled','0') == '1')
 
 
 @app.route('/admin/orders/status')
@@ -3193,6 +3309,18 @@ with app.app_context():
             db.session.execute(db.text("ALTER TABLE deposit_request ALTER COLUMN proof_image TYPE TEXT"))
         if 'payment_method_name' not in deposit_columns:
             db.session.execute(db.text("ALTER TABLE deposit_request ADD COLUMN payment_method_name VARCHAR(120) DEFAULT ''"))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+    # Safe additive migrations for independent SYP wallet and deposit currency.
+    try:
+        from sqlalchemy import inspect
+        user_columns = {column['name'] for column in inspect(db.engine).get_columns('user')}
+        if 'balance_syp' not in user_columns:
+            db.session.execute(db.text('ALTER TABLE "user" ADD COLUMN balance_syp FLOAT DEFAULT 0'))
+        deposit_columns = {column['name'] for column in inspect(db.engine).get_columns('deposit_request')}
+        if 'currency' not in deposit_columns:
+            db.session.execute(db.text("ALTER TABLE deposit_request ADD COLUMN currency VARCHAR(8) DEFAULT 'USD' NOT NULL"))
         db.session.commit()
     except Exception:
         db.session.rollback()

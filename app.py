@@ -1511,14 +1511,11 @@ def deposit():
             api_key = shamcash_api_key()
             account_address = get_site_setting('shamcash_account_address', '').strip()
             tx_id = request.form.get('transaction_id', '').strip()
-            currency = request.form.get('currency', 'USD').upper().strip()
-            try: expected_amount = float(request.form.get('amount', '0'))
-            except (TypeError, ValueError): expected_amount = 0
             if not api_key or not account_address:
                 flash('لم تكتمل إعدادات شام كاش لدى الإدارة.', 'error')
                 return redirect(url_for('deposit'))
-            if not tx_id.isdigit() or not (3 <= len(tx_id) <= 30) or currency not in ('USD','SYP') or expected_amount <= 0:
-                flash('تحقق من رقم العملية والمبلغ والعملة.', 'error')
+            if not tx_id.isdigit() or not (3 <= len(tx_id) <= 30):
+                flash('أدخل رقم عملية شام كاش فقط، من 3 إلى 30 رقماً.', 'error')
                 return redirect(url_for('deposit'))
             try:
                 response = requests.get('https://apisyria.com/api/v1', params={'resource':'shamcash','action':'find_tx','tx':tx_id,'account_address':account_address}, headers={'X-Api-Key':api_key,'Accept':'application/json'}, timeout=20)
@@ -1528,22 +1525,40 @@ def deposit():
                 if not response.ok or not payload.get('success') or not data.get('found'):
                     flash('لم يتم العثور على عملية التحويل. تأكد من الرقم وانتظر قليلاً إذا كانت العملية حديثة.', 'error')
                     return redirect(url_for('deposit'))
-                tx_currency = str(tx.get('currency','')).upper()
+                tx_currency = str(tx.get('currency') or '').upper().strip()
                 try: actual_amount = float(tx.get('amount', 0))
                 except (TypeError, ValueError): actual_amount = 0
-                tx_account = str(tx.get('account') or (data.get('account') or {}).get('account_address') or '').strip()
-                if tx_account != account_address or tx_currency != currency or abs(actual_amount - expected_amount) > 0.000001:
-                    flash('بيانات التحويل لا تطابق الحساب المستقبِل أو العملة أو المبلغ المدخل.', 'error')
+                # The API documentation exposes the receiver in transaction.account and/or data.account.account_address.
+                # Prefer the explicit account object, falling back to the transaction field.
+                api_account = str((data.get('account') or {}).get('account_address') or '').strip()
+                tx_account = str(tx.get('account') or '').strip()
+                if tx_currency not in ('USD', 'SYP') or actual_amount <= 0:
+                    flash('تم العثور على العملية، لكن العملة أو المبلغ المعاد من API SYRIA غير صالح.', 'error')
                     return redirect(url_for('deposit'))
-                credit = ShamCashCredit(transaction_id=tx_id, user_id=user.id, amount=actual_amount, currency=currency)
+                if api_account and api_account != account_address:
+                    flash('العملية مرتبطة بحساب مستقبِل مختلف عن الحساب المحدد في إعدادات المتجر.', 'error')
+                    return redirect(url_for('deposit'))
+                if tx_account and tx_account != account_address:
+                    flash('العملية لا تخص حساب شام كاش المستقبِل المحدد في إعدادات المتجر.', 'error')
+                    return redirect(url_for('deposit'))
+                # Wallet purchases use USD. SYP deposits are automatically converted at the fixed rate 156 SYP = 1 USD.
+                if tx_currency == 'SYP':
+                    credited_usd = round(actual_amount / 156.0, 2)
+                    conversion_note = f'تم تحويل {format_money(actual_amount)} ل.س إلى ${format_money(credited_usd)} بسعر 156 ل.س لكل دولار.'
+                else:
+                    credited_usd = round(actual_amount, 2)
+                    conversion_note = f'تمت إضافة ${format_money(credited_usd)} من تحويل بالدولار.'
+                if credited_usd <= 0:
+                    flash('مبلغ التحويل صغير جداً ولا ينتج عنه رصيد قابل للإضافة.', 'error')
+                    return redirect(url_for('deposit'))
+                credit = ShamCashCredit(transaction_id=tx_id, user_id=user.id, amount=credited_usd, currency='USD')
                 db.session.add(credit)
                 # Unique transaction_id prevents crediting the same transfer more than once.
-                if currency == 'USD': user.balance_usd = (user.balance_usd or 0) + actual_amount
-                else: user.balance_syp = (user.balance_syp or 0) + actual_amount
+                user.balance_usd = (user.balance_usd or 0) + credited_usd
                 db.session.flush()
-                send_user_notification(user.id, 'تم شحن محفظتك تلقائياً', f'تمت إضافة {format_money(actual_amount)} {currency} إلى رصيدك عبر شام كاش.', url_for('deposit'))
+                send_user_notification(user.id, 'تم شحن محفظتك تلقائياً', conversion_note, url_for('deposit'))
                 db.session.commit()
-                flash(f'تم التحقق من التحويل وإضافة {format_money(actual_amount)} {currency} إلى محفظتك بنجاح.', 'success')
+                flash(f'تم التحقق من التحويل وإضافة ${format_money(credited_usd)} إلى رصيد الدولار. {conversion_note}', 'success')
             except Exception as exc:
                 db.session.rollback()
                 if 'shamcash_credit' in str(exc).lower() or 'unique' in str(exc).lower() or 'duplicate' in str(exc).lower():

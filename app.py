@@ -1528,18 +1528,16 @@ def deposit():
                 tx_currency = str(tx.get('currency') or '').upper().strip()
                 try: actual_amount = float(tx.get('amount', 0))
                 except (TypeError, ValueError): actual_amount = 0
-                # The API documentation exposes the receiver in transaction.account and/or data.account.account_address.
-                # Prefer the explicit account object, falling back to the transaction field.
+                # find_tx is already scoped to the configured account_address.
+                # Validate the explicit response account when API SYRIA returns it.
+                # Do not reject based on transaction.account alone: some responses may
+                # populate that field differently from data.account.account_address.
                 api_account = str((data.get('account') or {}).get('account_address') or '').strip()
-                tx_account = str(tx.get('account') or '').strip()
                 if tx_currency not in ('USD', 'SYP') or actual_amount <= 0:
                     flash('تم العثور على العملية، لكن العملة أو المبلغ المعاد من API SYRIA غير صالح.', 'error')
                     return redirect(url_for('deposit'))
                 if api_account and api_account != account_address:
-                    flash('العملية مرتبطة بحساب مستقبِل مختلف عن الحساب المحدد في إعدادات المتجر.', 'error')
-                    return redirect(url_for('deposit'))
-                if tx_account and tx_account != account_address:
-                    flash('العملية لا تخص حساب شام كاش المستقبِل المحدد في إعدادات المتجر.', 'error')
+                    flash('العملية مرتبطة بحساب مستقبِل مختلف عن الحساب المحدد في إعدادات المتجر. راجع عنوان حساب المتجر في لوحة الإدارة.', 'error')
                     return redirect(url_for('deposit'))
                 # Wallet purchases use USD. SYP deposits are automatically converted at the fixed rate 156 SYP = 1 USD.
                 if tx_currency == 'SYP':

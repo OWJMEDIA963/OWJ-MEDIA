@@ -447,8 +447,7 @@ body.light-theme .ai-brand{color:#315b78!important}
                 <button onclick="toggleSidebar()" class="text-gray-300 p-2 bg-gray-800 rounded-xl">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
-                <a href="/" aria-label="YNOVA STORE - الصفحة الرئيسية" class="text-sm font-black text-white flex items-center gap-2">
-                    <img src="{{ url_for('static',filename='images/nova-mark.svg') }}" alt="شعار YNOVA STORE" class="w-9 h-9 sm:w-10 sm:h-10 object-contain rounded-xl shrink-0">
+                <a href="/" class="text-sm font-black text-white flex items-center gap-1.5">
                     <span>YNOVA STORE</span>
                     {% if current_user and current_user.is_verified %}
                     <svg class="w-4 h-4 text-cyan-400" fill="currentColor" viewBox="0 0 20 20"><path d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.25a.75.75 0 00-1.14-.976l-3.36 3.92-1.74-1.74a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.12-.08l4-4.5z"/></svg>

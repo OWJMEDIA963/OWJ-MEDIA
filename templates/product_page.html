@@ -12,7 +12,7 @@
 .product-price{font-size:19px;color:#5ee6bf;font-weight:900}
 .product-description{padding:0 14px 12px;font-size:12px;line-height:1.8;color:#d0dce9;white-space:pre-line;overflow-wrap:anywhere}
 .product-meta{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid rgba(148,163,184,.13);font-size:11px;color:#b7c7d8}
-.product-form{padding:14px;display:flex;flex-direction:column;gap:11px}
+.product-form{padding:clamp(14px,3vw,22px);display:flex;flex-direction:column;gap:15px;background:linear-gradient(180deg,rgba(12,27,45,.72),rgba(8,19,33,.35))}.product-field{padding:12px;border:1px solid rgba(125,177,211,.14);border-radius:14px;background:rgba(4,14,27,.42)}.product-field-number{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:7px;margin-left:7px;background:rgba(56,189,248,.13);color:#7dd3fc;font-size:10px}.product-label{font-size:12px;color:#dce9f5;margin-bottom:8px}.product-input{min-height:45px;border-color:#2a435d;border-radius:12px;font-size:13px}.product-submit{min-height:48px;border-radius:14px;font-size:14px;letter-spacing:.1px}
 .product-label{display:block;font-size:11px;font-weight:800;color:#c5d3e2;margin-bottom:5px}
 .product-input{width:100%;min-height:39px;box-sizing:border-box;background:#091322;border:1px solid #263d56;border-radius:11px;padding:9px 11px;color:#fff;font-size:12px;outline:none}
 .product-input:focus{border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.12)}
@@ -24,7 +24,7 @@
 .product-submit:disabled{opacity:.6;cursor:wait}
 .product-extra{margin:0 14px 14px;border:1px solid rgba(56,189,248,.17);border-radius:12px;padding:10px 12px;font-size:11px;color:#c4d6e8;line-height:1.8}
 .product-extra summary{font-weight:800;cursor:pointer;color:#8bdcf2}
-@media(max-width:420px){.product-page{padding:8px 9px 22px}.product-hero{grid-template-columns:86px minmax(0,1fr);gap:10px;padding:11px}.product-image{width:86px;border-radius:11px}.product-name{font-size:16px}.product-price{font-size:17px}.product-description{padding:0 11px 10px;font-size:11px}.product-meta{padding:9px 11px}.product-form{padding:11px;gap:9px}.product-input{min-height:36px}.product-price-box{padding:10px}.product-total strong{font-size:20px}}
+@media(max-width:420px){.product-page{padding:8px 9px 22px}.product-hero{grid-template-columns:86px minmax(0,1fr);gap:10px;padding:11px}.product-image{width:86px;border-radius:11px}.product-name{font-size:16px}.product-price{font-size:17px}.product-description{padding:0 11px 10px;font-size:11px}.product-meta{padding:9px 11px}.product-form{padding:11px;gap:10px}.product-field{padding:10px}.product-input{min-height:43px}.product-price-box{padding:10px}.product-total strong{font-size:20px}}
 </style>
 <div class="product-page" dir="rtl">
   <a class="product-back" href="{{ url_for('category_services', category_id=service.category_id) }}">← العودة إلى المنتجات</a>
@@ -48,10 +48,19 @@
     {% if service.is_available %}
     <form class="product-form" id="productOrderForm" method="POST" action="{{ url_for('place_order', service_id=service.id) }}">
       <div id="productValidation" role="alert" style="display:none;background:rgba(127,29,29,.3);border:1px solid rgba(248,113,113,.4);color:#fca5a5;padding:9px;border-radius:10px;font-size:11px;font-weight:800"></div>
-      <div>
-        <label class="product-label" for="productLink">{{ service.input_label or 'الرابط أو الآيدي' }}</label>
-        <input class="product-input" id="productLink" type="text" name="link" value="{{ pending_order.link|e if pending_order else '' }}" placeholder="أدخل البيانات المطلوبة هنا..." required autocomplete="off">
-      </div>
+      {% if has_custom_order_fields %}
+        {% for field_label in order_fields %}
+        <div class="product-field">
+          <label class="product-label" for="orderField{{ loop.index0 }}"><span class="product-field-number">{{ loop.index }}</span>{{ field_label }}</label>
+          <input class="product-input" id="orderField{{ loop.index0 }}" type="text" name="order_field_{{ loop.index0 }}" value="{{ pending_order.custom_fields.get('order_field_' ~ loop.index0, '')|e if pending_order and pending_order.custom_fields else '' }}" placeholder="اكتب {{ field_label }} هنا..." required autocomplete="off">
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="product-field">
+          <label class="product-label" for="productLink"><span class="product-field-number">1</span>{{ service.input_label or 'الرابط أو الآيدي' }}</label>
+          <input class="product-input" id="productLink" type="text" name="link" value="{{ pending_order.link|e if pending_order else '' }}" placeholder="أدخل البيانات المطلوبة هنا..." required autocomplete="off">
+        </div>
+      {% endif %}
       {% if service.service_type in ['smm', 'manual_quantity'] %}
       <div>
         <label class="product-label" for="productQuantity">الكمية (من {{ service.min_quantity or 1 }} إلى {{ service.max_quantity or 10000 }})</label>
@@ -101,7 +110,7 @@
  }
  function schedule(){clearTimeout(timer);couponValid=!(coupon&&coupon.value.trim());setBase();timer=setTimeout(preview,350)}
  if(quantity)quantity.addEventListener('input',schedule);if(coupon)coupon.addEventListener('input',schedule);if(coupon&&coupon.value.trim())preview();
- form.addEventListener('submit',function(e){const q=quantity?Number(quantity.value):1;const msg=document.getElementById('productValidation');let error='';if(!document.getElementById('productLink').value.trim())error='أدخل البيانات المطلوبة أولاً.';else if(quantity&&(!Number.isInteger(q)||q<minQty||q>maxQty))error='الكمية يجب أن تكون بين '+minQty+' و'+maxQty+'.';else if(coupon&&coupon.value.trim()&&!couponValid)error='تحقق من كود الخصم قبل تأكيد الطلب.';if(error){e.preventDefault();msg.textContent=error;msg.style.display='block';return}submit.disabled=true;submit.textContent='جارٍ إرسال الطلب…';});
+ form.addEventListener('submit',function(e){const q=quantity?Number(quantity.value):1;const msg=document.getElementById('productValidation');let error='';if(!Array.from(form.querySelectorAll('input[name^="order_field_"]')).every(el=>el.value.trim()) && form.querySelector('input[name^="order_field_"]'))error='أكمل جميع خانات البيانات المطلوبة.';else if(!form.querySelector('input[name^="order_field_"]') && !form.querySelector('#productLink')?.value.trim())error='أدخل البيانات المطلوبة أولاً.';else if(quantity&&(!Number.isInteger(q)||q<minQty||q>maxQty))error='الكمية يجب أن تكون بين '+minQty+' و'+maxQty+'.';else if(coupon&&coupon.value.trim()&&!couponValid)error='تحقق من كود الخصم قبل تأكيد الطلب.';if(error){e.preventDefault();msg.textContent=error;msg.style.display='block';return}submit.disabled=true;submit.textContent='جارٍ إرسال الطلب…';});
  setBase();
 })();
 </script>

@@ -1,5 +1,39 @@
 {% extends "base.html" %}
-{% block title %}{{ category.name }}{% endblock %}
+{% block title %}{{ category.name }}
+<style id="yn-category-mobile-refresh">
+@media(max-width:639px){
+ .owj-products-grid,.owj-subcategory-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+ .owj-service-card,.owj-subcategory-card{border-radius:15px!important;border:1px solid rgba(105,190,220,.24)!important;background:linear-gradient(160deg,#172b43 0%,#101b2c 100%)!important;box-shadow:0 7px 18px rgba(0,0,0,.2)!important}
+ .owj-service-media{aspect-ratio:1/1!important;background:#0c1728!important}
+ .owj-service-background{object-fit:contain!important;padding:7px!important}
+ .owj-service-content{padding:8px 5px 5px!important;gap:5px!important;min-height:0!important}
+ .owj-service-content h3{font-size:clamp(10px,2.9vw,12px)!important;line-height:1.4!important;min-height:2.8em!important}
+ .owj-service-price-strip{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:center!important;gap:3px 5px!important;min-height:31px!important;padding:4px 3px!important;border-radius:9px!important;font-size:clamp(10px,2.8vw,12px)!important}
+ .owj-price-value{font-size:clamp(12px,3.2vw,14px)!important;color:#7ee7df!important;font-weight:900!important}
+ .owj-service-card>div:last-child{padding:0 5px 6px!important}
+ .owj-service-card button{min-height:36px!important;padding:7px 2px!important;border-radius:10px!important;font-size:clamp(9px,2.5vw,11px)!important;line-height:1.25!important}
+ .owj-subcategory-card img{aspect-ratio:1/1!important;object-fit:contain!important;padding:7px!important;background:#0c1728!important}
+ .owj-subcategory-card>div{padding:7px 4px!important;font-size:clamp(10px,2.8vw,12px)!important}
+ .yn-order-overlay{align-items:center!important;justify-content:center!important;padding:12px!important}
+ .yn-order-sheet{width:min(100%,290px)!important;max-width:290px!important;max-height:78dvh!important;overflow-y:auto!important;overscroll-behavior:contain!important;border-radius:15px!important;padding:10px!important;border:1px solid rgba(56,189,248,.22)!important;box-shadow:0 12px 30px rgba(0,0,0,.48)!important;gap:7px!important}
+ .yn-order-sheet:before{content:none!important}
+ .yn-order-sheet>div:first-child{padding-bottom:8px!important}
+ #orderForm{display:flex!important;flex-direction:column!important;gap:6px!important}
+ #orderForm>div{margin:0!important}
+ #orderForm label{font-size:10px!important;margin-bottom:3px!important}
+ #orderForm input{min-height:31px!important;height:31px!important;padding:5px 8px!important;border-radius:9px!important;font-size:10px!important}
+ #orderForm #modalServiceDescription{padding:8px!important;line-height:1.5!important}
+ #orderForm .rounded-2xl.border.border-cyan-400\/20{padding:8px!important;border-radius:11px!important;gap:5px!important}
+ #modalTotal{font-size:19px!important;letter-spacing:0!important}
+ #modalSavingMessage,#orderForm .rounded-2xl.border.border-cyan-400\/20>p:last-child{display:none!important}
+ #orderForm button{min-height:32px!important;height:auto!important;padding:7px 8px!important;border-radius:9px!important;font-size:11px!important}
+ #orderExtraDetailsButton{min-height:28px!important;padding:5px!important;font-size:10px!important}
+ #serviceDetailsModal>div{max-height:88dvh!important;overflow-y:auto!important;border-radius:24px!important}
+}
+@media(min-width:640px){.yn-order-sheet{width:min(100%,310px)!important;max-width:310px!important;max-height:82vh!important;overflow-y:auto!important;padding:11px!important;gap:8px!important} #orderForm{gap:7px!important} #orderForm input{min-height:33px!important;height:33px!important;padding:6px 9px!important} #orderForm .rounded-2xl.border.border-cyan-400\/20{padding:9px!important;gap:6px!important} #modalTotal{font-size:21px!important} #orderForm button{min-height:34px!important;padding:8px!important}}
+</style>
+
+{% endblock %}
 {% block content %}
 <style>
 /* Store-style responsive cards: balanced image, readable details, no narrow single-column cards */
@@ -157,6 +191,33 @@
 /* Royal-blue category detail styling */
 .category-card,.service-card{background:#111c2e!important;border-color:#263b60!important;box-shadow:0 4px 14px rgba(0,0,0,.18)!important}
 </style>
+
+<style>
+/* Desktop category layout only. No mobile selectors are changed. */
+@media (min-width:1024px) {
+  .owj-products-grid {
+    grid-template-columns:repeat(auto-fill,minmax(230px,270px))!important;
+    justify-content:center!important;
+    gap:22px!important;
+    align-items:stretch!important;
+  }
+  .owj-service-card { border-radius:18px!important; }
+  .owj-service-media { aspect-ratio: 5/4!important; }
+  .owj-service-content { min-height:104px!important; padding:13px 14px 9px!important; }
+  .owj-service-content h3 { font-size:15px!important; }
+  .owj-service-card button { min-height:40px!important; font-size:13px!important; }
+  .owj-subcategory-grid {
+    grid-template-columns:repeat(auto-fill,minmax(210px,250px))!important;
+    justify-content:center!important;
+    gap:22px!important;
+  }
+  .max-w-7xl.mx-auto { max-width:1180px!important; }
+}
+@media (min-width:1440px) {
+  .owj-products-grid { grid-template-columns:repeat(auto-fill,minmax(240px,280px))!important; }
+  .owj-subcategory-grid { grid-template-columns:repeat(auto-fill,minmax(220px,260px))!important; }
+}
+</style>
 <div class="max-w-7xl mx-auto px-3 sm:px-5 py-5 sm:py-7 space-y-6">
     <div class="bg-gray-900 border border-gray-800 rounded-2xl py-3 px-4 text-center shadow">
         <h1 class="text-base sm:text-xl font-black text-white">{{ category.name }}</h1>
@@ -179,7 +240,11 @@
             <div class="owj-service-content">
                 <h3 class="text-[10px] sm:text-xs font-black text-white line-clamp-2 min-h-0 mb-0.5">{{ service.name }}</h3>
                 <div class="owj-service-price-strip" aria-label="السعر">
-                    <span class="owj-price-value">${{ (service.price_per_1000 or service.price if service.service_type in ['smm', 'smm_fixed', 'manual_quantity'] else service.price)|money }}</span>
+                    {% set public_price = (service.price_per_1000 or service.price if service.service_type in ['smm', 'manual_quantity'] else service.price) %}
+                    {% if current_user and current_user.is_trusted_merchant and (service.merchant_price or 0) > 0 %}
+                    <span class="text-[9px] sm:text-xs text-gray-400 line-through">${{ public_price|money }}</span>
+                    <span class="owj-price-value">${{ service.merchant_price|money }}</span>
+                    {% else %}<span class="owj-price-value">${{ public_price|money }}</span>{% endif %}
                 </div>
                 {% if not service.is_available %}
                 <span class="owj-unavailable-label">غير متوفرة</span>
@@ -188,7 +253,7 @@
 
             <div class="mt-1 sm:mt-2">
                 {% if service.is_available %}
-                <button type="button" class="js-open-order w-full bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-black py-1 sm:py-2 rounded-lg sm:rounded-xl text-[8px] sm:text-[10px] transition block shadow" data-service-id="{{ service.id }}" data-service-name="{{ service.name|e }}" data-service-price="{{ service.price_per_1000 if service.service_type in ['smm', 'smm_fixed', 'manual_quantity'] else service.price }}" data-service-type="{{ service.service_type|e }}" data-input-label="{{ service.input_label|e }}" data-min-quantity="{{ service.min_quantity }}" data-max-quantity="{{ service.max_quantity }}" data-service-description="{{ (service.description or '')|e }}" data-extra-details="{{ (service.extra_details or '')|e }}">
+                <button type="button" class="js-open-order w-full bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-black py-1 sm:py-2 rounded-lg sm:rounded-xl text-[8px] sm:text-[10px] transition block shadow" data-service-id="{{ service.id }}" data-service-name="{{ service.name|e }}" data-service-price="{{ service.merchant_price if current_user and current_user.is_trusted_merchant and (service.merchant_price or 0) > 0 else (service.price_per_1000 if service.service_type in ['smm', 'manual_quantity'] else service.price) }}" data-public-price="{{ service.price_per_1000 if service.service_type in ['smm', 'manual_quantity'] else service.price }}" data-merchant-price="{{ service.merchant_price or 0 }}" data-service-type="{{ service.service_type|e }}" data-input-label="{{ service.input_label|e }}" data-min-quantity="{{ service.min_quantity }}" data-max-quantity="{{ service.max_quantity }}" data-service-description="{{ (service.description or '')|e }}" data-extra-details="{{ (service.extra_details or '')|e }}">
                     اطلب الآن
                 </button>
                 {% else %}
@@ -204,8 +269,8 @@
 </div>
 
 <!-- نافذة الطلب المنبثقة مع تغبيش الخلفية (Modal) والتوجيه التلقائي لطلباتي -->
-<div id="orderModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center px-4">
-    <div class="bg-gray-900 border border-gray-800 rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+<div id="orderModal" role="dialog" aria-modal="true" aria-labelledby="modalServiceName" class="yn-order-overlay fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center px-4">
+    <div class="yn-order-sheet bg-gray-900 border border-gray-800 rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
         <div class="flex justify-between items-center border-b border-gray-800 pb-3">
             <h3 id="modalServiceName" class="text-xs font-black text-white"></h3>
             <button onclick="closeOrderModal()" class="text-gray-400 hover:text-white p-1">
@@ -215,7 +280,7 @@
 
         <div id="modalServiceDescription" class="hidden rounded-xl border border-red-500/50 bg-red-950/40 p-3 text-xs leading-6 text-red-300 font-bold whitespace-pre-line"></div>
 
-        <form id="orderForm" method="POST" class="space-y-3">
+        <form id="orderForm" method="POST" class="space-y-4">
             <div id="orderValidationMessage" role="alert" aria-live="polite" class="hidden rounded-xl border border-red-500/50 bg-red-950/50 p-3 text-xs font-black leading-6 text-red-300"></div>
             <div class="space-y-1">
                 <label id="modalInputLabel" class="block text-[11px] font-bold text-gray-300"></label>
@@ -227,12 +292,23 @@
                 <input type="number" id="modalQuantity" name="quantity" value="10" min="1" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-3 py-2.5 text-xs text-white outline-none" oninput="calcTotal()">
             </div>
 
-            <div class="bg-gray-950 p-3 rounded-2xl border border-gray-800 flex justify-between items-center text-xs">
-                <span class="text-gray-400 font-bold">التكلفة:</span>
-                <span id="modalTotal" class="text-cyan-400 font-black">$0.00</span>
+            <div id="couponEntryArea" class="space-y-1" {% if current_user and current_user.is_trusted_merchant %}hidden{% endif %}>
+                <label class="block text-[11px] font-bold text-gray-300">كود خصم (اختياري)</label>
+                <input type="text" id="modalCouponCode" name="coupon_code" maxlength="40" autocomplete="off" placeholder="أدخل كود الخصم" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-3 py-2.5 text-xs text-white uppercase">
+                <div id="couponPreviewStatus" aria-live="polite" class="hidden rounded-xl border p-2.5 text-[11px] font-bold"></div>
+            </div>
+            <div id="merchantAutoDiscount" class="space-y-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-bold text-emerald-300" {% if not current_user or not current_user.is_trusted_merchant %}hidden{% endif %}>
+                <div class="flex justify-between gap-2"><span>خصم التاجر التلقائي</span><span id="merchantDiscountAmount">$0.00</span></div>
+                <div class="text-[10px] text-emerald-200/80">يُطبّق تلقائياً على هذا المنتج ولا يحتاج إلى كود خصم.</div>
             </div>
 
-            <button type="submit" class="w-full bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-black py-2.5 rounded-2xl text-xs shadow-xl transition">
+            <div class="rounded-2xl border border-cyan-400/20 bg-slate-950/90 p-4 space-y-3 text-xs shadow-inner">
+                <div class="flex justify-between"><span class="text-gray-400">السعر الأصلي:</span><span id="modalOriginalTotal" class="text-gray-300 font-bold">$0.00</span></div>
+                <div class="flex justify-between"><span class="text-gray-400">قيمة الخصم:</span><span id="modalDiscount" class="text-emerald-300 font-bold">$0.00</span></div>
+                <div class="flex flex-wrap justify-between items-center gap-1 border-t border-cyan-400/20 pt-2"><span class="text-white font-black text-xs">السعر النهائي</span><span id="modalTotal" aria-live="polite" class="text-emerald-300 font-black text-xl tracking-wide">$0.00</span></div><span id="modalSavingMessage" class="hidden" aria-hidden="true"></span>
+            </div>
+
+            <button type="submit" class="yn-confirm-order w-full bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black py-3.5 rounded-2xl text-sm shadow-xl shadow-emerald-500/10 transition">
                 تأكيد وإرسال الطلب
             </button>
             <button type="button" id="orderExtraDetailsButton" class="w-full rounded-2xl border border-cyan-400/70 bg-slate-800 hover:bg-slate-700 py-2.5 text-xs font-black text-cyan-200 transition">تفاصيل أكثر</button>
@@ -241,7 +317,7 @@
 </div>
 
 <div id="serviceDetailsModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-[60] hidden flex items-center justify-center px-4" role="dialog" aria-modal="true" aria-labelledby="serviceDetailsTitle">
-    <div class="bg-gray-900 border border-cyan-500/40 rounded-3xl p-5 sm:p-6 w-full max-w-sm space-y-4 shadow-2xl">
+    <div class="bg-gradient-to-b from-slate-900 to-gray-950 border border-cyan-400/30 rounded-3xl p-5 sm:p-6 w-full max-w-md space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
         <div class="flex justify-between items-center border-b border-gray-800 pb-3 gap-3">
             <h3 id="serviceDetailsTitle" class="text-sm font-black text-white">تفاصيل المنتج</h3>
             <button type="button" onclick="closeServiceDetails()" class="text-gray-400 hover:text-white p-1" aria-label="إغلاق التفاصيل">✕</button>
@@ -253,9 +329,14 @@
 
 <script>
     let currentPrice = 0;
+    let currentPublicPrice = 0;
+    let currentServiceId = null;
+    let isMerchantAccount = {{ 'true' if current_user and current_user.is_trusted_merchant else 'false' }};
     let currentType = '';
     let currentMinQuantity = 1;
     let currentMaxQuantity = 10000;
+    let couponIsValid = true;
+    let couponPreviewTimer = null;
 
     function showOrderValidation(message) {
         const box = document.getElementById('orderValidationMessage');
@@ -268,7 +349,9 @@
         box.classList.add('hidden');
     }
 
-    function openOrderModal(id, name, price, type, label, minQty, maxQty, description, extraDetails) {
+    function openOrderModal(id, name, price, publicPrice, merchantPrice, type, label, minQty, maxQty, description, extraDetails) {
+        currentServiceId = id;
+        currentPublicPrice = Number.parseFloat(publicPrice) || Number.parseFloat(price) || 0;
         currentPrice = Number.parseFloat(price) || 0;
         currentType = type || '';
         currentMinQuantity = Number.parseInt(minQty, 10) || 1;
@@ -286,16 +369,20 @@
 
         const qtyContainer = document.getElementById('quantityContainer');
         const quantityInput = document.getElementById('modalQuantity');
+        document.getElementById('modalCouponCode').value = '';
+        couponIsValid = true;
+        document.getElementById('couponPreviewStatus').classList.add('hidden');
+        document.getElementById('couponEntryArea').classList.toggle('hidden', isMerchantAccount);
+        document.getElementById('merchantAutoDiscount').classList.toggle('hidden', !isMerchantAccount);
         if (currentType === 'smm' || currentType === 'manual_quantity') {
             qtyContainer.classList.remove('hidden');
             quantityInput.min = String(currentMinQuantity);
             quantityInput.max = String(currentMaxQuantity);
             quantityInput.value = currentMinQuantity;
-            document.getElementById('modalTotal').textContent = '$' + ((currentPrice / 1000) * Number(quantityInput.value)).toFixed(2).replace(/\.?0+$/,'');
         } else {
             qtyContainer.classList.add('hidden');
-            document.getElementById('modalTotal').textContent = '$' + currentPrice.toFixed(2).replace(/\.?0+$/,'');
         }
+        updateBasePriceDisplay();
         document.getElementById('orderModal').classList.remove('hidden');
         document.body.classList.add('overflow-hidden');
     }
@@ -304,17 +391,7 @@
         button.addEventListener('click', function(event) {
             event.preventDefault();
             event.stopPropagation();
-            openOrderModal(
-                button.dataset.serviceId,
-                button.dataset.serviceName,
-                button.dataset.servicePrice,
-                button.dataset.serviceType,
-                button.dataset.inputLabel,
-                button.dataset.minQuantity,
-                button.dataset.maxQuantity,
-                button.dataset.serviceDescription,
-                button.dataset.extraDetails
-            );
+            window.location.href = '/product/' + encodeURIComponent(button.dataset.serviceId);
         });
     });
 
@@ -342,6 +419,13 @@
     document.querySelector('#orderForm input[name="link"]').addEventListener('input', clearOrderValidation);
     document.getElementById('orderForm').addEventListener('submit', function(event) {
         clearOrderValidation();
+        const enteredCoupon = document.getElementById('modalCouponCode').value.trim();
+        if (enteredCoupon && !couponIsValid) {
+            event.preventDefault();
+            showOrderValidation('كود الخصم غير صالح. صحّح الكود أو احذفه قبل تأكيد الطلب.');
+            document.getElementById('modalCouponCode').focus();
+            return;
+        }
         if (currentType === 'smm' || currentType === 'manual_quantity') {
             const quantity = Number.parseInt(document.getElementById('modalQuantity').value, 10) || 0;
             if (quantity < currentMinQuantity) {
@@ -358,11 +442,75 @@
         }
     });
 
-    function calcTotal() {
+    function moneyText(value) { return '$' + (Number(value || 0)).toFixed(2); }
+    function currentBaseTotal() {
         if (currentType === 'smm' || currentType === 'manual_quantity') {
             const qty = Number.parseFloat(document.getElementById('modalQuantity').value) || 0;
-            document.getElementById('modalTotal').textContent = '$' + ((currentPrice / 1000) * qty).toFixed(2).replace(/\.?0+$/,'');
+            return (currentPrice / 1000) * qty;
         }
+        return currentPrice;
+    }
+    function updateBasePriceDisplay() {
+        const total = currentBaseTotal();
+        const publicTotal = (currentType === 'smm' || currentType === 'manual_quantity') ? (currentPublicPrice / 1000) * (Number.parseFloat(document.getElementById('modalQuantity').value) || 0) : currentPublicPrice;
+        document.getElementById('modalOriginalTotal').textContent = moneyText(isMerchantAccount ? publicTotal : total);
+        if (isMerchantAccount) document.getElementById('merchantDiscountAmount').textContent = '-' + moneyText(Math.max(0, publicTotal - total));
+        document.getElementById('modalDiscount').textContent = moneyText(0);
+        document.getElementById('modalTotal').textContent = moneyText(total);
+        document.getElementById('modalSavingMessage').textContent = isMerchantAccount ? ('وفّرت ' + moneyText(Math.max(0, publicTotal - total)) + ' مقارنة بسعر الزبون العادي.') : 'أدخل كود خصم لمعرفة مقدار التوفير.';
+    }
+    function showCouponStatus(message, valid) {
+        const box = document.getElementById('couponPreviewStatus');
+        box.textContent = message;
+        box.className = 'rounded-xl border p-2.5 text-[11px] font-bold ' +
+            (valid ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/30 bg-rose-500/10 text-rose-300');
+    }
+    async function previewCoupon() {
+        const code = document.getElementById('modalCouponCode').value.trim().toUpperCase();
+        const status = document.getElementById('couponPreviewStatus');
+        if (!code) {
+            status.classList.add('hidden');
+            couponIsValid = true;
+            updateBasePriceDisplay();
+            return;
+        }
+        showCouponStatus('جارٍ التحقق من الكود...', true);
+        try {
+            const body = new URLSearchParams({coupon_code: code, quantity: document.getElementById('modalQuantity').value || '1'});
+            const response = await fetch('/coupon/preview/' + encodeURIComponent(currentServiceId), {
+                method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body
+            });
+            const data = await response.json();
+            couponIsValid = !!data.valid;
+            if (!data.valid) {
+                updateBasePriceDisplay();
+                showCouponStatus(data.message || 'كود الخصم غير صالح.', false);
+                return;
+            }
+            document.getElementById('modalOriginalTotal').textContent = moneyText(data.base);
+            document.getElementById('modalDiscount').textContent = '-' + moneyText(data.discount);
+            document.getElementById('modalTotal').textContent = moneyText(data.total);
+            document.getElementById('modalSavingMessage').textContent = data.saving_message || ('وفّرت ' + moneyText(data.discount) + ' على هذا الطلب.');
+            showCouponStatus(data.message, true);
+        } catch (error) {
+            couponIsValid = false;
+            updateBasePriceDisplay();
+            showCouponStatus('تعذر التحقق حالياً. حاول مرة أخرى قبل تأكيد الطلب.', false);
+        }
+    }
+    function scheduleCouponPreview() {
+        clearTimeout(couponPreviewTimer);
+        couponIsValid = false;
+        couponPreviewTimer = setTimeout(previewCoupon, 350);
+    }
+    document.getElementById('modalCouponCode').addEventListener('input', scheduleCouponPreview);
+    document.getElementById('modalQuantity').addEventListener('input', function() {
+        updateBasePriceDisplay();
+        if (document.getElementById('modalCouponCode').value.trim()) scheduleCouponPreview();
+    });
+    function calcTotal() {
+        updateBasePriceDisplay();
+        if (document.getElementById('modalCouponCode').value.trim()) scheduleCouponPreview();
     }
 
     document.getElementById('orderModal').addEventListener('click', function(event) {

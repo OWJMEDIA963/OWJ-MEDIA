@@ -15,6 +15,8 @@ import shutil
 import posixpath
 import hashlib
 import requests
+import secrets
+import re
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
 from functools import wraps
@@ -130,6 +132,8 @@ class User(db.Model):
     is_verified = db.Column(db.Boolean, default=False)
     is_trusted_merchant = db.Column(db.Boolean, default=False)
     is_banned = db.Column(db.Boolean, default=False)
+    # Firebase identity is additive; legacy username/password accounts remain unchanged.
+    firebase_uid = db.Column(db.String(128), nullable=True)
     ban_reason = db.Column(db.String(500), default='')
     ban_appeal = db.Column(db.Text, default='')
     appeal_status = db.Column(db.String(30), default='')
@@ -224,7 +228,7 @@ class Service(db.Model):
     min_quantity = db.Column(db.Integer, default=10)
     max_quantity = db.Column(db.Integer, default=10000)
     input_label = db.Column(db.String(180), default='الرابط أو الآيدي')
-    input_label2 = db.Column(db.String(180), default='')
+    order_fields = db.Column(db.Text, default='[]')
     service_type = db.Column(db.String(20), default='manual')
     api_provider_id = db.Column(db.Integer, db.ForeignKey('smm_provider.id'), nullable=True)
     api_service_id = db.Column(db.String(80), default='')
@@ -535,7 +539,8 @@ def login_required(fn):
                         'service_id': int(kwargs.get('service_id')),
                         'link': (request.form.get('link') or '')[:1000],
                         'quantity': (request.form.get('quantity') or '')[:20],
-                        'coupon_code': (request.form.get('coupon_code') or '')[:40]
+                        'coupon_code': (request.form.get('coupon_code') or '')[:40],
+                        'custom_fields': {k: (v or '')[:500] for k, v in request.form.items() if k.startswith('order_field_')}
                     }
                 except (TypeError, ValueError):
                     session.pop('pending_order', None)
@@ -768,7 +773,119 @@ def product_page(service_id):
         session.pop('pending_order', None)
     else:
         pending_order = None
-    return render_template('product_page.html', service=service, pending_order=pending_order)
+    try:
+        order_fields = json.loads(service.order_fields or '[]')
+        if not isinstance(order_fields, list): order_fields = []
+    except (TypeError, ValueError):
+        order_fields = []
+    order_fields = [str(x).strip() for x in order_fields if str(x).strip()][:5]
+    has_custom_order_fields = bool(order_fields)
+    if not order_fields:
+        order_fields = [service.input_label or 'الرابط أو الآيدي']
+    return render_template('product_page.html', service=service, pending_order=pending_order, order_fields=order_fields, has_custom_order_fields=has_custom_order_fields)
+
+def _firebase_admin_auth():
+    """Return Firebase Admin auth, initialized only from server-side credentials."""
+    import firebase_admin
+    from firebase_admin import auth as firebase_auth, credentials
+    try:
+        firebase_admin.get_app()
+    except ValueError:
+        service_json = os.environ.get('FIREBASE_SERVICE_ACCOUNT_JSON', '').strip()
+        credentials_path = os.environ.get('GOOGLE_APPLICATION_CREDENTIALS', '').strip()
+        if service_json:
+            try:
+                service_data = json.loads(service_json)
+            except (TypeError, ValueError):
+                raise RuntimeError('إعداد بيانات Firebase على الخادم غير صالح.')
+            cred = credentials.Certificate(service_data)
+        elif credentials_path and os.path.isfile(credentials_path):
+            cred = credentials.Certificate(credentials_path)
+        else:
+            raise RuntimeError('لم يتم إعداد بيانات Firebase Admin على الخادم بعد.')
+        firebase_admin.initialize_app(cred, {'projectId': 'nova-store-309d6'})
+    return firebase_auth
+
+
+def _safe_local_next(value):
+    value = (value or '').strip()
+    if value.startswith('/') and not value.startswith('//') and not urlparse(value).netloc:
+        return value
+    return url_for('index')
+
+
+@app.route('/auth/google', methods=['POST'])
+def google_auth():
+    """Verify Firebase ID token, then link/create a least-privilege local account."""
+    payload = request.get_json(silent=True) or {}
+    id_token = (payload.get('idToken') or '').strip()
+    if not id_token or len(id_token) > 12000:
+        return jsonify(ok=False, message='تعذر التحقق من جلسة Google. حاول مرة أخرى.'), 400
+    try:
+        firebase_auth = _firebase_admin_auth()
+        claims = firebase_auth.verify_id_token(id_token, check_revoked=True)
+    except RuntimeError as exc:
+        return jsonify(ok=False, message=str(exc)), 503
+    except ImportError:
+        return jsonify(ok=False, message='مكتبة Firebase Admin غير مثبتة على الخادم. أعد نشر المتطلبات.'), 503
+    except Exception:
+        # Do not log or return the token or provider exception details.
+        app.logger.warning('Firebase ID token verification failed')
+        return jsonify(ok=False, message='تعذر التحقق من حساب Google. أعد المحاولة.'), 401
+
+    uid = str(claims.get('uid') or '').strip()
+    email = str(claims.get('email') or '').strip().lower()
+    email_verified = claims.get('email_verified') is True
+    display_name = str(claims.get('name') or '').strip()[:120]
+    if not uid or not email or not email_verified:
+        return jsonify(ok=False, message='يجب استخدام حساب Google ببريد إلكتروني موثّق.'), 403
+
+    try:
+        user = User.query.filter_by(firebase_uid=uid).first()
+        if not user:
+            # Link to one existing account only after Firebase verifies ownership of the email.
+            matches = User.query.filter(db.func.lower(User.email) == email).order_by(User.id.asc()).all()
+            if len(matches) > 1:
+                return jsonify(ok=False, message='يوجد أكثر من حساب قديم بهذا البريد. يرجى التواصل مع الدعم لربط الحساب بأمان.'), 409
+            if len(matches) == 1:
+                user = matches[0]
+                if user.firebase_uid and user.firebase_uid != uid:
+                    return jsonify(ok=False, message='هذا البريد مرتبط مسبقاً بحساب Google آخر. تواصل مع الدعم.'), 409
+                # Privileged accounts must first be linked through a separately authenticated
+                # existing session/support flow; matching email alone must not grant staff access.
+                if not user.firebase_uid and (user.role in ('admin', 'employee', 'merchant') or user.is_trusted_merchant):
+                    return jsonify(ok=False, message='لأمان الحسابات ذات الصلاحيات، يرجى تسجيل الدخول بالطريقة القديمة والتواصل مع الدعم لربط Google.'), 409
+                user.firebase_uid = uid
+                # Do not change username, password, role, balance, points, or any historical records.
+            else:
+                base = re.sub(r'[^a-z0-9_]', '', email.split('@', 1)[0].lower())[:48] or 'googleuser'
+                username = 'g_' + base
+                suffix = 1
+                while User.query.filter_by(username=username).first():
+                    suffix += 1
+                    username = ('g_' + base[:max(1, 58-len(str(suffix)))] + str(suffix))[:80]
+                user = User(username=username, full_name=display_name or email.split('@', 1)[0],
+                            email=email, role='user', firebase_uid=uid)
+                user.set_password(secrets.token_urlsafe(48))
+                ensure_referral_code(user)
+                db.session.add(user)
+                db.session.flush()
+                notify_admins('تسجيل حساب جديد عبر Google', f'تم إنشاء حساب جديد باسم {user.username} ومعرّفه #{user.id}.', url_for('admin_accounts', account_id=user.id))
+
+        if user.is_banned:
+            db.session.commit()
+            return jsonify(ok=False, message='هذا الحساب موقوف حالياً.', redirect=url_for('banned_account', user_id=user.id)), 403
+        db.session.commit()
+        # Rotate the signed session contents to avoid carrying pre-authentication state.
+        session.clear()
+        session.permanent = True
+        session['user_id'] = user.id
+        return jsonify(ok=True, redirect=_safe_local_next(payload.get('next')))
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('Google account sign-in could not be completed')
+        return jsonify(ok=False, message='حدث خطأ أثناء ربط الحساب. لم يتم حذف أو تعديل بياناتك، حاول لاحقاً.'), 500
+
 
 @app.route('/login', methods=['GET','POST'])
 def login():
@@ -817,7 +934,8 @@ def register():
 
 @app.route('/logout')
 def logout():
-    session.clear(); return redirect(url_for('index'))
+    session.clear()
+    return render_template('logout.html')
 
 @app.route('/site-lock', methods=['GET'])
 def site_lock():
@@ -1367,15 +1485,22 @@ def place_order(service_id):
     user = current_user()
     if not service.is_available:
         flash('هذه الخدمة غير متوفرة حالياً.', 'error'); return redirect(url_for('product_page', service_id=service.id))
-    link = request.form.get('link','').strip()
-    link2 = request.form.get('link2','').strip()
-    if service.input_label2 and service.service_type in ('manual', 'manual_quantity'):
-        if not link2:
-            flash('أكمل الحقل الثاني المطلوب: ' + service.input_label2, 'error')
+    try:
+        configured_fields = json.loads(service.order_fields or '[]')
+        if not isinstance(configured_fields, list): configured_fields = []
+    except (TypeError, ValueError):
+        configured_fields = []
+    configured_fields = [str(x).strip() for x in configured_fields if str(x).strip()][:5]
+    if configured_fields:
+        submitted_fields = [(label, (request.form.get(f'order_field_{i}') or '').strip()) for i, label in enumerate(configured_fields)]
+        missing_fields = [label for label, value in submitted_fields if not value]
+        if missing_fields:
+            flash('يرجى تعبئة جميع الخانات المطلوبة: ' + '، '.join(missing_fields), 'error')
             return redirect(url_for('product_page', service_id=service.id))
-        # Keep both values together in the existing order field so old order/admin screens remain compatible.
-        link = f'{service.input_label}: {link}\n{service.input_label2}: {link2}'
-    if service.service_type in ('manual', 'smm_fixed'):
+        link = '\\n'.join(f'{label}: {value}' for label, value in submitted_fields)[:1000]
+    else:
+        link = request.form.get('link','').strip()
+    if service.service_type in ('manual', 'smm_fixed'): 
         # manual أو API بسعر ثابت لكل طلب: لا توجد كمية يحددها العميل.
         quantity = 1
         if not link:
@@ -2635,7 +2760,11 @@ def add_service():
     if not cat:
         flash('القسم المحدد غير موجود.', 'error'); return redirect(url_for('admin'))
     if category_image: cat.image_url = category_image
-    price=request.form.get('price_per_1000',type=float) or 0
+    try:
+        price = float(request.form.get('price_per_1000') or 0)
+    except (TypeError, ValueError):
+        flash('أدخل سعراً صحيحاً للمنتج.', 'error')
+        return redirect(url_for('admin'))
     typ=request.form.get('service_type','manual')
     if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed'): typ = 'manual'
     minimum = request.form.get('min_quantity',type=int) or 1
@@ -2648,17 +2777,14 @@ def add_service():
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
-    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=request.form.get('input_label','الرابط أو الآيدي').strip(), input_label2=request.form.get('input_label2','').strip(), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
+    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=request.form.get('input_label','الرابط أو الآيدي').strip(), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
         db.session.add(service)
         db.session.commit()
     except Exception:
         db.session.rollback()
-        app.logger.exception('Failed to add service from admin form')
-        message = 'تعذرت إضافة المنتج. تحقق من البيانات وحاول مرة أخرى.'
-        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.accept_mimetypes.best == 'application/json':
-            return jsonify(ok=False, message=message), 400
-        flash(message, 'error')
+        app.logger.exception('Failed to add store service')
+        flash('تعذر إضافة المنتج بسبب خطأ في البيانات أو قاعدة البيانات. تحقق من الحقول وحاول مجدداً.', 'error')
         return redirect(url_for('admin'))
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.accept_mimetypes.best == 'application/json':
         return jsonify(ok=True, message='تمت إضافة المنتج بنجاح.', service_id=service.id)
@@ -2707,7 +2833,8 @@ def update_service(service_id):
     service.min_quantity = minimum if typ in ('smm', 'manual_quantity') else 1
     service.max_quantity = maximum if typ in ('smm', 'manual_quantity') else 1
     service.input_label = request.form.get('input_label', 'الرابط أو الآيدي').strip()
-    service.input_label2 = request.form.get('input_label2', '').strip()
+    if 'order_fields' in request.form:
+        service.order_fields = json.dumps([x.strip() for x in request.form.get('order_fields', '').splitlines() if x.strip()][:5], ensure_ascii=False)
     service.service_type = typ
     service.api_provider_id = provider_id
     service.api_service_id = api_service_id
@@ -3082,6 +3209,9 @@ with app.app_context():
     try:
         from sqlalchemy import inspect
         user_columns = {column['name'] for column in inspect(db.engine).get_columns('user')}
+        if 'firebase_uid' not in user_columns:
+            db.session.execute(db.text('ALTER TABLE "user" ADD COLUMN firebase_uid VARCHAR(128)'))
+        db.session.execute(db.text('CREATE UNIQUE INDEX IF NOT EXISTS uq_user_firebase_uid_idx ON "user" (firebase_uid)'))
         if 'loyalty_points' not in user_columns:
             db.session.execute(db.text('ALTER TABLE "user" ADD COLUMN loyalty_points INTEGER NOT NULL DEFAULT 0'))
         if 'referral_code' not in user_columns:
@@ -3152,15 +3282,22 @@ with app.app_context():
         db.session.commit()
     except Exception:
         db.session.rollback()
+    # Safe additive migration: configurable customer order fields.
+    try:
+        from sqlalchemy import inspect
+        service_columns = {column['name'] for column in inspect(db.engine).get_columns('service')}
+        if 'order_fields' not in service_columns:
+            db.session.execute(db.text("ALTER TABLE service ADD COLUMN order_fields TEXT DEFAULT '[]'"))
+            db.session.commit()
+    except Exception:
+        db.session.rollback()
     # Safe additive migration: admin-editable product start-time label.
     try:
         from sqlalchemy import inspect
         service_columns = {column['name'] for column in inspect(db.engine).get_columns('service')}
-        if 'input_label2' not in service_columns:
-            db.session.execute(db.text("ALTER TABLE service ADD COLUMN input_label2 VARCHAR(180) NOT NULL DEFAULT ''"))
         if 'start_time' not in service_columns:
             db.session.execute(db.text("ALTER TABLE service ADD COLUMN start_time VARCHAR(180) DEFAULT ''"))
-        db.session.commit()
+            db.session.commit()
     except Exception:
         db.session.rollback()
     # YNOVA STORE: additive product ordering migration; existing data and product dimensions stay untouched.

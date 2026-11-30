@@ -1,20 +1,232 @@
-{% extends "base.html" %}{% block title %}حسابي الشخصي{% endblock %}
+{% extends "base.html" %}
+{% block title %}حسابي الشخصي | YNOVA STORE{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-lg px-4 py-6"><div class="rounded-3xl border border-gray-800 bg-gray-900 p-6">
-<div class="mb-6 flex items-center gap-4"><div class="flex h-16 w-16 items-center justify-center rounded-full border border-cyan-400/30 bg-gray-950 text-cyan-300"><svg class="h-10 w-10" viewBox="0 0 24 24" fill="currentColor" aria-label="صورة شخص"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z"/></svg></div><div><div class="flex flex-wrap items-center gap-2"><h1 class="text-lg font-black text-white">{{ user.full_name or user.username }}</h1>{% if user.is_verified %}<span title="حساب موثق" class="inline-flex items-center justify-center rounded-full bg-blue-500 px-2 py-1 text-xs font-black text-white">✓ موثّق</span>{% endif %}{% if user.is_trusted_merchant %}<span class="rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-1 text-xs font-black text-amber-300">تاجر موثوق</span>{% endif %}</div><p class="mt-1 text-xs text-gray-400">@{{ user.username }} · الحساب #{{ user.id }}</p></div></div>
-<div class="mb-5 rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-4"><p class="text-xs text-gray-400">رصيد المحفظة</p><p class="mt-1 text-2xl font-black text-cyan-400">${{ user.balance_usd|money }}</p></div>
-<form method="post" class="space-y-3"><label class="block text-xs text-gray-400">الاسم الكامل</label><input name="full_name" value="{{ user.full_name }}" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><label class="block text-xs text-gray-400">البريد الإلكتروني</label><input name="email" type="email" value="{{ user.email }}" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><label class="block text-xs text-gray-400">الهاتف</label><input name="phone" value="{{ user.phone }}" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><button class="w-full rounded-xl bg-cyan-500 p-3 text-xs font-black text-gray-950">حفظ التعديلات</button></form>
+<style>
+/* Account page: clear, consistent tap targets while keeping every existing action intact. */
+.profile-panel { border-radius: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.16); }
+.profile-panel > summary {
+  min-height: 62px; width:100%; border-radius: 14px; background: rgba(15,23,42,.82);
+  border:1px solid rgba(148,163,184,.14); cursor:pointer; user-select:none;
+  transition: background .18s ease, border-color .18s ease, transform .16s ease;
+}
+.profile-panel[open] > summary { background: rgba(30,41,59,.95); border-color:rgba(96,165,250,.35); border-radius: 14px 14px 0 0; }
+.profile-panel > summary:hover { background:rgba(51,65,85,.72); border-color:rgba(96,165,250,.35); }
+.profile-panel > summary:active { transform:scale(.992); }
+.profile-panel > summary::-webkit-details-marker { display:none; }
+.profile-panel > summary:focus-visible, .profile-action:focus-visible {
+  outline: 2px solid #22d3ee; outline-offset: 3px;
+}
+.profile-action { min-height: 48px; border-radius: 13px; font-weight: 800; transition: transform .16s ease, background .16s ease; }
+.profile-action:active { transform: scale(.985); }
+#ynReferralCode { display:block; min-height:58px; font-size:clamp(20px,5vw,27px); letter-spacing:.18em; border:1px solid rgba(96,165,250,.55); box-shadow:inset 0 0 22px rgba(59,130,246,.10); }
+.profile-section-title { display:flex; align-items:center; gap:10px; margin-bottom:12px; font-size:14px; font-weight:900; color:#f8fafc; }
+.profile-section-title:before { content:""; width:4px; height:19px; border-radius:8px; background:#22d3ee; }
+@media(max-width:480px) {
+  .profile-panel > summary { padding:13px!important; font-size:13px!important; }
+  .profile-panel > summary .profile-summary-icon { width:36px;height:36px; }
+}
+</style>
 
-<div class="mt-6 border-t border-gray-800 pt-5"><h2 class="mb-3 text-sm font-black text-white">تغيير كلمة المرور</h2><form action="/profile/change_password" method="post" class="space-y-3"><input name="current_password" type="password" autocomplete="current-password" placeholder="كلمة المرور الحالية" required class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><input name="new_password" type="password" autocomplete="new-password" minlength="8" placeholder="كلمة المرور الجديدة (8 أحرف على الأقل)" required class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><input name="confirm_password" type="password" autocomplete="new-password" minlength="8" placeholder="تأكيد كلمة المرور الجديدة" required class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><button class="w-full rounded-xl bg-indigo-500 p-3 text-xs font-black text-white">تحديث كلمة المرور</button></form></div>
-</div></div>
-<div class="mt-5 grid gap-3">
-  <a href="/verification" class="flex items-center justify-between rounded-2xl border border-blue-500/30 bg-blue-500/10 p-4 text-sm font-black text-blue-300">
-    <span>{% if user.is_verified %}✓ حسابك موثّق{% else %}توثيق الحساب{% endif %}</span><span>←</span>
-  </a>
+<div class="mx-auto max-w-2xl px-4 py-6 pb-28">
+  <div class="rounded-3xl border border-gray-800 bg-gray-900 p-5 sm:p-6 shadow-xl">
+    <div class="mb-6 flex items-center gap-4">
+      <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-cyan-400/30 bg-gray-950 text-cyan-300">
+        <svg class="h-10 w-10" viewBox="0 0 24 24" fill="currentColor" aria-label="صورة شخص"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z"/></svg>
+      </div>
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg font-black text-white">{{ user.full_name or user.username }}</h1>
+          {% if user.is_verified %}<span class="rounded-full bg-blue-500 px-2 py-1 text-xs font-black text-white">✓ موثّق</span>{% endif %}
+          {% if user.is_trusted_merchant %}<span class="rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-1 text-xs font-black text-amber-300">تاجر موثوق</span>{% endif %}
+        </div>
+        <p class="mt-1 text-xs text-gray-400">@{{ user.username }} · الحساب #{{ user.id }}</p>
+      </div>
+    </div>
+
+    <div class="mb-5 rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-4">
+      <p class="text-xs text-gray-400">رصيد المحفظة</p>
+      <p class="mt-1 text-2xl font-black text-cyan-400">${{ user.balance_usd|money }}</p>
+    </div>
+
+    <details class="profile-panel group mb-5 overflow-hidden rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-400/10 to-blue-500/5">
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-black text-amber-200">
+        <span><span class="block text-[10px] text-amber-100/80">نقاط المكافآت</span><span class="mt-1 block text-lg font-black text-amber-300">{{ user.loyalty_points or 0 }} نقطة</span><span class="mt-1 block text-[9px] font-normal text-gray-300">كل 100 نقطة = 1 دولار رصيد</span></span>
+        <span class="rounded-lg bg-amber-400/15 px-3 py-2 text-xs">إدارة النقاط <span class="inline-block transition-transform group-open:rotate-180">⌄</span></span>
+      </summary>
+      <div class="border-t border-amber-400/15 p-4">
+      <div class="flex justify-end"><form method="post" action="/profile/redeem-points"><button class="profile-action rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-black text-gray-950 disabled:opacity-40" {% if (user.loyalty_points or 0) < 100 %}disabled{% endif %}>استبدال النقاط</button></form></div>
+      <details class="mt-4 overflow-hidden rounded-xl border border-blue-300/20 bg-slate-950/40">
+        <summary class="cursor-pointer list-none px-4 py-3 text-center text-xs font-black text-blue-200">🎁 كيف أجمع النقاط؟ اضغط للشرح</summary>
+        <div class="space-y-3 border-t border-blue-300/15 p-4 text-xs leading-6 text-gray-200">
+          <div class="flex items-start justify-between gap-3"><span><b class="text-emerald-300">شراء خدمة</b><br>عند اكتمال أي طلب خدمة في حسابك.</span><b class="shrink-0 text-emerald-300">+3 نقاط</b></div>
+          <div class="flex items-start justify-between gap-3"><span><b class="text-blue-300">دعوة صديق</b><br>أرسل رمزك لصديق. يسجّل به حساباً جديداً ويشتري أول خدمة، وبعد اكتمال طلبه تحصل أنت على المكافأة.</span><b class="shrink-0 text-blue-300">+40 نقطة</b></div>
+          <div class="flex items-start justify-between gap-3"><span><b class="text-amber-300">متابعة صفحاتنا</b><br>تابع صفحات المتجر وأرسل روابطها أو إثبات المتابعة. الإدارة تراجع الإثبات يدوياً.</span><b class="shrink-0 text-amber-300">+15 نقطة</b></div>
+          <p class="rounded-lg bg-blue-500/10 p-3 text-[11px] text-blue-100">تُضاف نقاط الشراء بعد تحويل الطلب إلى «مكتمل»، ومكافأة الدعوة تُمنح مرة واحدة فقط بعد أول طلب مكتمل للصديق. لا ترسل كلمة مرور حساباتك كإثبات.</p>
+        </div>
+      </details>
+      </div>
+    </details>
+
+    <section class="mb-5 rounded-2xl border border-blue-400/25 bg-blue-500/5 p-4">
+      <h2 class="text-sm font-black text-white">👥 ادعُ صديقاً واكسب 40 نقطة</h2>
+      <p class="mt-1 text-xs leading-6 text-gray-300">رمز الدعوة الخاص بك. انسخه وأرسله لصديقك ليضعه عند إنشاء حسابه.</p>
+      <div class="mt-3 flex items-center gap-2"><code id="ynReferralCode" class="flex-1 rounded-xl border border-blue-300/20 bg-slate-950 px-3 py-3 text-center text-lg font-black tracking-widest text-blue-200">{{ user.referral_code }}</code><button type="button" onclick="navigator.clipboard.writeText('{{ user.referral_code }}').then(()=>this.textContent='تم النسخ ✓')" class="profile-action rounded-xl bg-blue-600 px-4 py-3 text-xs font-black text-white">نسخ الرمز</button></div>
+      <button type="button" onclick="navigator.clipboard.writeText(window.location.origin + '/register?ref={{ user.referral_code }}').then(()=>this.textContent='تم نسخ رابط الدعوة ✓')" class="profile-action mt-2 w-full rounded-xl border border-blue-300/30 px-3 py-2 text-xs font-bold text-blue-200">نسخ رابط الدعوة</button>
+      <p class="mt-2 text-[10px] text-gray-400">المكافأة بعد أول شراء مكتمل للصديق، وليس بمجرد التسجيل.</p>
+    </section>
+
+    <details class="profile-panel group mb-5 overflow-hidden rounded-2xl border border-amber-400/25 bg-amber-400/5">
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-black text-amber-200">
+        <span class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15"> <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l18-5-5 18-4-8-9-5Z"/><path d="m12 16 4-5"/></svg></span> متابعة صفحاتنا وجمع النقاط</span>
+        <span class="rounded-lg bg-amber-400/15 px-3 py-2 text-xs">فتح <span class="inline-block transition-transform group-open:rotate-180">⌄</span></span>
+      </summary>
+      <div class="border-t border-amber-400/10 p-4">
+      <p class="mt-1 text-xs leading-6 text-gray-300">تابع صفحات YNOVA STORE الرسمية، ثم أرسل روابط الصفحات التي تابعتها أو رابط الإثبات. ستُضاف النقاط بعد مراجعة الإدارة.</p>
+      {% if social_links %}<div class="mt-3 flex flex-wrap gap-2">{% for link in social_links if link.url %}<a href="{{ link.url }}" target="_blank" rel="noopener" class="rounded-lg border border-amber-300/20 bg-slate-950/50 px-3 py-2 text-[11px] font-bold text-amber-100">{{ link.platform }} · زيارة الصفحة ↗</a>{% endfor %}</div>{% endif %}
+      <form method="post" action="/profile/social-reward" class="mt-3 space-y-2">
+        <textarea name="proof" required minlength="8" maxlength="1500" rows="3" placeholder="ضع روابط صفحاتنا التي تابعتها أو رابط الإثبات هنا..." class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white"></textarea>
+        <button class="w-full rounded-xl bg-amber-400 px-4 py-3 text-xs font-black text-gray-950">إرسال الإثبات للمراجعة (+15 نقطة)</button>
+      </form>
+      {% for req in social_reward_requests %}<div class="mt-2 rounded-lg bg-slate-950/50 p-2 text-[11px] text-gray-300">طلب #{{ req.id }} · {% if req.status == 'pending' %}قيد المراجعة{% elif req.status == 'approved' %}مقبول · أضيفت 15 نقطة{% else %}مرفوض{% endif %}{% if req.admin_note %} · {{ req.admin_note }}{% endif %}</div>{% endfor %}
+      </div>
+    </details>
+
+    <details class="profile-panel group mb-5 overflow-hidden rounded-2xl border border-cyan-400/25 bg-cyan-500/5">
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-black text-cyan-200">
+        <span class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/15"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span> تعديل المعلومات الشخصية</span>
+        <span class="rounded-lg bg-cyan-400/15 px-3 py-2 text-xs">فتح <span class="inline-block transition-transform group-open:rotate-180">⌄</span></span>
+      </summary>
+      <form method="post" class="space-y-3 border-t border-cyan-400/10 p-4">
+      <h2 class="profile-section-title">المعلومات الشخصية</h2>
+      <label class="block text-xs text-gray-400">الاسم الكامل</label>
+      <input name="full_name" value="{{ user.full_name or '' }}" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+      <label class="block text-xs text-gray-400">البريد الإلكتروني</label>
+      <input name="email" type="email" value="{{ user.email or '' }}" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+      <label class="block text-xs text-gray-400">الهاتف</label>
+      <input name="phone" value="{{ user.phone or '' }}" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+      <button class="profile-action w-full rounded-xl bg-cyan-500 p-3 text-sm font-black text-gray-950">حفظ التعديلات</button>
+      </form>
+    </details>
+
+    <a href="/verification" class="mt-4 flex items-center justify-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 p-3 text-sm font-black text-blue-300">
+      {% if user.is_verified %}✓ حسابك موثّق{% else %}توثيق الحساب{% endif %}
+    </a>
+
+    <div class="mt-6 border-t border-gray-800 pt-5">
+      <h2 class="profile-section-title">خدمات الحساب</h2>
+      <div class="space-y-3">
+        <details class="profile-panel group overflow-hidden rounded-2xl border border-blue-400/20 bg-blue-500/5">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-black text-blue-200">
+            <span class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/15 text-lg">♙</span> طلب حساب تاجر</span>
+            <span class="text-lg transition-transform group-open:rotate-180">⌄</span>
+          </summary>
+          <div class="border-t border-blue-400/10 p-4">
+            <p class="text-xs leading-6 text-gray-400">تراجع الإدارة الطلب. بعد الموافقة، يمكن تحديد دفعة أسبوعية، وتبقى الأسعار حسب إعدادات المتجر.</p>
+            <p class="mt-2 text-xs leading-6 text-amber-200">شرط التقديم: شحن محفظتك في الموقع بمبلغ إجمالي لا يقل عن 1 دولار، وإرفاق رابط صفحتك على فيسبوك ورابط حسابك على إنستغرام.</p>
+            {% if merchant_application %}
+              <p class="mt-3 text-sm text-gray-200">آخر طلب:
+                <b class="{% if merchant_application.status == 'approved' %}text-emerald-400{% elif merchant_application.status == 'rejected' %}text-rose-400{% else %}text-amber-300{% endif %}">{{ 'مقبول' if merchant_application.status == 'approved' else ('مرفوض' if merchant_application.status == 'rejected' else 'قيد المراجعة') }}</b>
+              </p>
+              {% if merchant_application.status == 'approved' %}<p class="mt-2 text-xs text-gray-300">الدفعة الأسبوعية: ${{ merchant_application.weekly_bonus|money }}</p>{% endif %}
+            {% endif %}
+            {% if not user.is_trusted_merchant and (not merchant_application or merchant_application.status != 'pending') %}
+              <form method="post" action="{{ url_for('merchant_request') }}" class="mt-3 space-y-3">
+                <input type="url" name="facebook_url" required placeholder="رابط صفحتك على Facebook (https://...)" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm text-white" dir="ltr">
+                <input type="url" name="instagram_url" required placeholder="رابط حسابك على Instagram (https://...)" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm text-white" dir="ltr">
+                <textarea name="details" rows="3" placeholder="معلومات إضافية (اختياري)" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm text-white"></textarea>
+                <button class="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-black text-white">إرسال طلب تاجر</button>
+              </form>
+            {% endif %}
+          </div>
+        </details>
+
+        <details class="profile-panel group overflow-hidden rounded-2xl border border-violet-400/20 bg-violet-500/5">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-black text-violet-200">
+            <span class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 text-lg">⌘</span> طلب ربط API</span>
+            <span class="text-lg transition-transform group-open:rotate-180">⌄</span>
+          </summary>
+          <div class="border-t border-violet-400/10 p-4">
+            <p class="text-xs leading-6 text-gray-400">طلب ربط موقعك بخدمات YNOVA STORE. بعد مراجعة الإدارة يصدر مفتاح API خاص.</p>
+            {% if api_application %}
+              <p class="mt-3 text-sm text-gray-200">حالة الطلب:
+                <b class="{% if api_application.status == 'approved' %}text-emerald-400{% elif api_application.status == 'rejected' %}text-rose-400{% else %}text-amber-300{% endif %}">{{ 'مقبول' if api_application.status == 'approved' else ('مرفوض' if api_application.status == 'rejected' else 'قيد المراجعة') }}</b>
+              </p>
+              {% if api_key %}
+                <div class="mt-3 rounded-xl bg-gray-950 p-3">
+                  <div class="text-xs text-gray-500">مفتاح API، لا تشاركه مع أحد</div>
+                  <code class="mt-2 block break-all text-xs text-violet-200">{{ api_key }}</code>
+                  <a href="/api/docs" class="mt-3 inline-block text-xs font-bold text-violet-300">فتح دليل الربط</a>
+                </div>
+              {% endif %}
+            {% else %}
+              <form method="post" action="{{ url_for('api_request') }}" class="mt-3 space-y-3">
+                <input name="website_url" type="url" placeholder="رابط موقعك" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm text-white">
+                <textarea name="details" rows="3" placeholder="ما الذي تريد ربطه؟" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm text-white"></textarea>
+                <button class="w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-black text-white">إرسال طلب API</button>
+              </form>
+            {% endif %}
+          </div>
+        </details>
+
+        <details class="profile-panel group overflow-hidden rounded-2xl border border-indigo-400/20 bg-indigo-500/5">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-black text-indigo-200">
+            <span class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-lg">🔒</span> تغيير كلمة المرور</span>
+            <span class="text-lg transition-transform group-open:rotate-180">⌄</span>
+          </summary>
+          <div class="border-t border-indigo-400/10 p-4">
+            <form action="/profile/change_password" method="post" class="space-y-3">
+              <input name="current_password" type="password" autocomplete="current-password" placeholder="كلمة المرور الحالية" required class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+              <input name="new_password" type="password" autocomplete="new-password" minlength="8" placeholder="كلمة المرور الجديدة (8 أحرف على الأقل)" required class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+              <input name="confirm_password" type="password" autocomplete="new-password" minlength="8" placeholder="تأكيد كلمة المرور الجديدة" required class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+              <button class="w-full rounded-xl bg-indigo-500 p-3 text-sm font-black text-white">تحديث كلمة المرور</button>
+            </form>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <details class="profile-panel group mt-5 overflow-hidden rounded-2xl border border-amber-400/25 bg-amber-500/5">
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-black text-amber-200">
+        <span class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-lg">🔐</span> قفل الموقع بكلمة مرور</span>
+        <span class="text-lg transition-transform group-open:rotate-180">⌄</span>
+      </summary>
+      <div class="border-t border-amber-400/10 p-4">
+        {% if site_lock_enabled %}
+          <p class="mb-3 text-sm text-emerald-300">قفل الموقع مفعّل على حسابك. سيُطلب رمز القفل عند فتح الموقع بعد تسجيل الدخول.</p>
+          <form method="post" action="{{ url_for('configure_site_lock') }}" class="space-y-3">
+            <input type="hidden" name="action" value="disable">
+            <input name="account_password" type="password" autocomplete="current-password" required placeholder="كلمة مرور حسابك للتأكيد" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+            <button class="w-full rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm font-black text-rose-300">إيقاف قفل الموقع</button>
+          </form>
+          <form method="post" action="{{ url_for('configure_site_lock') }}" class="mt-4 space-y-3">
+            <input type="hidden" name="action" value="enable">
+            <p class="text-xs text-gray-400">لتغيير كلمة مرور القفل، أدخل كلمة مرور حسابك ثم كلمة المرور الجديدة.</p>
+            <input name="account_password" type="password" autocomplete="current-password" required placeholder="كلمة مرور حسابك" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+            <input name="site_password" type="password" minlength="8" autocomplete="new-password" required placeholder="كلمة مرور القفل الجديدة (8 أحرف على الأقل)" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+            <input name="confirm_site_password" type="password" minlength="8" autocomplete="new-password" required placeholder="تأكيد كلمة مرور القفل" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+            <button class="w-full rounded-xl bg-amber-500 p-3 text-sm font-black text-gray-950">تغيير كلمة مرور القفل</button>
+          </form>
+        {% else %}
+          <p class="mb-3 text-xs leading-6 text-gray-400">عند تفعيل القفل، لن تظهر صفحات المتجر بعد تسجيل الدخول حتى تدخل كلمة مرور القفل. كلمة المرور تُخزّن بشكل مشفّر تجزئياً على السيرفر.</p>
+          <form method="post" action="{{ url_for('configure_site_lock') }}" class="space-y-3">
+            <input type="hidden" name="action" value="enable">
+            <input name="account_password" type="password" autocomplete="current-password" required placeholder="كلمة مرور حسابك للتأكيد" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+            <input name="site_password" type="password" minlength="8" autocomplete="new-password" required placeholder="كلمة مرور قفل الموقع (8 أحرف على الأقل)" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+            <input name="confirm_site_password" type="password" minlength="8" autocomplete="new-password" required placeholder="تأكيد كلمة مرور القفل" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
+            <button class="w-full rounded-xl bg-amber-500 p-3 text-sm font-black text-gray-950">تفعيل قفل الموقع</button>
+          </form>
+        {% endif %}
+      </div>
+    </details>
+
+    <a href="/store/accounts/my" class="mt-4 flex items-center justify-center gap-2 rounded-xl border border-slate-700 px-4 py-3 text-sm font-bold text-gray-300">مشتريات متجر الحسابات</a>
+
+    <div class="mt-5 border-t border-gray-800 pt-5">
+      <a href="/logout" class="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-black text-rose-400 transition hover:bg-rose-500/20" onclick="return confirm('هل تريد تسجيل الخروج من حسابك؟')">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10 17l5-5-5-5M15 12H3m9-9h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/></svg>
+        تسجيل الخروج
+      </a>
+    </div>
+  </div>
 </div>
-<section class="mt-6 grid md:grid-cols-2 gap-4">
-<a href="/verification" class="mt-4 flex items-center justify-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 p-3 text-xs font-black text-blue-300">{% if user.is_verified %}✓ حسابك موثّق{% else %}توثيق الحساب{% endif %}</a>
-<div class="rounded-2xl border border-blue-400/20 bg-blue-500/5 p-5"><div class="flex items-center gap-3 mb-3"><svg class="w-7 h-7 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg><h2 class="font-black">طلب حساب تاجر</h2></div><p class="text-xs text-gray-400 leading-6">تراجع الإدارة الطلب. بعد الموافقة، يمكن تحديد دفعة أسبوعية، وتبقى الأسعار حسب إعدادات المتجر.</p>{% if merchant_application %}<p class="text-sm mt-3">حالة الطلب: <b>{{'مقبول' if merchant_application.status=='approved' else ('مرفوض' if merchant_application.status=='rejected' else 'قيد المراجعة')}}</b>{% if merchant_application.status=='approved' %} · الدفعة الأسبوعية ${{merchant_application.weekly_bonus|money}}{% endif %}</p>{% else %}<form method="post" action="{{url_for('merchant_request')}}" class="mt-3"><textarea name="details" rows="2" placeholder="معلومات إضافية (اختياري)" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm"></textarea><button class="mt-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold">إرسال طلب تاجر</button></form>{% endif %}</div>
-<div class="rounded-2xl border border-violet-400/20 bg-violet-500/5 p-5"><div class="flex items-center gap-3 mb-3"><svg class="w-7 h-7 text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 4 4 8l4 4M16 20l4-4-4-4M14 5l-4 14"/></svg><h2 class="font-black">طلب ربط API</h2></div><p class="text-xs text-gray-400 leading-6">طلب ربط موقعك بخدمات NOVA STORE. بعد مراجعة الإدارة يصدر مفتاح API خاص.</p>{% if api_application %}<p class="text-sm mt-3">حالة الطلب: <b>{{'مقبول' if api_application.status=='approved' else ('مرفوض' if api_application.status=='rejected' else 'قيد المراجعة')}}</b></p>{% if api_key %}<div class="mt-3 rounded-xl bg-gray-950 p-3"><div class="text-xs text-gray-500">مفتاح API — لا تشاركه</div><code class="block break-all text-xs mt-2">{{api_key}}</code><a href="/api/docs" class="text-violet-300 text-xs inline-block mt-2">دليل الربط</a></div>{% endif %}{% else %}<form method="post" action="{{url_for('api_request')}}" class="mt-3 space-y-2"><input name="website_url" placeholder="رابط موقعك" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm"><textarea name="details" rows="2" placeholder="ما الذي تريد ربطه؟" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm"></textarea><button class="rounded-xl bg-violet-600 px-4 py-2 text-sm font-bold">إرسال طلب API</button></form>{% endif %}</div></section>
-<a href="/store/accounts/my" class="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-700 px-4 py-3 text-sm">مشتريات متجر الحسابات</a>
 {% endblock %}

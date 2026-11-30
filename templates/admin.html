@@ -185,7 +185,7 @@
                         <div class="space-y-1 text-xs text-gray-300 min-w-0">
                             <p class="font-bold text-white">{{ ord.service_name }} <span class="text-cyan-300">(#{{ ord.id }})</span></p>
                             <p>العميل: {{ ord.user.username if ord.user else 'حساب غير متاح' }} {% if ord.user %}(#{{ ord.user_id }}){% endif %}</p>
-                            <p class="break-all">المطلوب/الرابط: {% if ord.link.startswith('http://') or ord.link.startswith('https://') %}<a href="{{ ord.link }}" target="_blank" rel="noopener" class="text-cyan-400 underline">{{ ord.link }}</a>{% else %}{{ ord.link }}{% endif %}</p>
+                            <p class="break-all whitespace-pre-line">المطلوب/الرابط: {% if ord.link.startswith('http://') or ord.link.startswith('https://') %}<a href="{{ ord.link }}" target="_blank" rel="noopener" class="text-cyan-400 underline">{{ ord.link }}</a>{% else %}{{ ord.link }}{% endif %}</p>
                             <p>الكمية: {{ ord.quantity }} · <strong class="text-white">سعر الموقع: ${{ ord.total_price|money }}</strong></p>
                             {% if ord.provider_order_id %}<p class="text-[10px] text-gray-500">رقم طلب المزوّد: <span dir="ltr">{{ ord.provider_order_id }}</span> · تلقائي عبر API</p>{% else %}<p class="text-[10px] text-gray-500">طلب يدوي أو غير مرتبط برقم طلب لدى المزوّد</p>{% endif %}
                             <p>الحالة: <span id="admin-order-status-{{ ord.id }}" class="inline-block rounded-lg px-2 py-1 text-[10px] {% if ord.status == 'مكتمل' %}bg-emerald-500/15 text-emerald-300{% elif ord.status in ('فشل الطلب', 'مرفوض') %}bg-rose-500/15 text-rose-300{% elif ord.status == 'تم استرداد المبلغ' %}bg-violet-500/15 text-violet-300{% else %}bg-amber-500/15 text-amber-300{% endif %}">{{ ord.status }}</span>{% if ord.refunded %}<span class="mr-1 text-[10px] text-violet-300">· المبلغ مسترد</span>{% endif %}</p>
@@ -452,12 +452,8 @@
             <select name="service_type" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">تلقائي API بسعر لكل 1000</option><option value="smm_fixed">تلقائي API بسعر ثابت لكل طلب</option></select>
             <input type="number" name="min_quantity" value="1" min="1" required placeholder="الحد الأدنى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input type="number" name="max_quantity" value="10000" min="1" required placeholder="الحد الأقصى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
-            <input name="input_label" required placeholder="المطلوب الأساسي (مثال: رابط الحساب)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
-            <div class="sm:col-span-2 rounded-xl border border-cyan-500/20 bg-gray-950/70 p-3 space-y-2">
-              <label class="block text-xs font-bold text-cyan-200">حقول إضافية للعميل (اختياري)</label>
-              <textarea name="order_fields" rows="2" placeholder="اكتب اسم كل خانة بسطر مستقل، مثال: رابط الحساب&#10;اسم المستخدم&#10;رقم اللاعب" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"></textarea>
-              <p class="text-[10px] text-gray-500">اتركه فارغاً لخانة واحدة. اكتب حتى 5 خانات، وكل سطر سيظهر كحقل مستقل عند الطلب.</p>
-            </div>
+            <input name="input_label" required placeholder="اسم الحقل الأول (مثال: البريد الإلكتروني)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
+            <input name="input_label2" placeholder="اسم الحقل الثاني اختياري (مثال: كلمة مرور البريد)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input name="start_time" placeholder="وقت البدء (تحدده أنت من لوحة الإدارة)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input name="image_url" type="url" placeholder="رابط صورة المنتج (اختياري)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <textarea name="description" rows="2" placeholder="وصف المنتج (اختياري)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"></textarea>
@@ -479,12 +475,8 @@
                 <input id="productApiMax" type="number" name="max_quantity" placeholder="الحد الأقصى" value="10000" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-3 py-3 text-xs text-white outline-none">
             </div>
 
-            <input type="text" name="input_label" placeholder="المطلوب الأساسي (مثال: رابط الحساب)" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none">
-            <div class="rounded-2xl border border-cyan-500/20 bg-gray-950/70 p-3 space-y-2">
-              <label class="block text-[11px] font-bold text-cyan-200">حقول بيانات الطلب الإضافية (اختياري)</label>
-              <textarea name="order_fields" rows="2" placeholder="اسم كل خانة في سطر مستقل&#10;مثال: رابط الحساب&#10;اسم المستخدم&#10;رقم اللاعب" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"></textarea>
-              <p class="text-[10px] text-gray-500">حتى 5 خانات. اتركه فارغاً لاستخدام خانة واحدة فقط.</p>
-            </div>
+            <input type="text" name="input_label" placeholder="اسم الحقل الأول (مثال: البريد الإلكتروني)" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none">
+            <input type="text" name="input_label2" placeholder="اسم الحقل الثاني اختياري (مثال: كلمة مرور البريد)" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none">
             <input type="text" name="start_time" placeholder="وقت البدء (مثال: فوري أو خلال 5-30 دقيقة)" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none">
 
             <div class="space-y-1">
@@ -565,8 +557,8 @@
                     <option value="smm" {% if s.service_type == 'smm' %}selected{% endif %}>تلقائي API بسعر لكل 1000</option>
                     <option value="smm_fixed" {% if s.service_type == 'smm_fixed' %}selected{% endif %}>تلقائي API بسعر ثابت لكل طلب</option>
                 </select>
-                <input name="input_label" value="{{ s.input_label }}" required placeholder="حقل بيانات الزبون" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
-
+                <input name="input_label" value="{{ s.input_label }}" required placeholder="اسم الحقل الأول" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
+                <input name="input_label2" value="{{ s.input_label2 or '' }}" placeholder="اسم الحقل الثاني (اختياري)" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
                 <input name="start_time" value="{{ s.start_time or '' }}" placeholder="وقت البدء (مثال: فوري أو خلال 5-30 دقيقة)" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
                 <textarea name="description" rows="2" placeholder="الوصف / التنبيه الأحمر" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">{{ s.description or '' }}</textarea>
                 <label class="block text-[11px] font-bold text-cyan-300">تفاصيل أكثر (نافذة مستقلة للعميل)</label>

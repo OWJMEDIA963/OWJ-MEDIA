@@ -224,7 +224,7 @@ class Service(db.Model):
     min_quantity = db.Column(db.Integer, default=10)
     max_quantity = db.Column(db.Integer, default=10000)
     input_label = db.Column(db.String(180), default='الرابط أو الآيدي')
-    order_fields = db.Column(db.Text, default='[]')
+    input_label2 = db.Column(db.String(180), default='')
     service_type = db.Column(db.String(20), default='manual')
     api_provider_id = db.Column(db.Integer, db.ForeignKey('smm_provider.id'), nullable=True)
     api_service_id = db.Column(db.String(80), default='')
@@ -535,8 +535,7 @@ def login_required(fn):
                         'service_id': int(kwargs.get('service_id')),
                         'link': (request.form.get('link') or '')[:1000],
                         'quantity': (request.form.get('quantity') or '')[:20],
-                        'coupon_code': (request.form.get('coupon_code') or '')[:40],
-                        'custom_fields': {k: (v or '')[:500] for k, v in request.form.items() if k.startswith('order_field_')}
+                        'coupon_code': (request.form.get('coupon_code') or '')[:40]
                     }
                 except (TypeError, ValueError):
                     session.pop('pending_order', None)
@@ -769,16 +768,7 @@ def product_page(service_id):
         session.pop('pending_order', None)
     else:
         pending_order = None
-    try:
-        order_fields = json.loads(service.order_fields or '[]')
-        if not isinstance(order_fields, list): order_fields = []
-    except (TypeError, ValueError):
-        order_fields = []
-    order_fields = [str(x).strip() for x in order_fields if str(x).strip()][:5]
-    has_custom_order_fields = bool(order_fields)
-    if not order_fields:
-        order_fields = [service.input_label or 'الرابط أو الآيدي']
-    return render_template('product_page.html', service=service, pending_order=pending_order, order_fields=order_fields, has_custom_order_fields=has_custom_order_fields)
+    return render_template('product_page.html', service=service, pending_order=pending_order)
 
 @app.route('/login', methods=['GET','POST'])
 def login():
@@ -1377,22 +1367,15 @@ def place_order(service_id):
     user = current_user()
     if not service.is_available:
         flash('هذه الخدمة غير متوفرة حالياً.', 'error'); return redirect(url_for('product_page', service_id=service.id))
-    try:
-        configured_fields = json.loads(service.order_fields or '[]')
-        if not isinstance(configured_fields, list): configured_fields = []
-    except (TypeError, ValueError):
-        configured_fields = []
-    configured_fields = [str(x).strip() for x in configured_fields if str(x).strip()][:5]
-    if configured_fields:
-        submitted_fields = [(label, (request.form.get(f'order_field_{i}') or '').strip()) for i, label in enumerate(configured_fields)]
-        missing_fields = [label for label, value in submitted_fields if not value]
-        if missing_fields:
-            flash('يرجى تعبئة جميع الخانات المطلوبة: ' + '، '.join(missing_fields), 'error')
+    link = request.form.get('link','').strip()
+    link2 = request.form.get('link2','').strip()
+    if service.input_label2 and service.service_type in ('manual', 'manual_quantity'):
+        if not link2:
+            flash('أكمل الحقل الثاني المطلوب: ' + service.input_label2, 'error')
             return redirect(url_for('product_page', service_id=service.id))
-        link = '\\n'.join(f'{label}: {value}' for label, value in submitted_fields)[:1000]
-    else:
-        link = request.form.get('link','').strip()
-    if service.service_type in ('manual', 'smm_fixed'): 
+        # Keep both values together in the existing order field so old order/admin screens remain compatible.
+        link = f'{service.input_label}: {link}\n{service.input_label2}: {link2}'
+    if service.service_type in ('manual', 'smm_fixed'):
         # manual أو API بسعر ثابت لكل طلب: لا توجد كمية يحددها العميل.
         quantity = 1
         if not link:
@@ -2652,11 +2635,7 @@ def add_service():
     if not cat:
         flash('القسم المحدد غير موجود.', 'error'); return redirect(url_for('admin'))
     if category_image: cat.image_url = category_image
-    try:
-        price = float(request.form.get('price_per_1000') or 0)
-    except (TypeError, ValueError):
-        flash('أدخل سعراً صحيحاً للمنتج.', 'error')
-        return redirect(url_for('admin'))
+    price=request.form.get('price_per_1000',type=float) or 0
     typ=request.form.get('service_type','manual')
     if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed'): typ = 'manual'
     minimum = request.form.get('min_quantity',type=int) or 1
@@ -2669,14 +2648,17 @@ def add_service():
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
-    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=request.form.get('input_label','الرابط أو الآيدي').strip(), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
+    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=request.form.get('input_label','الرابط أو الآيدي').strip(), input_label2=request.form.get('input_label2','').strip(), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
         db.session.add(service)
         db.session.commit()
     except Exception:
         db.session.rollback()
-        app.logger.exception('Failed to add store service')
-        flash('تعذر إضافة المنتج بسبب خطأ في البيانات أو قاعدة البيانات. تحقق من الحقول وحاول مجدداً.', 'error')
+        app.logger.exception('Failed to add service from admin form')
+        message = 'تعذرت إضافة المنتج. تحقق من البيانات وحاول مرة أخرى.'
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.accept_mimetypes.best == 'application/json':
+            return jsonify(ok=False, message=message), 400
+        flash(message, 'error')
         return redirect(url_for('admin'))
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.accept_mimetypes.best == 'application/json':
         return jsonify(ok=True, message='تمت إضافة المنتج بنجاح.', service_id=service.id)
@@ -2725,8 +2707,7 @@ def update_service(service_id):
     service.min_quantity = minimum if typ in ('smm', 'manual_quantity') else 1
     service.max_quantity = maximum if typ in ('smm', 'manual_quantity') else 1
     service.input_label = request.form.get('input_label', 'الرابط أو الآيدي').strip()
-    if 'order_fields' in request.form:
-        service.order_fields = json.dumps([x.strip() for x in request.form.get('order_fields', '').splitlines() if x.strip()][:5], ensure_ascii=False)
+    service.input_label2 = request.form.get('input_label2', '').strip()
     service.service_type = typ
     service.api_provider_id = provider_id
     service.api_service_id = api_service_id
@@ -3171,22 +3152,15 @@ with app.app_context():
         db.session.commit()
     except Exception:
         db.session.rollback()
-    # Safe additive migration: configurable customer order fields.
-    try:
-        from sqlalchemy import inspect
-        service_columns = {column['name'] for column in inspect(db.engine).get_columns('service')}
-        if 'order_fields' not in service_columns:
-            db.session.execute(db.text("ALTER TABLE service ADD COLUMN order_fields TEXT DEFAULT '[]'"))
-            db.session.commit()
-    except Exception:
-        db.session.rollback()
     # Safe additive migration: admin-editable product start-time label.
     try:
         from sqlalchemy import inspect
         service_columns = {column['name'] for column in inspect(db.engine).get_columns('service')}
+        if 'input_label2' not in service_columns:
+            db.session.execute(db.text("ALTER TABLE service ADD COLUMN input_label2 VARCHAR(180) NOT NULL DEFAULT ''"))
         if 'start_time' not in service_columns:
             db.session.execute(db.text("ALTER TABLE service ADD COLUMN start_time VARCHAR(180) DEFAULT ''"))
-            db.session.commit()
+        db.session.commit()
     except Exception:
         db.session.rollback()
     # YNOVA STORE: additive product ordering migration; existing data and product dimensions stay untouched.

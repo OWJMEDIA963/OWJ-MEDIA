@@ -24,6 +24,18 @@
     </form>
   </div>
 </div>
+<div id="googleLoginLoading" class="hidden fixed inset-0 z-[200] items-center justify-center bg-slate-950/80 p-5 backdrop-blur-sm" role="status" aria-live="polite" aria-label="جاري تسجيل الدخول">
+  <div class="flex min-w-[220px] flex-col items-center rounded-2xl border border-slate-700 bg-slate-900 px-8 py-7 text-center shadow-2xl">
+    <span class="ynova-login-spinner" aria-hidden="true"></span>
+    <p class="mt-4 text-base font-black text-white">جاري تسجيل الدخول</p>
+    <p class="mt-2 text-xs text-slate-300">يرجى الانتظار قليلاً...</p>
+  </div>
+</div>
+<style>
+  .ynova-login-spinner{display:block;width:48px;height:48px;border:4px solid rgba(148,163,184,.28);border-top-color:#38bdf8;border-right-color:#38bdf8;border-radius:50%;animation:ynovaLoginSpin .75s linear infinite}
+  @keyframes ynovaLoginSpin{to{transform:rotate(360deg)}}
+  @media(prefers-reduced-motion:reduce){.ynova-login-spinner{animation-duration:1.8s}}
+</style>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script>
@@ -34,10 +46,14 @@
   const profileForm = document.getElementById('googleProfileForm');
   const profileError = document.getElementById('googleProfileError');
   const createButton = document.getElementById('googleCreateAccount');
+  const loadingOverlay = document.getElementById('googleLoginLoading');
   if (!button || !message || !modal || !profileForm) return;
 
   let auth, activeUser = null, exchangeStarted = false, exchangeFinished = false, profilePending = false;
+  function showLoading() { if (loadingOverlay) { loadingOverlay.classList.remove('hidden'); loadingOverlay.classList.add('flex'); } }
+  function hideLoading() { if (loadingOverlay) { loadingOverlay.classList.add('hidden'); loadingOverlay.classList.remove('flex'); } }
   function showError(text) {
+    hideLoading();
     message.textContent = text || 'تعذر تسجيل الدخول باستخدام Google.';
     message.classList.remove('hidden');
   }
@@ -60,6 +76,7 @@
     showError((errors[code] || 'تعذر تسجيل الدخول بواسطة Google. رمز الخطأ: ' + code) + ' [' + code + ']');
   }
   function openProfile(data) {
+    hideLoading();
     profilePending = true;
     document.getElementById('googleEmail').value = data.email || (activeUser && activeUser.email) || '';
     const suggested = (activeUser && activeUser.displayName || '').trim().replace(/\s+/g, '_').replace(/[^\w\u0600-\u06FF.-]/g, '').slice(0, 40);
@@ -87,7 +104,7 @@
   }
   async function completeGoogleSignIn(user) {
     if (!user || exchangeStarted || exchangeFinished || profilePending) return;
-    activeUser = user; exchangeStarted = true; button.disabled = true; message.classList.add('hidden');
+    activeUser = user; exchangeStarted = true; button.disabled = true; message.classList.add('hidden'); showLoading();
     try {
       const result = await postToken('/auth/google', {});
       if (!result) return;
@@ -95,7 +112,7 @@
       exchangeFinished = true;
       window.location.replace(result.redirect || '/');
     } catch (error) {
-      exchangeStarted = false;
+      exchangeStarted = false; hideLoading();
       console.error('[YNOVA Google Auth][backend exchange]', error && error.message ? error.message : error);
       showError((error && error.message) || 'حدث خطأ أثناء إرسال إثبات Google إلى الموقع.');
       button.disabled = false;
@@ -105,7 +122,7 @@
   profileForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (!activeUser) { profileError.textContent = 'انتهت جلسة Google. أعد المحاولة.'; profileError.classList.remove('hidden'); return; }
-    createButton.disabled = true; createButton.textContent = 'جارٍ إنشاء الحساب...'; profileError.classList.add('hidden');
+    createButton.disabled = true; createButton.textContent = 'جارٍ إنشاء الحساب...'; profileError.classList.add('hidden'); showLoading();
     try {
       const result = await postToken('/auth/google/complete', {
         username: document.getElementById('googleUsername').value.trim(),
@@ -113,6 +130,7 @@
       });
       if (result) { exchangeFinished = true; window.location.replace(result.redirect || '/'); }
     } catch (error) {
+      hideLoading();
       profileError.textContent = error.message || 'تعذر إنشاء الحساب.';
       profileError.classList.remove('hidden');
       if (error.status === 409) document.getElementById('googleUsername').focus();
@@ -145,7 +163,7 @@
       showFirebaseError(error, 'getRedirectResult'); button.disabled = false;
     });
     button.addEventListener('click', async () => {
-      button.disabled = true; message.classList.add('hidden');
+      button.disabled = true; message.classList.add('hidden'); showLoading();
       try {
         await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
         const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);

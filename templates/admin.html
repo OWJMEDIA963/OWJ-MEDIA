@@ -1,5 +1,18 @@
 {% extends "base.html" %}
-{% block title %}لوحة التحكم الإدارية{% endblock %}
+{% block title %}لوحة التحكم الإدارية
+<style>
+/* Compact, polished product data-entry forms */
+.product-entry-compact{background:linear-gradient(145deg,rgba(17,31,50,.98),rgba(10,20,35,.98));border-color:rgba(34,211,238,.22);box-shadow:0 12px 30px rgba(0,0,0,.16)}
+.product-entry-compact h2{letter-spacing:-.01em;margin-bottom:2px}
+.product-entry-compact input:not([type=checkbox]),.product-entry-compact select,.product-entry-compact textarea{min-height:38px!important;padding:9px 12px!important;border-radius:10px!important;border-color:#2a4059!important;background:#091525!important;font-size:12px!important;line-height:1.45!important;transition:border-color .15s,box-shadow .15s}
+.product-entry-compact textarea{min-height:64px!important;resize:vertical}
+.product-entry-compact input:focus,.product-entry-compact select:focus,.product-entry-compact textarea:focus{border-color:#22d3ee!important;box-shadow:0 0 0 3px rgba(34,211,238,.09);outline:none}
+.product-entry-compact input[type=file]{padding:7px 9px!important;font-size:11px!important}
+.product-entry-compact button[type=submit]{min-height:40px;border-radius:11px;box-shadow:0 5px 14px rgba(6,182,212,.12);transition:transform .15s,filter .15s}
+.product-entry-compact button[type=submit]:hover{filter:brightness(1.07);transform:translateY(-1px)}
+@media(max-width:640px){.product-entry-compact{padding:14px!important;border-radius:17px!important}.product-entry-compact input:not([type=checkbox]),.product-entry-compact select,.product-entry-compact textarea{min-height:36px!important;padding:8px 10px!important;font-size:12px!important}.product-entry-compact .grid{gap:8px!important}}
+</style>
+{% endblock %}
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-6 space-y-6">
     <!-- Quick navigation added without changing the existing dashboard theme or removing sections -->
@@ -441,10 +454,10 @@
     </section>
 
     <!-- إضافة منتج مباشرة إلى قسم فرعي -->
-    <section id="add-product" class="bg-gray-900 border border-cyan-500/30 rounded-3xl p-6 shadow-xl space-y-4">
+    <section id="add-product" class="product-entry-compact bg-gray-900 border border-cyan-500/30 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
         <h2 class="text-base font-black text-cyan-300">إضافة منتج داخل قسم فرعي مباشرة</h2>
         <p class="text-xs text-gray-400">اختر القسم الفرعي ثم أدخل بيانات المنتج؛ سيظهر المنتج داخل القسم الفرعي المختار.</p>
-        <form action="/admin/add_service" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <form action="/admin/add_service" method="POST" enctype="multipart/form-data" class="product-entry-form grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <input name="name" required placeholder="اسم المنتج" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white">
             <select name="category_id" required class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white"><option value="">اختر القسم الفرعي للمنتج</option>{% for cat in categories if cat.parent_id %}<option value="{{ cat.id }}">{{ cat.parent.name }} ← {{ cat.name }}</option>{% endfor %}</select>
             <input type="number" step="0.01" min="0" name="price_per_1000" required placeholder="سعر العامة ($)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
@@ -466,9 +479,9 @@
     </section>
 
     <!-- إضافة خدمة مع رابط صورة القسم وصورة المنتج -->
-    <div class="bg-gray-900 border border-gray-800 rounded-3xl p-6 shadow-xl space-y-4">
+    <div class="product-entry-compact bg-gray-900 border border-gray-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
         <h2 class="text-sm font-black text-white">إضافة وتعديل الخدمات وتخصيص حقول الإدخال</h2>
-        <form action="/admin/add_service" method="POST" enctype="multipart/form-data" class="space-y-3">
+        <form action="/admin/add_service" method="POST" enctype="multipart/form-data" class="product-entry-form space-y-2.5">
             <input type="text" name="name" placeholder="اسم الخدمة أو المنتج" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none">
             <select name="category_id" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none"><option value="">اختر القسم الرئيسي أو الفرعي الذي ستوضع الخدمة بداخله</option>{% for cat in categories %}<option value="{{ cat.id }}">{% if cat.parent_id %}↳ قسم فرعي: {{ cat.parent.name }} / {% else %}قسم رئيسي: {% endif %}{{ cat.name }}</option>{% endfor %}</select>
             
@@ -621,4 +634,17 @@
  window.setInterval(refreshAdminOrderStatuses,45000);
 })();
 </script>
+
+<style>
+/* Compact, polished product data-entry forms */
+.product-entry-compact{background:linear-gradient(145deg,rgba(17,31,50,.98),rgba(10,20,35,.98));border-color:rgba(34,211,238,.22);box-shadow:0 12px 30px rgba(0,0,0,.16)}
+.product-entry-compact h2{letter-spacing:-.01em;margin-bottom:2px}
+.product-entry-compact input:not([type=checkbox]),.product-entry-compact select,.product-entry-compact textarea{min-height:38px!important;padding:9px 12px!important;border-radius:10px!important;border-color:#2a4059!important;background:#091525!important;font-size:12px!important;line-height:1.45!important;transition:border-color .15s,box-shadow .15s}
+.product-entry-compact textarea{min-height:64px!important;resize:vertical}
+.product-entry-compact input:focus,.product-entry-compact select:focus,.product-entry-compact textarea:focus{border-color:#22d3ee!important;box-shadow:0 0 0 3px rgba(34,211,238,.09);outline:none}
+.product-entry-compact input[type=file]{padding:7px 9px!important;font-size:11px!important}
+.product-entry-compact button[type=submit]{min-height:40px;border-radius:11px;box-shadow:0 5px 14px rgba(6,182,212,.12);transition:transform .15s,filter .15s}
+.product-entry-compact button[type=submit]:hover{filter:brightness(1.07);transform:translateY(-1px)}
+@media(max-width:640px){.product-entry-compact{padding:14px!important;border-radius:17px!important}.product-entry-compact input:not([type=checkbox]),.product-entry-compact select,.product-entry-compact textarea{min-height:36px!important;padding:8px 10px!important;font-size:12px!important}.product-entry-compact .grid{gap:8px!important}}
+</style>
 {% endblock %}

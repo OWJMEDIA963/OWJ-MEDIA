@@ -851,6 +851,7 @@ def google_auth():
     if not uid or not email or not email_verified:
         return jsonify(ok=False, message='يجب استخدام حساب Google ببريد إلكتروني موثّق.'), 403
 
+    new_account_notification = None
     try:
         user = User.query.filter_by(firebase_uid=uid).first()
         if not user:
@@ -865,7 +866,11 @@ def google_auth():
                 # Privileged accounts must first be linked through a separately authenticated
                 # existing session/support flow; matching email alone must not grant staff access.
                 if not user.firebase_uid and (user.role in ('admin', 'employee', 'merchant') or user.is_trusted_merchant):
-                    return jsonify(ok=False, message='لأمان الحسابات ذات الصلاحيات، يرجى تسجيل الدخول بالطريقة القديمة والتواصل مع الدعم لربط Google.'), 409
+                    # Privileged accounts may be linked only while the same local account
+                    # is already authenticated in this browser; matching email alone is
+                    # never enough to attach Google to an administrator/staff account.
+                    if session.get('user_id') != user.id:
+                        return jsonify(ok=False, message='هذا حساب إداري أو موظف. سجّل الدخول أولاً بالطريقة القديمة من نفس المتصفح، ثم اضغط متابعة باستخدام Google لربط الحسابين بأمان.'), 409
                 user.firebase_uid = uid
                 # Do not change username, password, role, balance, points, or any historical records.
             else:
@@ -881,16 +886,28 @@ def google_auth():
                 ensure_referral_code(user)
                 db.session.add(user)
                 db.session.flush()
-                notify_admins('تسجيل حساب جديد عبر Google', f'تم إنشاء حساب جديد باسم {user.username} ومعرّفه #{user.id}.', url_for('admin_accounts', account_id=user.id))
+                new_account_notification = (
+                    'تسجيل حساب جديد عبر Google',
+                    f'تم إنشاء حساب جديد باسم {user.username} ومعرّفه #{user.id}.',
+                    url_for('admin_accounts', account_id=user.id)
+                )
 
         if user.is_banned:
             db.session.commit()
             return jsonify(ok=False, message='هذا الحساب موقوف حالياً.', redirect=url_for('banned_account', user_id=user.id)), 403
         db.session.commit()
+        # Notifications are secondary: a mail/push failure must never roll back
+        # account creation or prevent a valid Google sign-in.
+        if new_account_notification:
+            try:
+                notify_admins(*new_account_notification)
+            except Exception:
+                app.logger.exception('Google signup notification failed after account commit')
         # Rotate the signed session contents to avoid carrying pre-authentication state.
         session.clear()
         session.permanent = True
         session['user_id'] = user.id
+        session.modified = True
         return jsonify(ok=True, redirect=_safe_local_next(payload.get('next')))
     except Exception:
         db.session.rollback()

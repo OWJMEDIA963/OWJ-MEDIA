@@ -64,8 +64,12 @@
     provider.setCustomParameters({prompt: 'select_account'});
     const next = {{ next_url|default('', true)|tojson }};
 
+    let exchangeStarted = false;
+    let exchangeFinished = false;
+
     async function completeGoogleSignIn(user) {
-      if (!user) return;
+      if (!user || exchangeStarted || exchangeFinished) return;
+      exchangeStarted = true;
       button.disabled = true;
       message.classList.add('hidden');
       try {
@@ -74,6 +78,7 @@
           method: 'POST',
           headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
           credentials: 'same-origin',
+          cache: 'no-store',
           body: JSON.stringify({idToken, next})
         });
         const result = await response.json().catch(() => ({}));
@@ -82,19 +87,35 @@
             window.location.assign(result.redirect);
             return;
           }
-          throw new Error(result.message || ('Server returned HTTP ' + response.status));
+          throw new Error(result.message || ('تعذر إكمال تسجيل الدخول (HTTP ' + response.status + ')'));
         }
-        window.location.assign(result.redirect || '/');
+        exchangeFinished = true;
+        window.location.replace(result.redirect || '/');
       } catch (error) {
+        exchangeStarted = false;
         console.error('[NOVA Google Auth][backend exchange]', error && error.message ? error.message : error);
         showError((error && error.message) || 'حدث خطأ أثناء إرسال إثبات Google إلى الموقع.');
         button.disabled = false;
       }
     }
 
+    // Redirect sign-in may restore currentUser asynchronously on mobile browsers.
+    // Listen for it as well as checking getRedirectResult, while the guard above
+    // guarantees that the backend exchange runs only once.
+    auth.onAuthStateChanged(user => {
+      if (user) completeGoogleSignIn(user);
+    });
+
     auth.getRedirectResult().then(result => {
-      if (result && result.user) completeGoogleSignIn(result.user);
-    }).catch(error => showFirebaseError(error, 'getRedirectResult'));
+      if (result && result.user) {
+        completeGoogleSignIn(result.user);
+      } else if (auth.currentUser) {
+        completeGoogleSignIn(auth.currentUser);
+      }
+    }).catch(error => {
+      showFirebaseError(error, 'getRedirectResult');
+      button.disabled = false;
+    });
 
     button.addEventListener('click', async () => {
       button.disabled = true;

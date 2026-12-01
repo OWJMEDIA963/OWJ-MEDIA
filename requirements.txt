@@ -5,4 +5,3 @@ gunicorn
 pywebpush
 
 cryptography
-firebase-admin>=6.5,<8

@@ -784,40 +784,67 @@ def product_page(service_id):
         order_fields = [service.input_label or 'الرابط أو الآيدي']
     return render_template('product_page.html', service=service, pending_order=pending_order, order_fields=order_fields, has_custom_order_fields=has_custom_order_fields)
 
-# Firebase Admin initialization uses a JSON service-account value stored in
-# the server environment (never in source files or browser code).
-_FIREBASE_ADMIN_APP = None
-
-
-def _firebase_admin_auth():
-    global _FIREBASE_ADMIN_APP
-    import firebase_admin
-    from firebase_admin import auth, credentials
-
-    if _FIREBASE_ADMIN_APP is None:
-        raw_credentials = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
-        if not raw_credentials:
-            raise RuntimeError("FIREBASE_SERVICE_ACCOUNT_JSON is not configured")
-        try:
-            service_account_info = json.loads(raw_credentials)
-        except (TypeError, ValueError):
-            raise RuntimeError("Firebase service-account environment value is not valid JSON")
-        if service_account_info.get("project_id") != "nova-store-309d6":
-            raise RuntimeError("Firebase service-account project does not match this store")
-        try:
-            _FIREBASE_ADMIN_APP = firebase_admin.get_app()
-        except ValueError:
-            cred = credentials.Certificate(service_account_info)
-            _FIREBASE_ADMIN_APP = firebase_admin.initialize_app(
-                cred, {"projectId": "nova-store-309d6"}
-            )
-    return auth
+# Firebase ID tokens are verified against Google's published signing certificates.
+# This avoids requiring a private service-account key on the hosting provider.
+_FIREBASE_CERT_CACHE = {'expires_at': 0, 'certs': {}}
 
 
 def _verify_firebase_id_token(id_token):
-    firebase_auth = _firebase_admin_auth()
-    # check_revoked=True also rejects revoked Firebase sessions.
-    return firebase_auth.verify_id_token(id_token, check_revoked=True, app=_FIREBASE_ADMIN_APP)
+    import time
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding
+
+    try:
+        encoded_header, encoded_payload, encoded_signature = id_token.split('.')
+        def decode_part(value):
+            return base64.urlsafe_b64decode(value + '=' * (-len(value) % 4))
+        header = json.loads(decode_part(encoded_header))
+        claims = json.loads(decode_part(encoded_payload))
+        signature = decode_part(encoded_signature)
+    except Exception as exc:
+        raise ValueError('Malformed Firebase ID token') from exc
+
+    if header.get('alg') != 'RS256' or not header.get('kid'):
+        raise ValueError('Unsupported Firebase token signature')
+
+    now = int(time.time())
+    if _FIREBASE_CERT_CACHE['expires_at'] <= now or header['kid'] not in _FIREBASE_CERT_CACHE['certs']:
+        response = requests.get(
+            'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
+            timeout=8,
+        )
+        response.raise_for_status()
+        certs = response.json()
+        cache_control = response.headers.get('Cache-Control', '')
+        max_age = 3600
+        match = re.search(r'max-age=(\d+)', cache_control)
+        if match:
+            max_age = max(60, min(int(match.group(1)), 86400))
+        _FIREBASE_CERT_CACHE.update(certs=certs, expires_at=now + max_age)
+
+    certificate_pem = _FIREBASE_CERT_CACHE['certs'].get(header['kid'])
+    if not certificate_pem:
+        raise ValueError('Unknown Firebase signing key')
+    certificate = x509.load_pem_x509_certificate(certificate_pem.encode('ascii'))
+    public_key = certificate.public_key()
+    public_key.verify(signature, (encoded_header + '.' + encoded_payload).encode('ascii'), padding.PKCS1v15(), hashes.SHA256())
+
+    project_id = 'nova-store-309d6'
+    if claims.get('aud') != project_id or claims.get('iss') != 'https://securetoken.google.com/' + project_id:
+        raise ValueError('Firebase token project mismatch')
+    if not claims.get('sub') or len(str(claims['sub'])) > 128:
+        raise ValueError('Invalid Firebase subject')
+    if not isinstance(claims.get('exp'), (int, float)) or claims['exp'] <= now:
+        raise ValueError('Expired Firebase token')
+    if not isinstance(claims.get('iat'), (int, float)) or claims['iat'] > now + 300 or claims['iat'] < now - 3600:
+        raise ValueError('Invalid Firebase token issue time')
+    if not isinstance(claims.get('auth_time'), (int, float)) or claims['auth_time'] > now + 300:
+        raise ValueError('Invalid Firebase auth time')
+    firebase_claims = claims.get('firebase') or {}
+    if firebase_claims.get('sign_in_provider') != 'google.com':
+        raise ValueError('Token was not issued by Google sign-in')
+    return claims
 
 
 def _safe_local_next(value):
@@ -827,92 +854,100 @@ def _safe_local_next(value):
     return url_for('index')
 
 
-@app.route('/auth/google', methods=['POST'])
-def google_auth():
-    """Verify Firebase ID token, then link/create a least-privilege local account."""
+def _google_token_from_request():
     payload = request.get_json(silent=True) or {}
     id_token = (payload.get('idToken') or '').strip()
     if not id_token or len(id_token) > 12000:
-        return jsonify(ok=False, message='تعذر التحقق من جلسة Google. حاول مرة أخرى.'), 400
+        return None, None, (jsonify(ok=False, message='تعذر التحقق من جلسة Google. حاول مرة أخرى.'), 400)
     try:
         claims = _verify_firebase_id_token(id_token)
-    except RuntimeError:
-        app.logger.error('Firebase Admin credentials are not configured correctly')
-        return jsonify(ok=False, message='إعداد تسجيل Google على الخادم غير مكتمل. يرجى مراجعة إعدادات الاستضافة.'), 503
     except Exception:
-        # Never log the token, email claims, or provider exception details.
-        app.logger.warning('Firebase ID token verification failed')
-        return jsonify(ok=False, message='تعذر التحقق من حساب Google. أعد المحاولة.'), 401
-
+        app.logger.warning('Firebase ID token verification failed', exc_info=True)
+        return None, None, (jsonify(ok=False, message='تعذر التحقق من حساب Google. تأكد من إعداد Firebase ثم أعد المحاولة.'), 401)
     uid = str(claims.get('sub') or '').strip()
     email = str(claims.get('email') or '').strip().lower()
-    email_verified = claims.get('email_verified') is True
-    display_name = str(claims.get('name') or '').strip()[:120]
-    if not uid or not email or not email_verified:
-        return jsonify(ok=False, message='يجب استخدام حساب Google ببريد إلكتروني موثّق.'), 403
+    if not uid or not email or claims.get('email_verified') is not True:
+        return None, None, (jsonify(ok=False, message='يجب استخدام حساب Google ببريد إلكتروني موثّق.'), 403)
+    return payload, {'uid': uid, 'email': email, 'name': str(claims.get('name') or '').strip()[:120]}, None
 
-    new_account_notification = None
+
+def _finish_google_login(user, next_value=''):
+    if user.is_banned:
+        return jsonify(ok=False, message='هذا الحساب موقوف حالياً.', redirect=url_for('banned_account', user_id=user.id)), 403
+    session.clear()
+    session.permanent = True
+    session['user_id'] = user.id
+    session.modified = True
+    return jsonify(ok=True, redirect=_safe_local_next(next_value))
+
+
+@app.route('/auth/google', methods=['POST'])
+def google_auth():
+    """Validate Google identity; existing users sign in, new users choose a username."""
+    payload, identity, error = _google_token_from_request()
+    if error:
+        return error
+    uid, email, display_name = identity['uid'], identity['email'], identity['name']
     try:
         user = User.query.filter_by(firebase_uid=uid).first()
-        if not user:
-            # Link to one existing account only after Firebase verifies ownership of the email.
-            matches = User.query.filter(db.func.lower(User.email) == email).order_by(User.id.asc()).all()
-            if len(matches) > 1:
-                return jsonify(ok=False, message='يوجد أكثر من حساب قديم بهذا البريد. يرجى التواصل مع الدعم لربط الحساب بأمان.'), 409
-            if len(matches) == 1:
-                user = matches[0]
-                if user.firebase_uid and user.firebase_uid != uid:
-                    return jsonify(ok=False, message='هذا البريد مرتبط مسبقاً بحساب Google آخر. تواصل مع الدعم.'), 409
-                # Privileged accounts must first be linked through a separately authenticated
-                # existing session/support flow; matching email alone must not grant staff access.
-                if not user.firebase_uid and (user.role in ('admin', 'employee', 'merchant') or user.is_trusted_merchant):
-                    # Privileged accounts may be linked only while the same local account
-                    # is already authenticated in this browser; matching email alone is
-                    # never enough to attach Google to an administrator/staff account.
-                    if session.get('user_id') != user.id:
-                        return jsonify(ok=False, message='هذا حساب إداري أو موظف. سجّل الدخول أولاً بالطريقة القديمة من نفس المتصفح، ثم اضغط متابعة باستخدام Google لربط الحسابين بأمان.'), 409
-                user.firebase_uid = uid
-                # Do not change username, password, role, balance, points, or any historical records.
-            else:
-                base = re.sub(r'[^a-z0-9_]', '', email.split('@', 1)[0].lower())[:48] or 'googleuser'
-                username = 'g_' + base
-                suffix = 1
-                while User.query.filter_by(username=username).first():
-                    suffix += 1
-                    username = ('g_' + base[:max(1, 58-len(str(suffix)))] + str(suffix))[:80]
-                user = User(username=username, full_name=display_name or email.split('@', 1)[0],
-                            email=email, role='user', firebase_uid=uid)
-                user.set_password(secrets.token_urlsafe(48))
-                ensure_referral_code(user)
-                db.session.add(user)
-                db.session.flush()
-                new_account_notification = (
-                    'تسجيل حساب جديد عبر Google',
-                    f'تم إنشاء حساب جديد باسم {user.username} ومعرّفه #{user.id}.',
-                    url_for('admin_accounts', account_id=user.id)
-                )
+        if user:
+            return _finish_google_login(user, payload.get('next'))
 
-        if user.is_banned:
+        matches = User.query.filter(db.func.lower(User.email) == email).order_by(User.id.asc()).all()
+        if len(matches) > 1:
+            return jsonify(ok=False, message='يوجد أكثر من حساب قديم بهذا البريد. يرجى التواصل مع الدعم لربط الحساب بأمان.'), 409
+        if len(matches) == 1:
+            user = matches[0]
+            if user.firebase_uid and user.firebase_uid != uid:
+                return jsonify(ok=False, message='هذا البريد مرتبط مسبقاً بحساب Google آخر. تواصل مع الدعم.'), 409
+            if not user.firebase_uid and (user.role in ('admin', 'employee', 'merchant') or user.is_trusted_merchant) and session.get('user_id') != user.id:
+                return jsonify(ok=False, message='هذا حساب إداري أو موظف. سجّل الدخول أولاً بالطريقة القديمة من نفس المتصفح، ثم اضغط متابعة باستخدام Google لربط الحسابين بأمان.'), 409
+            user.firebase_uid = uid
             db.session.commit()
-            return jsonify(ok=False, message='هذا الحساب موقوف حالياً.', redirect=url_for('banned_account', user_id=user.id)), 403
-        db.session.commit()
-        # Notifications are secondary: a mail/push failure must never roll back
-        # account creation or prevent a valid Google sign-in.
-        if new_account_notification:
-            try:
-                notify_admins(*new_account_notification)
-            except Exception:
-                app.logger.exception('Google signup notification failed after account commit')
-        # Rotate the signed session contents to avoid carrying pre-authentication state.
-        session.clear()
-        session.permanent = True
-        session['user_id'] = user.id
-        session.modified = True
-        return jsonify(ok=True, redirect=_safe_local_next(payload.get('next')))
+            return _finish_google_login(user, payload.get('next'))
+
+        # The email comes from the verified token and is never accepted from form input.
+        return jsonify(ok=True, needs_profile=True, email=email, displayName=display_name)
     except Exception:
         db.session.rollback()
-        app.logger.exception('Google account sign-in could not be completed')
-        return jsonify(ok=False, message='حدث خطأ أثناء ربط الحساب. لم يتم حذف أو تعديل بياناتك، حاول لاحقاً.'), 500
+        app.logger.exception('Google account lookup failed')
+        return jsonify(ok=False, message='حدث خطأ أثناء التحقق من الحساب. حاول لاحقاً.'), 500
+
+
+@app.route('/auth/google/complete', methods=['POST'])
+def google_auth_complete():
+    """Create a Google-linked local account after the user chooses a unique username."""
+    payload, identity, error = _google_token_from_request()
+    if error:
+        return error
+    username = str(payload.get('username') or '').strip()
+    phone = str(payload.get('phone') or '').strip()[:40]
+    if not re.fullmatch(r'[A-Za-z0-9_\u0600-\u06FF.-]{3,80}', username):
+        return jsonify(ok=False, message='اسم المستخدم يجب أن يكون من 3 إلى 80 حرفاً، ويمكن استخدام الحروف والأرقام والشرطة السفلية.'), 400
+    try:
+        # Re-check under the write transaction so repeated requests cannot create duplicates.
+        user = User.query.filter_by(firebase_uid=identity['uid']).first()
+        if user:
+            return _finish_google_login(user, payload.get('next'))
+        if User.query.filter(db.func.lower(User.username) == username.lower()).first():
+            return jsonify(ok=False, message='اسم المستخدم مستخدم بالفعل، اختر اسماً آخر.'), 409
+        if User.query.filter(db.func.lower(User.email) == identity['email']).first():
+            return jsonify(ok=False, message='يوجد حساب بهذا البريد الإلكتروني. سجّل الدخول بالطريقة القديمة أو تواصل مع الدعم لربطه.'), 409
+        user = User(username=username, full_name=identity['name'] or username,
+                    email=identity['email'], phone=phone, role='user', firebase_uid=identity['uid'])
+        user.set_password(secrets.token_urlsafe(48))
+        ensure_referral_code(user)
+        db.session.add(user)
+        db.session.commit()
+        try:
+            notify_admins('تسجيل حساب جديد عبر Google', f'تم إنشاء حساب جديد باسم {user.username} ومعرّفه #{user.id}.', url_for('admin_accounts', account_id=user.id))
+        except Exception:
+            app.logger.exception('Google signup notification failed after account commit')
+        return _finish_google_login(user, payload.get('next'))
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('Google account creation failed')
+        return jsonify(ok=False, message='تعذر إنشاء الحساب الآن. لم يتم حذف بياناتك، حاول مرة أخرى.'), 500
 
 
 @app.route('/login', methods=['GET','POST'])

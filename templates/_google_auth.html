@@ -130,23 +130,38 @@
     auth = app.auth();
     const provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({prompt: 'select_account'});
-    auth.onAuthStateChanged(user => { if (user && !exchangeFinished) completeGoogleSignIn(user); });
+    // Do not automatically sign the visitor into the website merely because Firebase
+    // still has a cached Google session. Only finish login after an explicit choice,
+    // or after returning from a redirect initiated by this button.
+    let redirectWasRequested = false;
+    try { redirectWasRequested = sessionStorage.getItem('ynovaGoogleRedirectPending') === '1'; } catch (_) {}
     auth.getRedirectResult().then(result => {
-      if (result && result.user) completeGoogleSignIn(result.user);
-      else if (auth.currentUser) completeGoogleSignIn(auth.currentUser);
-    }).catch(error => { showFirebaseError(error, 'getRedirectResult'); button.disabled = false; });
+      let user = result && result.user ? result.user : null;
+      if (!user && redirectWasRequested) user = auth.currentUser;
+      try { sessionStorage.removeItem('ynovaGoogleRedirectPending'); } catch (_) {}
+      if (user && ((result && result.user) || redirectWasRequested)) completeGoogleSignIn(user);
+    }).catch(error => {
+      try { sessionStorage.removeItem('ynovaGoogleRedirectPending'); } catch (_) {}
+      showFirebaseError(error, 'getRedirectResult'); button.disabled = false;
+    });
     button.addEventListener('click', async () => {
       button.disabled = true; message.classList.add('hidden');
       try {
         await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
         const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-        if (mobile) { await auth.signInWithRedirect(provider); return; }
+        if (mobile) {
+          try { sessionStorage.setItem('ynovaGoogleRedirectPending', '1'); } catch (_) {}
+          await auth.signInWithRedirect(provider); return;
+        }
         const result = await auth.signInWithPopup(provider);
         await completeGoogleSignIn(result.user);
       } catch (error) {
         if (error && error.code === 'auth/popup-blocked') {
-          try { await auth.signInWithRedirect(provider); return; }
-          catch (redirectError) { showFirebaseError(redirectError, 'redirect fallback'); button.disabled = false; return; }
+          try {
+            try { sessionStorage.setItem('ynovaGoogleRedirectPending', '1'); } catch (_) {}
+            await auth.signInWithRedirect(provider); return;
+          }
+          catch (redirectError) { try { sessionStorage.removeItem('ynovaGoogleRedirectPending'); } catch (_) {} showFirebaseError(redirectError, 'redirect fallback'); button.disabled = false; return; }
         }
         showFirebaseError(error, 'button click'); button.disabled = false;
       }

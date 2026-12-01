@@ -12,9 +12,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script>
 (async()=>{
- const cfg={apiKey:"AIzaSywVQkC3wtJhYC4BMPud98KxYMtUuzt10",authDomain:"nova-store-309d6.firebaseapp.com",projectId:"nova-store-309d6",storageBucket:"nova-store-309d6.firebasestorage.app",messagingSenderId:"121213066055",appId:"1:121213066055:web:58e3c2b22370a62",measurementId:"G-EY7MVPD6ED"};
- try{const a=firebase.apps.length?firebase.app():firebase.initializeApp(cfg);await a.auth().signOut();}catch(e){}
- setTimeout(()=>{window.location.replace("{{ url_for('index') }}");},650);
+ const cfg={apiKey:"AIzaSyCwVQkC3wtJhYC4BMPud98KxYMtUuzt10",authDomain:"nova-store-309d6.firebaseapp.com",projectId:"nova-store-309d6",storageBucket:"nova-store-309d6.firebasestorage.app",messagingSenderId:"121213066055",appId:"1:121213066055:web:58aef77f5e3c2b22370a62",measurementId:"G-EY7MVPD6ED"};
+ try{const a=firebase.apps.length?firebase.app():firebase.initializeApp(cfg);await a.auth().signOut();}catch(e){console.warn("Google sign-out did not finish",e);}
+ window.location.replace("{{ url_for('index') }}");
 })();
 </script>
 {% endblock %}

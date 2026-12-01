@@ -12,70 +12,121 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script>
 (() => {
-  const firebaseConfig = {
-    apiKey: "AIzaSywVQkC3wtJhYC4BMPud98KxYMtUuzt10",
-    authDomain: "nova-store-309d6.firebaseapp.com",
-    projectId: "nova-store-309d6",
-    storageBucket: "nova-store-309d6.firebasestorage.app",
-    messagingSenderId: "121213066055",
-    appId: "1:121213066055:web:58aef77f5e3c2b22370a62",
-    measurementId: "G-EY7MVPD6ED"
-  };
   const button = document.getElementById('googleSignInButton');
   const message = document.getElementById('googleAuthMessage');
   if (!button || !message) return;
-  const auth = (firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig)).auth();
-  const provider = new firebase.auth.GoogleAuthProvider();
-  provider.setCustomParameters({prompt: 'select_account'});
-  const next = {{ next_url|default('', true)|tojson }};
-  const arabicErrors = {
-    'auth/popup-closed-by-user': 'تم إغلاق نافذة Google قبل إكمال تسجيل الدخول.',
-    'auth/cancelled-popup-request': 'تم إلغاء طلب تسجيل الدخول. حاول مرة أخرى.',
-    'auth/network-request-failed': 'تعذر الاتصال بالإنترنت. تحقق من اتصالك وحاول مجدداً.',
-    'auth/unauthorized-domain': 'هذا النطاق غير مصرّح به في إعدادات Firebase.',
-    'auth/account-exists-with-different-credential': 'يوجد حساب بهذا البريد بطريقة دخول أخرى. سجّل بالطريقة القديمة أولاً ثم تواصل مع الدعم لربطه.',
-    'auth/operation-not-allowed': 'تسجيل الدخول بواسطة Google غير مفعّل في Firebase.'
-  };
-  function showError(text) { message.textContent = text || 'تعذر تسجيل الدخول باستخدام Google. حاول مرة أخرى.'; message.classList.remove('hidden'); }
-  async function completeGoogleSignIn(user) {
-    if (!user) return;
-    button.disabled = true;
-    message.classList.add('hidden');
-    try {
-      const idToken = await user.getIdToken(true);
-      const response = await fetch('{{ url_for("google_auth") }}', {
-        method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-        credentials: 'same-origin', body: JSON.stringify({idToken, next})
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.ok) {
-        if (result.redirect) { window.location.assign(result.redirect); return; }
-        throw new Error(result.message || 'تعذر إكمال تسجيل الدخول.');
-      }
-      window.location.assign(result.redirect || '/');
-    } catch (error) {
-      showError(error.message || 'حدث خطأ أثناء الاتصال بالخادم.');
-      button.disabled = false;
-    }
+
+  function showError(text) {
+    message.textContent = text || 'تعذر تسجيل الدخول باستخدام Google.';
+    message.classList.remove('hidden');
   }
-  auth.getRedirectResult().then(result => {
-    if (result && result.user) completeGoogleSignIn(result.user);
-  }).catch(error => showError(arabicErrors[error.code] || 'تعذر إكمال تسجيل الدخول بواسطة Google.'));
-  button.addEventListener('click', async () => {
-    button.disabled = true;
-    message.classList.add('hidden');
-    try {
-      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-      if (isMobile) { await auth.signInWithRedirect(provider); return; }
-      const result = await auth.signInWithPopup(provider);
-      await completeGoogleSignIn(result.user);
-    } catch (error) {
-      if (error.code === 'auth/popup-blocked') {
-        try { await auth.signInWithRedirect(provider); return; } catch (redirectError) { error = redirectError; }
-      }
-      showError(arabicErrors[error.code] || 'تعذر تسجيل الدخول بواسطة Google. حاول مرة أخرى.');
-      button.disabled = false;
+
+  function showFirebaseError(error, stage) {
+    // Show the Firebase error code so the real frontend failure can be identified.
+    const code = (error && error.code) ? String(error.code) : 'unknown';
+    console.error('[NOVA Google Auth][' + stage + ']', code,
+      error && error.message ? String(error.message) : '');
+    const arabicErrors = {
+      'auth/popup-closed-by-user': 'تم إغلاق نافذة Google قبل إكمال تسجيل الدخول.',
+      'auth/cancelled-popup-request': 'تم إلغاء طلب تسجيل الدخول. حاول مرة أخرى.',
+      'auth/network-request-failed': 'تعذر الاتصال بخدمات Google. تحقق من الإنترنت أو جرّب متصفح Chrome.',
+      'auth/unauthorized-domain': 'النطاق غير مصرّح به في Firebase Authentication.',
+      'auth/account-exists-with-different-credential': 'يوجد حساب بهذا البريد بطريقة دخول أخرى. سجّل بالطريقة القديمة أولاً ثم تواصل مع الدعم لربطه.',
+      'auth/operation-not-allowed': 'تسجيل الدخول بواسطة Google غير مفعّل في Firebase Authentication.',
+      'auth/invalid-api-key': 'مفتاح Firebase Web API غير صحيح أو لا يطابق المشروع.',
+      'auth/web-storage-unsupported': 'المتصفح يمنع التخزين المحلي المطلوب لتسجيل الدخول. افتح الموقع في Chrome أو Safari مباشرة.',
+      'auth/operation-not-supported-in-this-environment': 'بيئة المتصفح الحالية لا تدعم طريقة تسجيل الدخول. افتح الموقع في متصفح خارجي.',
+      'auth/invalid-credential': 'تعذر قبول بيانات اعتماد Google. تحقق من إعدادات مزود Google في Firebase.',
+      'auth/too-many-requests': 'توجد محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً.'
+    };
+    const friendly = arabicErrors[code] || 'تعذر تسجيل الدخول بواسطة Google. رمز الخطأ: ' + code;
+    showError(friendly + ' [' + code + ']');
+  }
+
+  try {
+    if (!window.firebase || !firebase.auth || !firebase.initializeApp) {
+      throw new Error('Firebase SDK did not load from gstatic');
     }
-  });
+
+    const firebaseConfig = {
+      apiKey: "AIzaSywVQkC3wtJhYC4BMPud98KxYMtUuzt10",
+      authDomain: "nova-store-309d6.firebaseapp.com",
+      projectId: "nova-store-309d6",
+      storageBucket: "nova-store-309d6.firebasestorage.app",
+      messagingSenderId: "121213066055",
+      appId: "1:121213066055:web:58aef77f5e3c2b22370a62",
+      measurementId: "G-EY7MVPD6ED"
+    };
+
+    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
+    const auth = app.auth();
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({prompt: 'select_account'});
+    const next = {{ next_url|default('', true)|tojson }};
+
+    async function completeGoogleSignIn(user) {
+      if (!user) return;
+      button.disabled = true;
+      message.classList.add('hidden');
+      try {
+        const idToken = await user.getIdToken(true);
+        const response = await fetch('{{ url_for("google_auth") }}', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          credentials: 'same-origin',
+          body: JSON.stringify({idToken, next})
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok) {
+          if (result.redirect) {
+            window.location.assign(result.redirect);
+            return;
+          }
+          throw new Error(result.message || ('Server returned HTTP ' + response.status));
+        }
+        window.location.assign(result.redirect || '/');
+      } catch (error) {
+        console.error('[NOVA Google Auth][backend exchange]', error && error.message ? error.message : error);
+        showError((error && error.message) || 'حدث خطأ أثناء إرسال إثبات Google إلى الموقع.');
+        button.disabled = false;
+      }
+    }
+
+    auth.getRedirectResult().then(result => {
+      if (result && result.user) completeGoogleSignIn(result.user);
+    }).catch(error => showFirebaseError(error, 'getRedirectResult'));
+
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      message.classList.add('hidden');
+      try {
+        await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+        if (isMobile) {
+          await auth.signInWithRedirect(provider);
+          return;
+        }
+        const result = await auth.signInWithPopup(provider);
+        await completeGoogleSignIn(result.user);
+      } catch (error) {
+        if (error && error.code === 'auth/popup-blocked') {
+          try {
+            await auth.signInWithRedirect(provider);
+            return;
+          } catch (redirectError) {
+            showFirebaseError(redirectError, 'signInWithRedirect fallback');
+            button.disabled = false;
+            return;
+          }
+        }
+        showFirebaseError(error, 'button click');
+        button.disabled = false;
+      }
+    });
+  } catch (error) {
+    console.error('[NOVA Google Auth][initialization]', error && error.message ? error.message : error);
+    showError('تعذر تحميل مكتبة Firebase أو تهيئة تسجيل Google. افتح Console لمعرفة التفاصيل.');
+    button.disabled = true;
+  }
 })();
 </script>

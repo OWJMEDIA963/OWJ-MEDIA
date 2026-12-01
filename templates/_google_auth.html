@@ -154,18 +154,29 @@
     let redirectWasRequested = false;
     try { redirectWasRequested = sessionStorage.getItem('ynovaGoogleRedirectPending') === '1'; } catch (_) {}
     auth.getRedirectResult().then(result => {
-      let user = result && result.user ? result.user : null;
-      if (!user && redirectWasRequested) user = auth.currentUser;
+      // Only trust the user returned by this explicit redirect flow. Never fall
+      // back to auth.currentUser here: it may be the previous Gmail account.
+      const user = result && result.user ? result.user : null;
       try { sessionStorage.removeItem('ynovaGoogleRedirectPending'); } catch (_) {}
-      if (user && ((result && result.user) || redirectWasRequested)) completeGoogleSignIn(user);
+      if (user) {
+        completeGoogleSignIn(user);
+      } else if (redirectWasRequested) {
+        button.disabled = false;
+        showError('لم يرجع Google الحساب الذي اخترته. اضغط متابعة باستخدام Google واختر الحساب المطلوب مرة أخرى.');
+      }
     }).catch(error => {
       try { sessionStorage.removeItem('ynovaGoogleRedirectPending'); } catch (_) {}
       showFirebaseError(error, 'getRedirectResult'); button.disabled = false;
     });
     button.addEventListener('click', async () => {
-      button.disabled = true; message.classList.add('hidden'); showLoading();
+      button.disabled = true; message.classList.add('hidden');
+      // The spinner should appear only after the user picks a Google account
+      // and returns to the store, not while the account chooser is open.
+      hideLoading();
       try {
         await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+        // Clear any stale Firebase user so a previous Gmail cannot be reused.
+        if (auth.currentUser) await auth.signOut();
         const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
         if (mobile) {
           try { sessionStorage.setItem('ynovaGoogleRedirectPending', '1'); } catch (_) {}

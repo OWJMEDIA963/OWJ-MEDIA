@@ -784,83 +784,41 @@ def product_page(service_id):
         order_fields = [service.input_label or 'الرابط أو الآيدي']
     return render_template('product_page.html', service=service, pending_order=pending_order, order_fields=order_fields, has_custom_order_fields=has_custom_order_fields)
 
-# Firebase ID tokens can be verified without a private Service Account key.
-# Firebase signs ID tokens with Google's public X.509 certificates.
-_FIREBASE_PUBLIC_CERTS = {"certs": {}, "expires_at": 0}
+# Firebase Admin initialization uses a JSON service-account value stored in
+# the server environment (never in source files or browser code).
+_FIREBASE_ADMIN_APP = None
 
 
-def _decode_firebase_id_token(id_token):
-    """Verify Firebase ID token signature and claims using Google's public certs."""
-    import time
-    from cryptography import x509
-    from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.asymmetric import padding
+def _firebase_admin_auth():
+    global _FIREBASE_ADMIN_APP
+    import firebase_admin
+    from firebase_admin import auth, credentials
 
-    parts = id_token.split(".")
-    if len(parts) != 3:
-        raise ValueError("Malformed Firebase token")
+    if _FIREBASE_ADMIN_APP is None:
+        raw_credentials = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
+        if not raw_credentials:
+            raise RuntimeError("FIREBASE_SERVICE_ACCOUNT_JSON is not configured")
+        try:
+            service_account_info = json.loads(raw_credentials)
+        except (TypeError, ValueError):
+            raise RuntimeError("Firebase service-account environment value is not valid JSON")
+        if service_account_info.get("project_id") != "nova-store-309d6":
+            raise RuntimeError("Firebase service-account project does not match this store")
+        try:
+            _FIREBASE_ADMIN_APP = firebase_admin.get_app()
+        except ValueError:
+            cred = credentials.Certificate(service_account_info)
+            _FIREBASE_ADMIN_APP = firebase_admin.initialize_app(
+                cred, {"projectId": "nova-store-309d6"}
+            )
+    return auth
 
-    def decode_segment(segment):
-        padded = segment + "=" * (-len(segment) % 4)
-        return json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
 
-    header = decode_segment(parts[0])
-    claims = decode_segment(parts[1])
-    if not isinstance(header, dict) or header.get("alg") != "RS256":
-        raise ValueError("Unsupported token algorithm")
-    kid = header.get("kid")
-    if not isinstance(kid, str) or not kid:
-        raise ValueError("Missing token key id")
+def _verify_firebase_id_token(id_token):
+    firebase_auth = _firebase_admin_auth()
+    # check_revoked=True also rejects revoked Firebase sessions.
+    return firebase_auth.verify_id_token(id_token, check_revoked=True, app=_FIREBASE_ADMIN_APP)
 
-    now = time.time()
-    cert_cache = _FIREBASE_PUBLIC_CERTS
-    if now >= cert_cache.get("expires_at", 0) or kid not in cert_cache.get("certs", {}):
-        response = requests.get(
-            "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com",
-            timeout=8,
-        )
-        response.raise_for_status()
-        certs = response.json()
-        if not isinstance(certs, dict) or not certs:
-            raise ValueError("Firebase public certificates unavailable")
-        cache_control = response.headers.get("Cache-Control", "")
-        max_age = 3600
-        match = re.search(r"max-age=(\d+)", cache_control)
-        if match:
-            max_age = max(60, min(int(match.group(1)), 86400))
-        cert_cache["certs"] = certs
-        cert_cache["expires_at"] = now + max_age
-
-    pem_certificate = cert_cache["certs"].get(kid)
-    if not pem_certificate:
-        raise ValueError("Unknown Firebase signing key")
-    certificate = x509.load_pem_x509_certificate(pem_certificate.encode("ascii"))
-    public_key = certificate.public_key()
-    signature = base64.urlsafe_b64decode(parts[2] + "=" * (-len(parts[2]) % 4))
-    signed_data = (parts[0] + "." + parts[1]).encode("ascii")
-    public_key.verify(signature, signed_data, padding.PKCS1v15(), hashes.SHA256())
-
-    project_id = "nova-store-309d6"
-    if claims.get("aud") != project_id:
-        raise ValueError("Invalid Firebase token audience")
-    if claims.get("iss") != "https://securetoken.google.com/" + project_id:
-        raise ValueError("Invalid Firebase token issuer")
-    subject = claims.get("sub")
-    if not isinstance(subject, str) or not subject or len(subject) > 128:
-        raise ValueError("Invalid Firebase token subject")
-
-    exp = claims.get("exp")
-    issued_at = claims.get("iat")
-    auth_time = claims.get("auth_time")
-    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (exp, issued_at, auth_time)):
-        raise ValueError("Missing Firebase token timestamps")
-    if exp <= now - 60 or issued_at > now + 60 or auth_time > now + 60:
-        raise ValueError("Expired or invalid Firebase token timestamps")
-
-    firebase_claim = claims.get("firebase") or {}
-    if firebase_claim.get("sign_in_provider") != "google.com":
-        raise ValueError("Token was not issued by Google sign-in")
-    return claims
 
 def _safe_local_next(value):
     value = (value or '').strip()
@@ -877,7 +835,10 @@ def google_auth():
     if not id_token or len(id_token) > 12000:
         return jsonify(ok=False, message='تعذر التحقق من جلسة Google. حاول مرة أخرى.'), 400
     try:
-        claims = _decode_firebase_id_token(id_token)
+        claims = _verify_firebase_id_token(id_token)
+    except RuntimeError:
+        app.logger.error('Firebase Admin credentials are not configured correctly')
+        return jsonify(ok=False, message='إعداد تسجيل Google على الخادم غير مكتمل. يرجى مراجعة إعدادات الاستضافة.'), 503
     except Exception:
         # Never log the token, email claims, or provider exception details.
         app.logger.warning('Firebase ID token verification failed')

@@ -47,17 +47,6 @@
   if (!button || !message || !modal || !profileForm) return;
 
   let auth, activeUser = null, exchangeStarted = false, exchangeFinished = false, profilePending = false;
-  const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  const MOBILE_LOADING_MIN_MS = 7000;
-  let mobileReturnStartedAt = 0;
-  function startMobileReturnLoading() {
-    if (isMobileDevice && mobileReturnStartedAt === 0) { mobileReturnStartedAt = Date.now(); showLoading(); }
-  }
-  async function waitForMobileLoadingMinimum() {
-    if (!isMobileDevice || !mobileReturnStartedAt) return;
-    const remaining = MOBILE_LOADING_MIN_MS - (Date.now() - mobileReturnStartedAt);
-    if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
-  }
   function showError(text) {
     message.textContent = text || 'تعذر تسجيل الدخول باستخدام Google.';
     message.classList.remove('hidden');
@@ -112,13 +101,11 @@
     activeUser = user; exchangeStarted = true; button.disabled = true; message.classList.add('hidden'); showLoading();
     try {
       const result = await postToken('/auth/google', {});
-      await waitForMobileLoadingMinimum();
       if (!result) return;
       if (result.needs_profile) { openProfile(result); return; }
       exchangeFinished = true;
       window.location.replace(result.redirect || '/');
     } catch (error) {
-      await waitForMobileLoadingMinimum();
       exchangeStarted = false;
       hideLoading();
       console.error('[YNOVA Google Auth][backend exchange]', error && error.message ? error.message : error);
@@ -161,28 +148,20 @@
     // or after returning from a redirect initiated by this button.
     let redirectWasRequested = false;
     try { redirectWasRequested = sessionStorage.getItem('ynovaGoogleRedirectPending') === '1'; } catch (_) {}
-    if (redirectWasRequested && isMobileDevice) startMobileReturnLoading();
-    auth.getRedirectResult().then(async result => {
+    auth.getRedirectResult().then(result => {
       let user = result && result.user ? result.user : null;
       if (!user && redirectWasRequested) user = auth.currentUser;
       try { sessionStorage.removeItem('ynovaGoogleRedirectPending'); } catch (_) {}
-      if (user && ((result && result.user) || redirectWasRequested)) { completeGoogleSignIn(user); return; }
-      if (redirectWasRequested) {
-        await waitForMobileLoadingMinimum();
-        hideLoading();
-        showError('لم نتمكن من استعادة حساب Google الذي اخترته. اضغط متابعة باستخدام Google وحاول مرة أخرى.');
-        button.disabled = false;
-      }
-    }).catch(async error => {
+      if (user && ((result && result.user) || redirectWasRequested)) completeGoogleSignIn(user);
+    }).catch(error => {
       try { sessionStorage.removeItem('ynovaGoogleRedirectPending'); } catch (_) {}
-      await waitForMobileLoadingMinimum();
-      hideLoading(); showFirebaseError(error, 'getRedirectResult'); button.disabled = false;
+      showFirebaseError(error, 'getRedirectResult'); button.disabled = false;
     });
     button.addEventListener('click', async () => {
       button.disabled = true; message.classList.add('hidden');
       try {
         await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
-        const mobile = isMobileDevice;
+        const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
         if (mobile) {
           try { sessionStorage.setItem('ynovaGoogleRedirectPending', '1'); } catch (_) {}
           await auth.signInWithRedirect(provider); return;

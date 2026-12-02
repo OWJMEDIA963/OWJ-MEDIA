@@ -20,13 +20,35 @@ import re
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
 from functools import wraps
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort, send_from_directory
+from jinja2 import BaseLoader, TemplateNotFound
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from cryptography.fernet import Fernet, InvalidToken
 
-app = Flask(__name__)
+
+class SingleFileTemplateLoader(BaseLoader):
+    """Loads the original named Jinja templates from one flat templates.html file."""
+    _cache = None
+
+    def get_source(self, environment, template):
+        if self._cache is None:
+            path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'templates.html')
+            try:
+                with open(path, 'r', encoding='utf-8') as handle:
+                    source = handle.read()
+            except OSError as exc:
+                raise TemplateNotFound(template) from exc
+            pattern = re.compile(r'<!-- ===== TEMPLATE:([^=]+?) ===== -->(.*?)<!-- ===== END TEMPLATE:\1 ===== -->', re.S)
+            self._cache = {name.strip(): body.lstrip('\r\n') for name, body in pattern.findall(source)}
+        if template not in self._cache:
+            raise TemplateNotFound(template)
+        body = self._cache[template]
+        return body, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'templates.html'), lambda: True
+
+app = Flask(__name__, static_folder=None)
+app.jinja_loader = SingleFileTemplateLoader()
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'owj-media-change-this-to-a-long-random-secret-before-production')
 # Keep users signed in across browser restarts for 30 days. The SECRET_KEY must
 # remain unchanged in Render Environment or existing login cookies will be invalidated.
@@ -72,7 +94,15 @@ def format_money(value):
 
 
 app.jinja_env.filters['money'] = format_money
-app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'static', 'uploads')
+app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'uploads')
+
+@app.route('/static/<path:filename>', endpoint='static')
+def flat_static_files(filename):
+    """Serve flat root assets and runtime uploads without requiring a static/ folder."""
+    if filename.startswith('uploads/'):
+        return send_from_directory(app.config['UPLOAD_FOLDER'], filename[len('uploads/'):])
+    return send_from_directory(app.root_path, os.path.basename(filename))
+
 ALLOWED_IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp', 'gif'}
 
 def save_deposit_proof_image(field_name):

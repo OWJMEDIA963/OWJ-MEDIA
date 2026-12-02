@@ -1429,6 +1429,77 @@ body.light-theme #owjBotButton,body.light-theme #owjBotSend{
 body.light-theme .yn-home-nav{color:#315b78!important}
 body.light-theme .yn-home-nav-icon{background:#b9d9e8!important;color:#18364b!important}
 body.light-theme .ai-brand{color:#315b78!important}
+
+/* NOVA STORE — strict synchronized themes: every surface follows the selected mode */
+:root{--nova-page:#0d1625;--nova-surface:#152338;--nova-surface-2:#1b2d45;--nova-line:#30445f;--nova-ink:#f4f7fb;--nova-muted:#b8c5d8;--nova-field:#101d30;--nova-overlay:rgba(2,8,20,.88)}
+html.theme-dark{color-scheme:dark!important}
+body:not(.light-theme){background:var(--nova-page)!important;color:var(--nova-ink)!important;color-scheme:dark}
+body:not(.light-theme) header,body:not(.light-theme) nav,body:not(.light-theme) footer,
+body:not(.light-theme) #sidebarMenu,body:not(.light-theme) main .nova-premium-card,
+body:not(.light-theme) .ai-shell,body:not(.light-theme) .ai-head,body:not(.light-theme) .ai-feed,
+body:not(.light-theme) .ai-form,body:not(.light-theme) #owjBotWindow,body:not(.light-theme) #owjBotMessages,
+body:not(.light-theme) #owjBotForm,body:not(.light-theme) .nova-loader{
+ background-color:var(--nova-surface)!important;color:var(--nova-ink)!important;border-color:var(--nova-line)!important
+}
+body:not(.light-theme) [class*="bg-white"],body:not(.light-theme) [class*="bg-slate-50"],
+body:not(.light-theme) [class*="bg-slate-100"],body:not(.light-theme) [class*="bg-gray-50"],
+body:not(.light-theme) [class*="bg-gray-100"],body:not(.light-theme) [class*="bg-neutral-50"],
+body:not(.light-theme) [style*="background:#fff"],body:not(.light-theme) [style*="background: #fff"],
+body:not(.light-theme) [style*="background-color:#fff"],body:not(.light-theme) [style*="background-color: #fff"],
+body:not(.light-theme) [style*="background:#ffffff"],body:not(.light-theme) [style*="background: #ffffff"],
+body:not(.light-theme) [style*="background-color:#ffffff"],body:not(.light-theme) [style*="background-color: #ffffff"]{
+ background-color:var(--nova-surface)!important;color:var(--nova-ink)!important;border-color:var(--nova-line)!important
+}
+body:not(.light-theme) input,body:not(.light-theme) textarea,body:not(.light-theme) select,
+body:not(.light-theme) option,body:not(.light-theme) .form-control{background:var(--nova-field)!important;color:var(--nova-ink)!important;border-color:var(--nova-line)!important;color-scheme:dark}
+body:not(.light-theme) input::placeholder,body:not(.light-theme) textarea::placeholder{color:#91a2bb!important}
+body:not(.light-theme) [class*="text-gray-900"],body:not(.light-theme) [class*="text-gray-800"],
+body:not(.light-theme) [class*="text-slate-900"],body:not(.light-theme) [class*="text-slate-800"],
+body:not(.light-theme) [style*="color:#111"],body:not(.light-theme) [style*="color: #111"],
+body:not(.light-theme) [style*="color:#172"],body:not(.light-theme) [style*="color: #172"]{color:var(--nova-ink)!important}
+body:not(.light-theme) table,body:not(.light-theme) thead,body:not(.light-theme) tr,
+body:not(.light-theme) td,body:not(.light-theme) th{border-color:var(--nova-line)!important}
+body:not(.light-theme) #novaLoading{background:var(--nova-overlay)!important}
+body:not(.light-theme) .nova-loader{background:var(--nova-surface)!important;color:var(--nova-ink)!important}
+
+html.theme-light{color-scheme:light!important}
+body.light-theme{
+ --nova-page:#f3f7fa;--nova-surface:#ffffff;--nova-surface-2:#f5f9fc;--nova-line:#d5e2ea;--nova-ink:#1b2d3b;--nova-muted:#607789;--nova-field:#ffffff;--nova-overlay:rgba(243,247,250,.94);
+ background:var(--nova-page)!important;color:var(--nova-ink)!important;color-scheme:light!important
+}
+body.light-theme header,body.light-theme nav,body.light-theme footer,body.light-theme main,
+body.light-theme #sidebarMenu,body.light-theme #owjBotWindow,body.light-theme #owjBotMessages,
+body.light-theme #owjBotForm,body.light-theme .nova-loader,body.light-theme .ai-shell,
+body.light-theme .ai-head,body.light-theme .ai-feed,body.light-theme .ai-form{
+ color:var(--nova-ink)!important
+}
+/* Catch custom inline dark panels as well as Tailwind dark surfaces */
+body.light-theme [class*="bg-gray-950"],body.light-theme [class*="bg-gray-900"],
+body.light-theme [class*="bg-gray-800"],body.light-theme [class*="bg-slate-950"],
+body.light-theme [class*="bg-slate-900"],body.light-theme [class*="bg-slate-800"],
+body.light-theme [class*="bg-black/"],body.light-theme [class*="bg-[#0"],
+body.light-theme [class*="bg-[#1"],body.light-theme [class*="bg-[#2"],
+body.light-theme [style*="background:#0"],body.light-theme [style*="background: #0"],
+body.light-theme [style*="background:#1"],body.light-theme [style*="background: #1"],
+body.light-theme [style*="background:#2"],body.light-theme [style*="background: #2"],
+body.light-theme [style*="background-color:#0"],body.light-theme [style*="background-color: #0"],
+body.light-theme [style*="background-color:#1"],body.light-theme [style*="background-color: #1"],
+body.light-theme [style*="background-color:#2"],body.light-theme [style*="background-color: #2"]{
+ background:var(--nova-surface)!important;background-image:none!important;color:var(--nova-ink)!important;border-color:var(--nova-line)!important
+}
+body.light-theme [class*="text-white"],body.light-theme [class*="text-gray-100"],
+body.light-theme [class*="text-gray-200"],body.light-theme [class*="text-gray-300"],
+body.light-theme [class*="text-gray-400"],body.light-theme [class*="text-gray-500"],
+body.light-theme [class*="text-slate-100"],body.light-theme [class*="text-slate-200"],
+body.light-theme [class*="text-slate-300"],body.light-theme [class*="text-slate-400"],
+body.light-theme [class*="text-slate-500"]{color:#334155!important}
+body.light-theme input,body.light-theme textarea,body.light-theme select,
+body.light-theme option,body.light-theme .form-control{background:#fff!important;color:#172033!important;border-color:#cbd5e1!important;color-scheme:light}
+body.light-theme input::placeholder,body.light-theme textarea::placeholder{color:#94a3b8!important}
+body.light-theme table,body.light-theme thead,body.light-theme tr,body.light-theme td,body.light-theme th{border-color:#e2e8f0!important}
+body.light-theme #novaLoading{background:var(--nova-overlay)!important}
+/* Keep action/status colors, product images, logos and illustrations unchanged in both modes. */
+
 </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between pb-28">
@@ -1626,12 +1697,16 @@ body.light-theme .ai-brand{color:#315b78!important}
     <script>
         function applyTheme(theme) {
             const isLight = theme === 'light';
+            const root = document.documentElement;
             document.body.classList.toggle('light-theme', isLight);
-            document.documentElement.classList.toggle('light-theme-pending', isLight);
+            root.classList.toggle('light-theme-pending', isLight);
+            root.classList.toggle('theme-light', isLight);
+            root.classList.toggle('theme-dark', !isLight);
+            root.dataset.theme = isLight ? 'light' : 'dark';
             const icon = document.getElementById('themeToggleIcon');
             if (icon) icon.textContent = isLight ? '🌙' : '☀️';
             const meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', isLight ? '#f5f7fb' : '#0b0f19');
+            if (meta) meta.setAttribute('content', isLight ? '#f3f7fa' : '#0d1625');
         }
         function toggleTheme() {
             const next = document.body.classList.contains('light-theme') ? 'dark' : 'light';

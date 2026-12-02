@@ -1596,11 +1596,11 @@ def place_order(service_id):
             return redirect(url_for('product_page', service_id=service.id))
         link = '\\n'.join(f'{label}: {value}' for label, value in submitted_fields)[:1000]
     else:
-        link = request.form.get('link','').strip()
+        link = '' if service.service_type == 'generic_fixed' else request.form.get('link','').strip()
     if service.service_type in ('manual', 'smm_fixed', 'generic_fixed'): 
         # manual أو API بسعر ثابت لكل طلب: لا توجد كمية يحددها العميل.
         quantity = 1
-        if not link:
+        if not link and service.service_type != 'generic_fixed':
             flash('أدخل الآيدي أو البيانات المطلوبة.', 'error'); return redirect(url_for('product_page', service_id=service.id))
         total = (service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price)
     else:
@@ -3053,16 +3053,18 @@ def export_backup():
     archive_buffer = io.BytesIO()
     with zipfile.ZipFile(archive_buffer, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         archive.writestr('backup.csv', csv_bytes)
-        static_root = app.static_folder
-        if os.path.isdir(static_root):
-            for root, dirs, files in os.walk(static_root):
+        # This app intentionally disables Flask's static_folder and stores
+        # uploaded product/category images in UPLOAD_FOLDER.
+        upload_root = app.config.get('UPLOAD_FOLDER') or os.path.join(app.root_path, 'uploads')
+        if os.path.isdir(upload_root):
+            for root, dirs, files in os.walk(upload_root):
                 dirs.sort()
                 for filename in sorted(files):
                     full_path = os.path.join(root, filename)
                     if os.path.islink(full_path) or not os.path.isfile(full_path):
                         continue
-                    relative = os.path.relpath(full_path, static_root).replace(os.sep, '/')
-                    archive_name = 'static/' + relative
+                    relative = os.path.relpath(full_path, upload_root).replace(os.sep, '/')
+                    archive_name = 'static/uploads/' + relative
                     with open(full_path, 'rb') as image_file:
                         content = image_file.read()
                     archive.writestr(archive_name, content)
@@ -3070,7 +3072,7 @@ def export_backup():
         manifest = {
             'format': 'nova_store_backup_zip_v1',
             'database_file': 'backup.csv',
-            'static_folder': 'static/',
+            'static_folder': 'static/uploads/',
             'uploaded_files': len(files_manifest),
             'database_sha256': hashlib.sha256(csv_bytes).hexdigest(),
             'sha256': files_manifest,
@@ -3109,7 +3111,7 @@ def import_backup():
 
         if is_zip_backup:
             work_dir = tempfile.mkdtemp(prefix='nova_restore_', dir=app.root_path)
-            staged_static_dir = os.path.join(work_dir, 'static')
+            staged_static_dir = os.path.join(work_dir, 'uploads')
             os.makedirs(staged_static_dir, exist_ok=True)
             try:
                 archive = zipfile.ZipFile(io.BytesIO(raw_file), 'r')
@@ -3149,6 +3151,11 @@ def import_backup():
                         raise ValueError('النسخة تحتوي ملفات خارج مجلد static المسموح.')
                     if member.startswith('static/'):
                         relative = member[len('static/'):]
+                        # New archives store uploads under static/uploads/. For
+                        # compatibility, older static/<path> archives are also
+                        # restored into the configured uploads directory.
+                        if relative.startswith('uploads/'):
+                            relative = relative[len('uploads/'):]
                         if not relative or any(part in ('', '.', '..') for part in relative.split('/')):
                             raise ValueError('النسخة تحتوي مسار صورة غير آمن.')
                         content = archive.read(info)
@@ -3267,7 +3274,7 @@ def import_backup():
                         ), {'table_name': table, 'column_name': pk.name})
 
             if is_zip_backup:
-                current_upload_dir = app.static_folder
+                current_upload_dir = app.config.get('UPLOAD_FOLDER') or os.path.join(app.root_path, 'uploads')
                 os.makedirs(current_upload_dir, exist_ok=True)
                 # Render may mount static/ on a different filesystem. Never rename the
                 # mount point: copy its contents for rollback, then sync files in place.
@@ -3320,7 +3327,7 @@ def import_backup():
         db.session.rollback()
         if uploads_swapped:
             try:
-                current_upload_dir = app.static_folder
+                current_upload_dir = app.config.get('UPLOAD_FOLDER') or os.path.join(app.root_path, 'uploads')
                 if old_upload_dir and os.path.isdir(old_upload_dir):
                     os.makedirs(current_upload_dir, exist_ok=True)
                     for entry in os.scandir(current_upload_dir):

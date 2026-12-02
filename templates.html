@@ -1,4 +1,4 @@
-<!-- ===== TEMPLATE:_google_auth.html ===== -->
+<!-- ===== TEMPLATE:_google_auth ===== -->
 <div class="mt-5">
   <div class="flex items-center gap-3 text-[11px] font-bold text-gray-500" aria-hidden="true">
     <span class="h-px flex-1 bg-gray-700"></span><span>أو</span><span class="h-px flex-1 bg-gray-700"></span>
@@ -188,9 +188,9 @@
 })();
 </script>
 
-<!-- ===== END TEMPLATE:_google_auth.html ===== -->
+<!-- ===== END TEMPLATE:_google_auth ===== -->
 
-<!-- ===== TEMPLATE:about.html ===== -->
+<!-- ===== TEMPLATE:about ===== -->
 {% extends "base.html" %}
 {% block title %}من نحن والتواصل - YNOVA STORE{% endblock %}
 {% block content %}
@@ -221,18 +221,19 @@
 </div>
 {% endblock %}
 
-<!-- ===== END TEMPLATE:about.html ===== -->
+<!-- ===== END TEMPLATE:about ===== -->
 
-<!-- ===== TEMPLATE:account_banned.html ===== -->
+<!-- ===== TEMPLATE:account_banned ===== -->
 {% extends "base.html" %}{% block title %}الحساب محظور{% endblock %}{% block content %}<div class="mx-auto max-w-lg px-4 py-12"><div class="rounded-3xl border border-rose-500/30 bg-gray-900 p-7 text-center shadow-xl"><div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-500/15 text-3xl">⛔</div><h1 class="text-xl font-black text-rose-300">تم حظر حسابك</h1><p class="mt-3 text-sm text-gray-300">تم إيقاف الوصول إلى هذا الحساب من قبل الإدارة.</p><p class="mt-3 rounded-xl bg-gray-950 p-3 text-xs text-rose-200">سبب الحظر: {{ user.ban_reason or 'يرجى التواصل مع الإدارة.' }}</p>{% if user.appeal_status == 'قيد المراجعة' %}<p class="mt-3 rounded-xl bg-amber-500/10 p-3 text-xs text-amber-300">تم استلام اعتراضك وهو قيد المراجعة.</p>{% else %}<form method="post" action="{{ url_for('submit_ban_appeal', user_id=user.id) }}" class="mt-4 space-y-3"><label class="block text-right text-xs font-bold text-gray-300">إرسال اعتراض إلى الإدارة</label><textarea name="appeal" minlength="10" maxlength="3000" required rows="4" placeholder="اشرح سبب اعتراضك على الحظر..." class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm text-white"></textarea><button class="w-full rounded-xl bg-rose-600 p-3 text-xs font-black text-white">إرسال الطعن</button></form>{% endif %}<a href="{{ url_for('logout') }}" class="mt-3 inline-flex rounded-xl border border-gray-700 px-5 py-3 text-xs font-bold text-gray-300">تسجيل الخروج</a></div></div>{% endblock %}
-<!-- ===== END TEMPLATE:account_banned.html ===== -->
 
-<!-- ===== TEMPLATE:accounts.html ===== -->
+<!-- ===== END TEMPLATE:account_banned ===== -->
+
+<!-- ===== TEMPLATE:accounts ===== -->
 {% extends "base.html" %}{% block title %}المتجر الرقمي{% endblock %}{% block content %}<div class="mx-auto max-w-4xl space-y-4 px-3 py-5"><div class="rounded-2xl border border-gray-800 bg-gray-900 px-4 py-4 text-center"><h1 class="text-sm font-black text-white">المتجر الرقمي والخدمات المتاحة</h1><p class="mt-1 text-[11px] text-gray-400">اختر قسماً لعرض الخدمات وطلب ما يناسبك</p></div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{% for service in services %}<a href="/category/{{ service.category_id }}" class="group flex flex-col justify-between rounded-2xl border border-gray-800 bg-gray-900 p-5 text-center transition hover:border-cyan-500/50">{% if service.image_url %}<img src="{{ service.image_url }}" alt="{{ service.name }}" class="mx-auto mb-3 h-40 w-40 max-w-full rounded-2xl border border-gray-800 bg-gray-950 p-2 object-contain">{% else %}<div class="mx-auto mb-3 flex h-40 w-40 max-w-full items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-xs font-black text-cyan-400">{{ service.name[:2] }}</div>{% endif %}<h2 class="truncate text-xs font-black text-white">{{ service.name }}</h2><p class="my-2 text-[11px] font-bold text-cyan-400">${{ service.price|money }}</p><span class="rounded-lg bg-cyan-500 px-2 py-2 text-[10px] font-black text-gray-950">عرض الخدمة</span></a>{% else %}<p class="col-span-3 rounded-2xl border border-gray-800 bg-gray-900 p-8 text-center text-xs text-gray-400">لا توجد خدمات حالياً. يمكن للإدارة إضافة الخدمات من لوحة التحكم.</p>{% endfor %}</div></div>{% endblock %}
 
-<!-- ===== END TEMPLATE:accounts.html ===== -->
+<!-- ===== END TEMPLATE:accounts ===== -->
 
-<!-- ===== TEMPLATE:admin.html ===== -->
+<!-- ===== TEMPLATE:admin ===== -->
 {% extends "base.html" %}
 {% block title %}لوحة التحكم الإدارية{% endblock %}
 {% block content %}
@@ -685,7 +686,7 @@
             <select name="category_id" required class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white"><option value="">اختر القسم الفرعي للمنتج</option>{% for cat in categories if cat.parent_id %}<option value="{{ cat.id }}">{{ cat.parent.name }} ← {{ cat.name }}</option>{% endfor %}</select>
             <input type="number" step="0.01" min="0" name="price_per_1000" required placeholder="سعر العامة ($)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input type="number" step="0.01" min="0" name="merchant_price" value="0" placeholder="سعر التاجر ($) - صفر = نفس سعر العامة" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
-            <select name="service_type" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">تلقائي API بسعر لكل 1000</option><option value="smm_fixed">تلقائي API بسعر ثابت لكل طلب</option><option value="generic_fixed">اشتراك جاهز: تسليم بيانات تلقائي عبر API</option></select>
+            <select name="service_type" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">تلقائي API بسعر لكل 1000</option><option value="smm_fixed">تلقائي API بسعر ثابت لكل طلب</option><option value="generic_fixed">طلب API جاهز (بدون حقول للعميل)</option></select>
             <input type="number" name="min_quantity" value="1" min="1" required placeholder="الحد الأدنى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input type="number" name="max_quantity" value="10000" min="1" required placeholder="الحد الأقصى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input name="input_label" required placeholder="المطلوب الأساسي (مثال: رابط الحساب)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
@@ -800,7 +801,7 @@
                     <option value="manual_quantity" {% if s.service_type == 'manual_quantity' %}selected{% endif %}>يدوي بالكمية (لكل 1000)</option>
                     <option value="smm" {% if s.service_type == 'smm' %}selected{% endif %}>تلقائي API بسعر لكل 1000</option>
                     <option value="smm_fixed" {% if s.service_type == 'smm_fixed' %}selected{% endif %}>تلقائي API بسعر ثابت لكل طلب</option>
-                    <option value="generic_fixed" {% if s.service_type == 'generic_fixed' %}selected{% endif %}>اشتراك جاهز: تسليم بيانات تلقائي عبر API</option>
+                    <option value="generic_fixed" {% if s.service_type == 'generic_fixed' %}selected{% endif %}>طلب API جاهز (بدون حقول للعميل)</option>
                 </select>
                 <input name="input_label" value="{{ s.input_label }}" required placeholder="حقل بيانات الزبون" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
 
@@ -859,9 +860,10 @@
 })();
 </script>
 {% endblock %}
-<!-- ===== END TEMPLATE:admin.html ===== -->
 
-<!-- ===== TEMPLATE:admin_accounts.html ===== -->
+<!-- ===== END TEMPLATE:admin ===== -->
+
+<!-- ===== TEMPLATE:admin_accounts ===== -->
 {% extends "base.html" %}
 {% block title %}إدارة الحسابات واسترجاعها{% endblock %}
 {% block content %}
@@ -905,9 +907,9 @@
 </div>
 {% endblock %}
 
-<!-- ===== END TEMPLATE:admin_accounts.html ===== -->
+<!-- ===== END TEMPLATE:admin_accounts ===== -->
 
-<!-- ===== TEMPLATE:admin_analytics.html ===== -->
+<!-- ===== TEMPLATE:admin_analytics ===== -->
 {% extends "base.html" %}{% block title %}إحصائيات YNOVA STORE{% endblock %}{% block content %}
 <div class="mx-auto max-w-5xl space-y-5 px-4 py-6">
   <div class="flex items-center justify-between gap-3"><div><h1 class="text-xl font-black text-white">📊 إحصائيات المتجر</h1><p class="mt-1 text-xs text-gray-400">ملخص مبني على الطلبات المسجلة في قاعدة البيانات.</p></div><a href="/admin" class="rounded-xl border border-gray-700 px-4 py-2 text-xs text-white">العودة للإدارة</a></div>
@@ -919,23 +921,26 @@
   <section class="rounded-2xl border border-gray-800 bg-gray-900 p-4"><h2 class="mb-3 text-sm font-black text-white">آخر تقييمات العملاء</h2>{% for review in reviews %}<div class="border-b border-gray-800 py-3"><div class="flex justify-between gap-2 text-xs"><b class="text-white">{{ review.user.username if review.user else 'عميل' }} · الطلب #{{ review.order_id }}</b><span class="text-amber-300">{{ '★' * review.rating }}</span></div><p class="mt-1 text-xs text-gray-400">{{ review.comment or 'بدون تعليق' }}</p></div>{% else %}<p class="text-xs text-gray-500">لا توجد تقييمات بعد.</p>{% endfor %}</section>
 </div>{% endblock %}
 
-<!-- ===== END TEMPLATE:admin_analytics.html ===== -->
+<!-- ===== END TEMPLATE:admin_analytics ===== -->
 
-<!-- ===== TEMPLATE:admin_digital_accounts.html ===== -->
+<!-- ===== TEMPLATE:admin_digital_accounts ===== -->
 {% extends 'base.html' %}{% block content %}<div class="max-w-5xl mx-auto px-4 py-8"><h1 class="text-2xl font-black mb-6">إدارة متجر الحسابات</h1><form method="post" enctype="multipart/form-data" class="nova-premium-card rounded-3xl p-5 grid md:grid-cols-2 gap-3"><input name="title" required placeholder="عنوان الحساب" class="rounded-xl bg-slate-950 border border-slate-700 p-3"><select name="platform" class="rounded-xl bg-slate-950 border border-slate-700 p-3"><option value="instagram">حساب إنستغرام</option><option value="facebook">حساب فيسبوك</option><option value="other">حساب رقمي / لعبة</option></select><input name="game" placeholder="اللعبة أو تفاصيل المنصة (اختياري)" class="rounded-xl bg-slate-950 border border-slate-700 p-3"><input name="account_email" required placeholder="البريد أو اسم تسجيل الدخول" class="rounded-xl bg-slate-950 border border-slate-700 p-3"><input name="account_password" type="password" required autocomplete="new-password" placeholder="كلمة مرور البريد الإلكتروني" class="rounded-xl bg-slate-950 border border-slate-700 p-3"><input name="account_username" placeholder="اسم المستخدم / يوزر الحساب" class="rounded-xl bg-slate-950 border border-slate-700 p-3"><input name="username_password" type="password" autocomplete="new-password" placeholder="كلمة مرور حساب إنستغرام أو فيسبوك" class="rounded-xl bg-slate-950 border border-slate-700 p-3"><input name="account_id" placeholder="ID (اختياري)" class="rounded-xl bg-slate-950 border border-slate-700 p-3"><input name="price" type="number" min="0" step="0.01" required placeholder="السعر" class="rounded-xl bg-slate-950 border border-slate-700 p-3"><input name="image_file" type="file" accept="image/*" class="rounded-xl bg-slate-950 border border-slate-700 p-3"><input name="image_url" placeholder="رابط الصورة (اختياري)" class="rounded-xl bg-slate-950 border border-slate-700 p-3"><textarea name="description" placeholder="التفاصيل" class="rounded-xl bg-slate-950 border border-slate-700 p-3 md:col-span-2"></textarea><button class="rounded-xl bg-blue-600 p-3 font-black md:col-span-2">إضافة الحساب</button></form><div class="space-y-3 mt-7">{% for p in products %}<div class="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-4"><div class="flex-1"><b>{{p.title}}</b><div class="text-xs text-gray-400">{{p.game}} · ${{p.price|money}} · {{'متاح' if p.is_available else 'مباع/موقوف'}}</div></div><form method="post" action="{{url_for('toggle_digital_account',product_id=p.id)}}"><button class="border border-slate-700 rounded-lg px-3 py-2 text-xs">تغيير الحالة</button></form><form method="post" action="{{url_for('delete_digital_account',product_id=p.id)}}"><button class="border border-red-900 text-red-300 rounded-lg px-3 py-2 text-xs">حذف</button></form></div>{% else %}<p class="text-gray-400">لا توجد حسابات.</p>{% endfor %}</div></div>{% endblock %}
-<!-- ===== END TEMPLATE:admin_digital_accounts.html ===== -->
 
-<!-- ===== TEMPLATE:admin_requests_extra.html ===== -->
+<!-- ===== END TEMPLATE:admin_digital_accounts ===== -->
+
+<!-- ===== TEMPLATE:admin_requests_extra ===== -->
 {% extends 'base.html' %}{% block content %}<div class="max-w-5xl mx-auto px-4 py-8"><h1 class="text-2xl font-black mb-6">طلبات التاجر و API</h1><h2 class="font-black mb-3">طلبات التاجر</h2><div class="space-y-3 mb-8">{% for r in merchant_requests %}<div class="rounded-2xl border border-slate-800 bg-slate-900 p-4"><div class="flex justify-between gap-3"><b>{{r.user.username}} · #{{r.id}}</b><span class="text-xs text-gray-400">{{r.status}}</span></div><p class="text-sm text-gray-400 my-2">{{r.details}}</p><div class="my-2 flex flex-wrap gap-3 text-xs"><a class="text-blue-300 underline" href="{{r.facebook_url}}" target="_blank" rel="noopener">صفحة فيسبوك ↗</a><a class="text-pink-300 underline" href="{{r.instagram_url}}" target="_blank" rel="noopener">حساب إنستغرام ↗</a></div>{% if r.status=='pending' %}<form method="post" action="{{url_for('admin_merchant_application',req_id=r.id)}}" class="flex flex-wrap gap-2"><input name="weekly_bonus" type="number" min="0" step="0.01" placeholder="الدفعة الأسبوعية $" class="rounded-lg bg-slate-950 border border-slate-700 p-2"><button name="action" value="approve" class="rounded-lg bg-emerald-600 px-3 py-2 text-sm">موافقة</button><button name="action" value="reject" class="rounded-lg bg-rose-700 px-3 py-2 text-sm">رفض</button></form>{% else %}<form method="post" action="{{url_for('admin_merchant_bonus',req_id=r.id)}}" class="flex gap-2 mt-2"><input name="weekly_bonus" type="number" min="0" step="0.01" value="{{r.weekly_bonus}}" class="rounded-lg bg-slate-950 border border-slate-700 p-2"><button class="rounded-lg bg-blue-600 px-3 py-2 text-sm">تعديل الدفعة</button></form>{% endif %}</div>{% else %}<p class="text-gray-400">لا توجد طلبات تاجر.</p>{% endfor %}</div><h2 class="font-black mb-3">طلبات API</h2><div class="space-y-3">{% for r in api_requests %}<div class="rounded-2xl border border-slate-800 bg-slate-900 p-4"><div class="flex justify-between gap-3"><b>{{r.user.username}} · #{{r.id}}</b><span class="text-xs text-gray-400">{{r.status}}</span></div><p class="text-sm text-blue-300 break-all my-2">{{r.website_url}}</p><p class="text-sm text-gray-400">{{r.details}}</p>{% if r.status=='pending' %}<form method="post" action="{{url_for('admin_api_application',req_id=r.id)}}" class="flex gap-2 mt-3"><button name="action" value="approve" class="rounded-lg bg-emerald-600 px-3 py-2 text-sm">موافقة وإصدار مفتاح</button><button name="action" value="reject" class="rounded-lg bg-rose-700 px-3 py-2 text-sm">رفض</button></form>{% endif %}</div>{% else %}<p class="text-gray-400">لا توجد طلبات API.</p>{% endfor %}</div></div>{% endblock %}
-<!-- ===== END TEMPLATE:admin_requests_extra.html ===== -->
 
-<!-- ===== TEMPLATE:admin_social_rewards.html ===== -->
+<!-- ===== END TEMPLATE:admin_requests_extra ===== -->
+
+<!-- ===== TEMPLATE:admin_social_rewards ===== -->
 {% extends "base.html" %}{% block title %}مراجعة إثباتات النقاط | YNOVA STORE{% endblock %}{% block content %}
 <div class="mx-auto max-w-4xl space-y-4 px-4 py-6 pb-28"><div class="flex items-center justify-between gap-3"><div><h1 class="text-xl font-black text-white">📣 مراجعة إثباتات متابعة الصفحات</h1><p class="mt-1 text-xs text-gray-400">تُضاف 15 نقطة عند الموافقة، ويُمنع اعتماد الطلب أكثر من مرة.</p></div><a href="/admin" class="rounded-xl border border-gray-700 px-4 py-2 text-xs text-white">لوحة الإدارة</a></div>
 {% for req in requests_list %}<section class="rounded-2xl border border-gray-700 bg-gray-900 p-4"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm text-white">{{ req.user.username if req.user else 'مستخدم' }} · الطلب #{{ req.id }}</b><span class="rounded-full bg-slate-800 px-3 py-1 text-[11px] text-blue-200">{% if req.status == 'pending' %}قيد المراجعة{% elif req.status == 'approved' %}مقبول{% else %}مرفوض{% endif %}</span></div><p class="mt-3 whitespace-pre-wrap break-words rounded-xl bg-slate-950 p-3 text-xs leading-6 text-gray-200">{{ req.proof }}</p><p class="mt-2 text-[10px] text-gray-500">{{ req.created_at.strftime('%Y-%m-%d %H:%M') }}</p>{% if req.status == 'pending' %}<div class="mt-3 flex flex-wrap gap-2"><form method="post" action="/admin/social-rewards/{{ req.id }}"><input type="hidden" name="action" value="approve"><button class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white">قبول وإضافة 15 نقطة</button></form><form method="post" action="/admin/social-rewards/{{ req.id }}" class="flex flex-1 gap-2"><input type="hidden" name="action" value="reject"><input name="note" placeholder="سبب الرفض (اختياري)" class="min-w-0 flex-1 rounded-xl border border-gray-700 bg-slate-950 px-3 py-2 text-xs text-white"><button class="rounded-xl bg-rose-700 px-4 py-2 text-xs font-black text-white">رفض</button></form></div>{% endif %}</section>{% else %}<p class="rounded-2xl border border-gray-700 bg-gray-900 p-6 text-center text-sm text-gray-400">لا توجد طلبات إثبات حتى الآن.</p>{% endfor %}</div>{% endblock %}
-<!-- ===== END TEMPLATE:admin_social_rewards.html ===== -->
 
-<!-- ===== TEMPLATE:admin_support.html ===== -->
+<!-- ===== END TEMPLATE:admin_social_rewards ===== -->
+
+<!-- ===== TEMPLATE:admin_support ===== -->
 {% extends "base.html" %}
 {% block title %}الشكاوى والرسائل{% endblock %}
 {% block content %}
@@ -953,9 +958,9 @@
 </div>
 {% endblock %}
 
-<!-- ===== END TEMPLATE:admin_support.html ===== -->
+<!-- ===== END TEMPLATE:admin_support ===== -->
 
-<!-- ===== TEMPLATE:agents.html ===== -->
+<!-- ===== TEMPLATE:agents ===== -->
 {% extends "base.html" %}
 {% block title %}وكلاؤنا المعتمدون - YNOVA STORE{% endblock %}
 
@@ -983,9 +988,10 @@
     {% endif %}
 </div>
 {% endblock %}
-<!-- ===== END TEMPLATE:agents.html ===== -->
 
-<!-- ===== TEMPLATE:ai_bot.html ===== -->
+<!-- ===== END TEMPLATE:agents ===== -->
+
+<!-- ===== TEMPLATE:ai_bot ===== -->
 {% extends "base.html" %}
 {% block title %}المساعد الذكي | YNOVA STORE{% endblock %}
 {% block content %}
@@ -1038,9 +1044,9 @@ body.light-theme .ai-quick{background:#edf5f9!important;border-color:#c5dbe7!imp
 body.light-theme .ai-form input:focus{border-color:#83b3cc!important;box-shadow:0 0 0 3px rgba(49,91,120,.12)!important}
 </style>
 
-<!-- ===== END TEMPLATE:ai_bot.html ===== -->
+<!-- ===== END TEMPLATE:ai_bot ===== -->
 
-<!-- ===== TEMPLATE:api_docs.html ===== -->
+<!-- ===== TEMPLATE:api_docs ===== -->
 {% extends 'base.html' %}{% block content %}
 <div class="max-w-4xl mx-auto px-4 py-8 space-y-4" dir="rtl">
   <h1 class="text-2xl font-black">واجهة API الخاصة بـ YNOVA STORE</h1>
@@ -1056,9 +1062,9 @@ body.light-theme .ai-form input:focus{border-color:#83b3cc!important;box-shadow:
   <section class="rounded-2xl border border-amber-700 bg-amber-950/30 p-5"><h2 class="font-bold">ملاحظات مهمة</h2><ul class="list-disc pr-5 text-sm text-gray-300 mt-2 space-y-1"><li>الأسعار والخصم تُحسب من إعدادات خدمات YNOVA STORE، ولا يقبل الخادم سعرًا يرسله العميل.</li><li>الطلب يُسجل على حساب صاحب مفتاح API المعتمد فقط.</li><li>لا تعاود إرسال طلب POST تلقائياً عند انقطاع الاتصال؛ تحقق أولاً من قائمة الطلبات لتجنب تكرار الطلب.</li><li>كل الأسعار والرصيد بالدولار USD في استجابة API.</li><li>أرسل المفتاح في Authorization Bearer، ولا تشاركه مع أي عميل آخر.</li></ul></section>
 </div>{% endblock %}
 
-<!-- ===== END TEMPLATE:api_docs.html ===== -->
+<!-- ===== END TEMPLATE:api_docs ===== -->
 
-<!-- ===== TEMPLATE:base.html ===== -->
+<!-- ===== TEMPLATE:base ===== -->
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -1771,9 +1777,10 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
 </style>
 </body>
 </html>
-<!-- ===== END TEMPLATE:base.html ===== -->
 
-<!-- ===== TEMPLATE:category_services.html ===== -->
+<!-- ===== END TEMPLATE:base ===== -->
+
+<!-- ===== TEMPLATE:category_services ===== -->
 {% extends "base.html" %}
 {% block title %}{{ category.name }}
 <style id="yn-category-mobile-refresh">
@@ -2297,9 +2304,10 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
     });
 </script>
 {% endblock %}
-<!-- ===== END TEMPLATE:category_services.html ===== -->
 
-<!-- ===== TEMPLATE:deposit.html ===== -->
+<!-- ===== END TEMPLATE:category_services ===== -->
+
+<!-- ===== TEMPLATE:deposit ===== -->
 {% extends "base.html" %}
 {% block title %}شحن المحفظة{% endblock %}
 {% block content %}
@@ -2355,20 +2363,22 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
 </script>
 {% endblock %}
 
-<!-- ===== END TEMPLATE:deposit.html ===== -->
+<!-- ===== END TEMPLATE:deposit ===== -->
 
-<!-- ===== TEMPLATE:digital_account_purchase.html ===== -->
+<!-- ===== TEMPLATE:digital_account_purchase ===== -->
 {% extends 'base.html' %}{% block content %}<div class="max-w-2xl mx-auto px-4 py-8"><div class="nova-premium-card rounded-3xl p-6 md:p-8"><h1 class="text-2xl font-black">تم تسليم الحساب</h1><p class="text-gray-400 mt-2">احتفظ بالبيانات ولا تشاركها.</p>{% if purchase.product.image_url %}<img src="{{purchase.product.image_url}}" class="w-full max-h-64 object-cover rounded-2xl mt-5">{% endif %}<div class="mt-6 space-y-3"><div class="bg-slate-950/70 rounded-xl p-4"><div class="text-xs text-gray-500 mb-1">البريد الإلكتروني</div><div class="font-bold break-all">{{purchase.product.account_email}}</div></div>{% if purchase.product.account_username %}<div class="bg-slate-950/70 rounded-xl p-4"><div class="text-xs text-gray-500 mb-1">اسم المستخدم للحساب</div><div class="font-bold break-all select-all">{{purchase.product.account_username}}</div></div>{% endif %}{% if username_password %}<div class="bg-slate-950/70 rounded-xl p-4"><div class="text-xs text-gray-500 mb-1">كلمة مرور الحساب</div><div class="font-bold break-all select-all">{{username_password}}</div></div>{% endif %}{% if purchase.product.account_id %}<div class="bg-slate-950/70 rounded-xl p-4"><div class="text-xs text-gray-500 mb-1">ID</div><div class="font-bold break-all">{{purchase.product.account_id}}</div></div>{% endif %}<div class="bg-slate-950/70 rounded-xl p-4"><div class="text-xs text-gray-500 mb-1">كلمة مرور البريد الإلكتروني</div><div class="font-bold break-all select-all">{{account_password}}</div></div></div><a href="{{url_for('support')}}" class="mt-6 block text-center rounded-xl border border-blue-400/30 bg-blue-500/10 text-blue-200 p-3 font-bold">واجهتك مشكلة؟ تواصل مع الدعم وافتح طلب</a></div></div>{% endblock %}
-<!-- ===== END TEMPLATE:digital_account_purchase.html ===== -->
 
-<!-- ===== TEMPLATE:digital_accounts_store.html ===== -->
+<!-- ===== END TEMPLATE:digital_account_purchase ===== -->
+
+<!-- ===== TEMPLATE:digital_accounts_store ===== -->
 {% extends 'base.html' %}{% block content %}
 <div class="max-w-6xl mx-auto px-4 py-8"><div class="mb-7"><p class="text-blue-300 text-xs font-bold tracking-widest">NOVA MARKET</p><h1 class="text-2xl md:text-3xl font-black mt-2">متجر الحسابات الرقمية</h1><p class="text-gray-400 text-sm mt-2">حسابات جاهزة، بيانات واضحة، وتسليم بعد الشراء.</p></div>
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
 {% for p in products %}<article class="nova-premium-card overflow-hidden rounded-3xl"><div class="aspect-[16/10] bg-slate-900">{% if p.image_url %}<img src="{{p.image_url}}" class="w-full h-full object-cover" alt="{{p.title}}">{% else %}<div class="w-full h-full flex items-center justify-center"><svg class="w-20 h-20 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h10M7 13h5"/></svg></div>{% endif %}</div><div class="p-5"><div class="text-blue-300 text-xs font-bold">{{ 'إنستغرام' if p.platform == 'instagram' else ('فيسبوك' if p.platform == 'facebook' else (p.game or 'حساب رقمي')) }}</div><h2 class="font-black text-lg mt-1">{{p.title}}</h2><p class="text-gray-400 text-sm mt-2">{{p.description}}</p><div class="flex items-center justify-between mt-5"><div><div class="text-xs text-gray-500">السعر</div><div class="text-xl font-black">${{p.price|money}}</div></div><form method="post" action="{{url_for('buy_digital_account',product_id=p.id)}}"><button class="rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white">شراء الآن</button></form></div></div></article>{% else %}<div class="col-span-full rounded-3xl border border-slate-800 p-12 text-center text-gray-400">لا توجد حسابات متاحة حالياً.</div>{% endfor %}</div></div>{% endblock %}
-<!-- ===== END TEMPLATE:digital_accounts_store.html ===== -->
 
-<!-- ===== TEMPLATE:employee_dashboard.html ===== -->
+<!-- ===== END TEMPLATE:digital_accounts_store ===== -->
+
+<!-- ===== TEMPLATE:employee_dashboard ===== -->
 {% extends "base.html" %}
 {% block content %}
 <div class="mx-auto max-w-6xl space-y-6 p-4" dir="rtl">
@@ -2380,9 +2390,9 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
 </div>
 {% endblock %}
 
-<!-- ===== END TEMPLATE:employee_dashboard.html ===== -->
+<!-- ===== END TEMPLATE:employee_dashboard ===== -->
 
-<!-- ===== TEMPLATE:index.html ===== -->
+<!-- ===== TEMPLATE:index ===== -->
 {% extends "base.html" %}
 {% block title %}الرئيسية - YNOVA STORE
 
@@ -2485,14 +2495,14 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
 </script>
 {% endblock %}
 
-<!-- ===== END TEMPLATE:index.html ===== -->
+<!-- ===== END TEMPLATE:index ===== -->
 
-<!-- ===== TEMPLATE:login.html ===== -->
+<!-- ===== TEMPLATE:login ===== -->
 {% extends "base.html" %}{% block title %}تسجيل الدخول{% endblock %}{% block content %}<div class="mx-auto max-w-sm px-4 py-10"><div class="rounded-3xl border border-gray-800 bg-gray-900 p-6 shadow-xl"><h1 class="mb-2 text-xl font-black text-white">أهلاً بعودتك</h1><p class="mb-6 text-xs text-gray-400">سجّل الدخول إلى حساب YNOVA STORE</p><form method="post" class="space-y-3"><input type="hidden" name="next" value="{{ next_url|default('')|e }}"><input name="username" required autocomplete="username" placeholder="اسم المستخدم" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><input name="password" type="password" required autocomplete="current-password" placeholder="كلمة المرور" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><button class="w-full rounded-xl bg-cyan-500 p-3 text-xs font-black text-gray-950">دخول</button></form><p class="mt-5 text-center text-xs text-gray-400">ليس لديك حساب؟ <a href="{{ url_for('register', next=next_url) if next_url else url_for('register') }}" class="text-cyan-400">أنشئ حساباً</a></p></div></div>{% include "_google_auth.html" %}{% endblock %}
 
-<!-- ===== END TEMPLATE:login.html ===== -->
+<!-- ===== END TEMPLATE:login ===== -->
 
-<!-- ===== TEMPLATE:logout.html ===== -->
+<!-- ===== TEMPLATE:logout ===== -->
 {% extends "base.html" %}
 {% block title %}تسجيل الخروج{% endblock %}
 {% block content %}
@@ -2514,13 +2524,14 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
 </script>
 {% endblock %}
 
-<!-- ===== END TEMPLATE:logout.html ===== -->
+<!-- ===== END TEMPLATE:logout ===== -->
 
-<!-- ===== TEMPLATE:my_digital_accounts.html ===== -->
+<!-- ===== TEMPLATE:my_digital_accounts ===== -->
 {% extends 'base.html' %}{% block content %}<div class="max-w-4xl mx-auto px-4 py-8"><h1 class="text-2xl font-black mb-6">مشترياتي من متجر الحسابات</h1><div class="space-y-3">{% for p in purchases %}<a href="{{url_for('my_digital_account',purchase_id=p.id)}}" class="nova-premium-card flex gap-4 items-center rounded-2xl p-4">{% if p.product.image_url %}<img src="{{p.product.image_url}}" class="w-20 h-20 rounded-xl object-cover">{% else %}<div class="w-20 h-20 rounded-xl bg-blue-500/10 flex items-center justify-center"><svg class="w-9 h-9 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h10"/></svg></div>{% endif %}<div class="flex-1"><b>{{p.product.title}}</b><div class="text-xs text-gray-400 mt-1">تم الشراء · ${{p.price_paid|money}}</div><span class="text-blue-300 text-xs mt-2 inline-block">عرض بيانات الحساب</span></div></a>{% else %}<p class="text-gray-400 border border-slate-800 rounded-2xl p-8 text-center">لم تقم بشراء حسابات بعد.</p>{% endfor %}</div></div>{% endblock %}
-<!-- ===== END TEMPLATE:my_digital_accounts.html ===== -->
 
-<!-- ===== TEMPLATE:my_orders.html ===== -->
+<!-- ===== END TEMPLATE:my_digital_accounts ===== -->
+
+<!-- ===== TEMPLATE:my_orders ===== -->
 {% extends "base.html" %}{% block title %}طلباتي{% endblock %}{% block content %}<div class="mx-auto max-w-3xl space-y-4 px-4 py-6"><h1 class="text-lg font-black text-white">طلباتي</h1><p class="text-xs text-gray-400">تتحدث حالات الطلبات التلقائية من مزوّد الخدمة أثناء وجودك في هذه الصفحة.</p>{% for ord in orders %}<article class="rounded-2xl border border-gray-800 bg-gray-900 p-4"><div class="flex items-start justify-between gap-3"><div><h2 class="text-sm font-bold text-white">{{ ord.service_name }} <span class="text-gray-500">#{{ ord.id }}</span></h2><p class="mt-2 break-all text-xs text-gray-400">المطلوب: {{ ord.link }}</p><p class="mt-2 text-xs text-gray-400">الكمية: {{ ord.quantity }} · التكلفة: <span class="text-cyan-400">${{ ord.total_price|money }}</span></p></div><span id="order-status-{{ ord.id }}" class="shrink-0 rounded-lg bg-cyan-500/10 px-2 py-1 text-[10px] text-cyan-300">{{ ord.status }}</span></div>{% if ord.status_note and ord.provider_order_id is not none %}<div class="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3"><p class="mb-2 text-xs font-black text-emerald-300">بيانات التسليم من السيرفر</p><pre dir="auto" class="whitespace-pre-wrap break-words text-xs leading-6 text-white">{{ ord.status_note }}</pre></div>{% endif %}{% if ord.status == 'مكتمل' and not ord.review %}<form action="/order/{{ ord.id }}/review" method="post" class="mt-3 border-t border-gray-800 pt-3 space-y-2"><label class="block text-xs text-gray-300">قيّم تجربتك</label><select name="rating" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-2 text-xs text-white"><option value="5">5 - ممتاز</option><option value="4">4 - جيد جداً</option><option value="3">3 - جيد</option><option value="2">2 - مقبول</option><option value="1">1 - سيئ</option></select><input name="comment" maxlength="500" placeholder="تعليق اختياري" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-2 text-xs text-white"><button class="rounded-xl bg-cyan-600 px-4 py-2 text-xs font-bold text-white">إرسال التقييم</button></form>{% endif %}</article>{% else %}<div class="rounded-2xl border border-gray-800 bg-gray-900 p-8 text-center"><p class="text-sm font-bold text-white">لا توجد طلبات حتى الآن</p><a href="/accounts" class="mt-3 inline-block text-xs text-cyan-400">تصفح المتجر</a></div>{% endfor %}</div><script>
 (function(){
   async function refreshOrderStatuses(){
@@ -2538,9 +2549,9 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
 })();
 </script>{% endblock %}
 
-<!-- ===== END TEMPLATE:my_orders.html ===== -->
+<!-- ===== END TEMPLATE:my_orders ===== -->
 
-<!-- ===== TEMPLATE:notifications.html ===== -->
+<!-- ===== TEMPLATE:notifications ===== -->
 {% extends "base.html" %}
 {% block title %}الإشعارات{% endblock %}
 {% block content %}
@@ -2581,11 +2592,22 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
 {% endif %}
 {% endblock %}
 
-<!-- ===== END TEMPLATE:notifications.html ===== -->
+<!-- ===== END TEMPLATE:notifications ===== -->
 
-<!-- ===== TEMPLATE:product_page.html ===== -->
+<!-- ===== TEMPLATE:product_page ===== -->
 {% extends "base.html" %}
-{% block title %}{{ service.name }} | NOVA STORE{% endblock %}
+{% block title %}{{ service.name }} | NOVA STORE
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+ const readyApi = {{ 'true' if service.service_type == 'generic_fixed' else 'false' }};
+ if(!readyApi) return;
+ document.querySelectorAll('input[name="link"],textarea[name="link"],input[name^="order_field_"],textarea[name^="order_field_"]').forEach(function(el){
+   const wrap=el.closest('.mb-3, .mb-4, .form-group, .space-y-2, label') || el.parentElement;
+   if(wrap) wrap.style.display='none';
+ });
+});
+</script>
+{% endblock %}
 {% block content %}
 <style>
 .product-page{max-width:760px;margin:0 auto;padding:12px 12px 30px;color:#e5edf7}
@@ -2700,11 +2722,22 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
  setBase();
 })();
 </script>
+
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+ const readyApi = {{ 'true' if service.service_type == 'generic_fixed' else 'false' }};
+ if(!readyApi) return;
+ document.querySelectorAll('input[name="link"],textarea[name="link"],input[name^="order_field_"],textarea[name^="order_field_"]').forEach(function(el){
+   const wrap=el.closest('.mb-3, .mb-4, .form-group, .space-y-2, label') || el.parentElement;
+   if(wrap) wrap.style.display='none';
+ });
+});
+</script>
 {% endblock %}
 
-<!-- ===== END TEMPLATE:product_page.html ===== -->
+<!-- ===== END TEMPLATE:product_page ===== -->
 
-<!-- ===== TEMPLATE:profile.html ===== -->
+<!-- ===== TEMPLATE:profile ===== -->
 {% extends "base.html" %}
 {% block title %}حسابي الشخصي | YNOVA STORE{% endblock %}
 {% block content %}
@@ -2938,14 +2971,14 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
 </div>
 {% endblock %}
 
-<!-- ===== END TEMPLATE:profile.html ===== -->
+<!-- ===== END TEMPLATE:profile ===== -->
 
-<!-- ===== TEMPLATE:register.html ===== -->
+<!-- ===== TEMPLATE:register ===== -->
 {% extends "base.html" %}{% block title %}إنشاء حساب{% endblock %}{% block content %}<div class="mx-auto max-w-sm px-4 py-8"><div class="rounded-3xl border border-gray-800 bg-gray-900 p-6 shadow-xl"><h1 class="mb-2 text-xl font-black text-white">إنشاء حساب جديد</h1><p class="mb-6 text-xs text-gray-400">انضم إلى YNOVA STORE</p><form method="post" class="space-y-3"><input type="hidden" name="next" value="{{ next_url|default('')|e }}"><input name="full_name" placeholder="الاسم الكامل" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><input name="username" required minlength="3" placeholder="اسم المستخدم" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><input name="email" type="email" placeholder="البريد الإلكتروني" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><input name="referral_code" value="{{ request.args.get('ref', '') }}" placeholder="رمز دعوة صديق (اختياري)" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><input name="phone" placeholder="رقم الهاتف" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><input name="password" type="password" required minlength="8" placeholder="كلمة المرور (8 أحرف على الأقل)" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs text-white"><button class="w-full rounded-xl bg-cyan-500 p-3 text-xs font-black text-gray-950">إنشاء الحساب</button></form><p class="mt-5 text-center text-xs text-gray-400">لديك حساب؟ <a href="{{ url_for('login', next=next_url) if next_url else url_for('login') }}" class="text-cyan-400">تسجيل الدخول</a></p></div></div>{% include "_google_auth.html" %}{% endblock %}
 
-<!-- ===== END TEMPLATE:register.html ===== -->
+<!-- ===== END TEMPLATE:register ===== -->
 
-<!-- ===== TEMPLATE:site_lock.html ===== -->
+<!-- ===== TEMPLATE:site_lock ===== -->
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -2978,9 +3011,9 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
   </details>
 </main></body></html>
 
-<!-- ===== END TEMPLATE:site_lock.html ===== -->
+<!-- ===== END TEMPLATE:site_lock ===== -->
 
-<!-- ===== TEMPLATE:support.html ===== -->
+<!-- ===== TEMPLATE:support ===== -->
 {% extends "base.html" %}
 {% block title %}تواصل مع الدعم{% endblock %}
 {% block content %}
@@ -3008,9 +3041,9 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
 </div>
 {% endblock %}
 
-<!-- ===== END TEMPLATE:support.html ===== -->
+<!-- ===== END TEMPLATE:support ===== -->
 
-<!-- ===== TEMPLATE:support_ticket.html ===== -->
+<!-- ===== TEMPLATE:support_ticket ===== -->
 {% extends "base.html" %}
 {% block title %}محادثة الدعم #{{ ticket.id }}{% endblock %}
 {% block content %}
@@ -3031,9 +3064,9 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
 </div>
 {% endblock %}
 
-<!-- ===== END TEMPLATE:support_ticket.html ===== -->
+<!-- ===== END TEMPLATE:support_ticket ===== -->
 
-<!-- ===== TEMPLATE:verification.html ===== -->
+<!-- ===== TEMPLATE:verification ===== -->
 {% extends "base.html" %}{% block title %}توثيق الحساب{% endblock %}{% block content %}
 <div class="mx-auto max-w-lg px-4 py-6 space-y-4">
 <section class="rounded-3xl border border-gray-800 bg-gray-900 p-6 text-center"><div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/10 text-blue-400"><svg class="h-8 w-8" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.6 4l3.3-.1 1 3.1 2.6 2-1.1 3.1.5 3.3-2.9 1.6-1.5 2.9-3.2-.7-3.2.7-1.5-2.9-2.9-1.6.5-3.3L5.1 9l2.6-2 1-3.1L12 2zm-1.1 13.7 5-5-1.4-1.4-3.6 3.6-1.5-1.5L8 12.5l2.9 3.2z"/></svg></div><h1 class="text-lg font-black text-white">توثيق الحساب</h1><p class="mt-2 text-xs leading-6 text-gray-400">أرسل بياناتك للإدارة. عند الموافقة ستظهر علامة التوثيق الزرقاء بجانب اسم الموقع/حسابك.</p>
@@ -3044,4 +3077,4 @@ body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
 <form method="post" class="space-y-4 rounded-3xl border border-gray-800 bg-gray-900 p-5"><label class="block space-y-2"><span class="text-xs font-bold text-gray-300">البريد الإلكتروني</span><input type="email" name="email" value="{{ user.email }}" required class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white outline-none focus:border-blue-500"></label><label class="block space-y-2"><span class="text-xs font-bold text-gray-300">رقم الهاتف</span><input type="tel" name="phone" value="{{ user.phone }}" required class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white outline-none focus:border-blue-500"></label><label class="block space-y-2"><span class="text-xs font-bold text-gray-300">الجنس</span><select name="gender" required class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white"><option value="">اختر</option><option>ذكر</option><option>أنثى</option><option>أفضل عدم الإجابة</option></select></label><label class="block space-y-2"><span class="text-xs font-bold text-gray-300">العمر</span><input type="number" name="age" min="13" max="120" required placeholder="العمر" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white"></label><button class="w-full rounded-xl bg-blue-500 p-3 text-sm font-black text-white hover:bg-blue-400">إرسال طلب التوثيق</button></form>{% endif %}
 </div>{% endblock %}
 
-<!-- ===== END TEMPLATE:verification.html ===== -->
+<!-- ===== END TEMPLATE:verification ===== -->

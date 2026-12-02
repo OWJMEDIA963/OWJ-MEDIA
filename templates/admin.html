@@ -1,18 +1,5 @@
 {% extends "base.html" %}
-{% block title %}لوحة التحكم الإدارية
-<style>
-/* Compact, polished product data-entry forms */
-.product-entry-compact{background:linear-gradient(145deg,rgba(17,31,50,.98),rgba(10,20,35,.98));border-color:rgba(34,211,238,.22);box-shadow:0 12px 30px rgba(0,0,0,.16)}
-.product-entry-compact h2{letter-spacing:-.01em;margin-bottom:2px}
-.product-entry-compact input:not([type=checkbox]),.product-entry-compact select,.product-entry-compact textarea{min-height:38px!important;padding:9px 12px!important;border-radius:10px!important;border-color:#2a4059!important;background:#091525!important;font-size:12px!important;line-height:1.45!important;transition:border-color .15s,box-shadow .15s}
-.product-entry-compact textarea{min-height:64px!important;resize:vertical}
-.product-entry-compact input:focus,.product-entry-compact select:focus,.product-entry-compact textarea:focus{border-color:#22d3ee!important;box-shadow:0 0 0 3px rgba(34,211,238,.09);outline:none}
-.product-entry-compact input[type=file]{padding:7px 9px!important;font-size:11px!important}
-.product-entry-compact button[type=submit]{min-height:40px;border-radius:11px;box-shadow:0 5px 14px rgba(6,182,212,.12);transition:transform .15s,filter .15s}
-.product-entry-compact button[type=submit]:hover{filter:brightness(1.07);transform:translateY(-1px)}
-@media(max-width:640px){.product-entry-compact{padding:14px!important;border-radius:17px!important}.product-entry-compact input:not([type=checkbox]),.product-entry-compact select,.product-entry-compact textarea{min-height:36px!important;padding:8px 10px!important;font-size:12px!important}.product-entry-compact .grid{gap:8px!important}}
-</style>
-{% endblock %}
+{% block title %}لوحة التحكم الإدارية{% endblock %}
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-6 space-y-6">
     <!-- Quick navigation added without changing the existing dashboard theme or removing sections -->
@@ -388,9 +375,10 @@
         <p class="text-xs text-gray-400 leading-6">يدعم 3lwan Store وSyria Market ومزوّدي SMM التقليديين. أدخل عنوان API والتوكن، اختبر الاتصال، ثم استورد المنتجات واربط المنتج المطلوب. المفتاح محفوظ مشفّراً ولا يظهر للزوار.</p>
         <form action="/admin/add_smm_provider" method="POST" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input name="provider_name" required placeholder="اسم المزوّد (مثلاً: سوريا ماركت)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
-            <select name="api_protocol" id="smmApiProtocol" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="alwan_store">3lwan Store API</option><option value="syria_market">Syria Market REST API</option><option value="legacy">SMM / PerfectPanel التقليدي</option></select>
+            <select name="api_protocol" id="smmApiProtocol" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="alwan_store">3lwan Store API</option><option value="syria_market">Syria Market REST API</option><option value="legacy">SMM / PerfectPanel التقليدي</option><option value="generic">API مخصص للتسليم الجاهز</option></select>
             <input name="api_url" id="smmApiUrl" type="url" placeholder="https://3lwan-store.com" value="https://3lwan-store.com" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
             <input name="test_api_key" type="password" autocomplete="new-password" placeholder="مفتاح التجربة (اختياري)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><input name="live_api_key" type="password" required autocomplete="new-password" placeholder="المفتاح الفعلي (Live)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
+            <div class="sm:col-span-2 rounded-xl border border-violet-500/30 bg-violet-950/20 p-3 space-y-2"><p class="text-xs font-bold text-violet-200">إعدادات API المخصص (تُستخدم عند اختيار النوع المخصص)</p><select name="generic_method" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs text-white"><option>POST</option><option>GET</option><option>PUT</option><option>PATCH</option></select><textarea name="generic_headers" rows="2" placeholder='Headers JSON مثال: {"Authorization":"Bearer {key}","Content-Type":"application/json"}' class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs text-white"></textarea><textarea name="generic_body" rows="3" placeholder='Body JSON مثال: {"product_id":"{service_id}","email":"{link}","qty":"{quantity}"}' class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs text-white"></textarea><input name="generic_response_path" placeholder="مسار بيانات التسليم مثال: data.credentials أو data.account" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs text-white"><p class="text-[10px] text-gray-400">المتغيرات: {key} و {service_id} و {quantity} و {link} و {order_id}. اكتب إعدادات الطلب حسب توثيق المزوّد.</p></div>
             <button class="sm:col-span-2 bg-cyan-500 text-gray-950 font-black py-3 rounded-xl text-xs">حفظ مزوّد API</button>
         </form>
         <script>
@@ -454,15 +442,15 @@
     </section>
 
     <!-- إضافة منتج مباشرة إلى قسم فرعي -->
-    <section id="add-product" class="product-entry-compact bg-gray-900 border border-cyan-500/30 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
+    <section id="add-product" class="bg-gray-900 border border-cyan-500/30 rounded-3xl p-6 shadow-xl space-y-4">
         <h2 class="text-base font-black text-cyan-300">إضافة منتج داخل قسم فرعي مباشرة</h2>
         <p class="text-xs text-gray-400">اختر القسم الفرعي ثم أدخل بيانات المنتج؛ سيظهر المنتج داخل القسم الفرعي المختار.</p>
-        <form action="/admin/add_service" method="POST" enctype="multipart/form-data" class="product-entry-form grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <form action="/admin/add_service" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input name="name" required placeholder="اسم المنتج" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white">
             <select name="category_id" required class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white"><option value="">اختر القسم الفرعي للمنتج</option>{% for cat in categories if cat.parent_id %}<option value="{{ cat.id }}">{{ cat.parent.name }} ← {{ cat.name }}</option>{% endfor %}</select>
             <input type="number" step="0.01" min="0" name="price_per_1000" required placeholder="سعر العامة ($)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input type="number" step="0.01" min="0" name="merchant_price" value="0" placeholder="سعر التاجر ($) - صفر = نفس سعر العامة" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
-            <select name="service_type" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">تلقائي API بسعر لكل 1000</option><option value="smm_fixed">تلقائي API بسعر ثابت لكل طلب</option></select>
+            <select name="service_type" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">تلقائي API بسعر لكل 1000</option><option value="smm_fixed">تلقائي API بسعر ثابت لكل طلب</option><option value="generic_fixed">اشتراك جاهز: تسليم بيانات تلقائي عبر API</option></select>
             <input type="number" name="min_quantity" value="1" min="1" required placeholder="الحد الأدنى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input type="number" name="max_quantity" value="10000" min="1" required placeholder="الحد الأقصى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input name="input_label" required placeholder="المطلوب الأساسي (مثال: رابط الحساب)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
@@ -479,9 +467,9 @@
     </section>
 
     <!-- إضافة خدمة مع رابط صورة القسم وصورة المنتج -->
-    <div class="product-entry-compact bg-gray-900 border border-gray-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
+    <div class="bg-gray-900 border border-gray-800 rounded-3xl p-6 shadow-xl space-y-4">
         <h2 class="text-sm font-black text-white">إضافة وتعديل الخدمات وتخصيص حقول الإدخال</h2>
-        <form action="/admin/add_service" method="POST" enctype="multipart/form-data" class="product-entry-form space-y-2.5">
+        <form action="/admin/add_service" method="POST" enctype="multipart/form-data" class="space-y-3">
             <input type="text" name="name" placeholder="اسم الخدمة أو المنتج" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none">
             <select name="category_id" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none"><option value="">اختر القسم الرئيسي أو الفرعي الذي ستوضع الخدمة بداخله</option>{% for cat in categories %}<option value="{{ cat.id }}">{% if cat.parent_id %}↳ قسم فرعي: {{ cat.parent.name }} / {% else %}قسم رئيسي: {% endif %}{{ cat.name }}</option>{% endfor %}</select>
             
@@ -577,6 +565,7 @@
                     <option value="manual_quantity" {% if s.service_type == 'manual_quantity' %}selected{% endif %}>يدوي بالكمية (لكل 1000)</option>
                     <option value="smm" {% if s.service_type == 'smm' %}selected{% endif %}>تلقائي API بسعر لكل 1000</option>
                     <option value="smm_fixed" {% if s.service_type == 'smm_fixed' %}selected{% endif %}>تلقائي API بسعر ثابت لكل طلب</option>
+                    <option value="generic_fixed" {% if s.service_type == 'generic_fixed' %}selected{% endif %}>اشتراك جاهز: تسليم بيانات تلقائي عبر API</option>
                 </select>
                 <input name="input_label" value="{{ s.input_label }}" required placeholder="حقل بيانات الزبون" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
 
@@ -634,17 +623,4 @@
  window.setInterval(refreshAdminOrderStatuses,45000);
 })();
 </script>
-
-<style>
-/* Compact, polished product data-entry forms */
-.product-entry-compact{background:linear-gradient(145deg,rgba(17,31,50,.98),rgba(10,20,35,.98));border-color:rgba(34,211,238,.22);box-shadow:0 12px 30px rgba(0,0,0,.16)}
-.product-entry-compact h2{letter-spacing:-.01em;margin-bottom:2px}
-.product-entry-compact input:not([type=checkbox]),.product-entry-compact select,.product-entry-compact textarea{min-height:38px!important;padding:9px 12px!important;border-radius:10px!important;border-color:#2a4059!important;background:#091525!important;font-size:12px!important;line-height:1.45!important;transition:border-color .15s,box-shadow .15s}
-.product-entry-compact textarea{min-height:64px!important;resize:vertical}
-.product-entry-compact input:focus,.product-entry-compact select:focus,.product-entry-compact textarea:focus{border-color:#22d3ee!important;box-shadow:0 0 0 3px rgba(34,211,238,.09);outline:none}
-.product-entry-compact input[type=file]{padding:7px 9px!important;font-size:11px!important}
-.product-entry-compact button[type=submit]{min-height:40px;border-radius:11px;box-shadow:0 5px 14px rgba(6,182,212,.12);transition:transform .15s,filter .15s}
-.product-entry-compact button[type=submit]:hover{filter:brightness(1.07);transform:translateY(-1px)}
-@media(max-width:640px){.product-entry-compact{padding:14px!important;border-radius:17px!important}.product-entry-compact input:not([type=checkbox]),.product-entry-compact select,.product-entry-compact textarea{min-height:36px!important;padding:8px 10px!important;font-size:12px!important}.product-entry-compact .grid{gap:8px!important}}
-</style>
 {% endblock %}

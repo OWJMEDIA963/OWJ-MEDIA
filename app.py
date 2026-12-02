@@ -248,7 +248,11 @@ class SMMProvider(db.Model):
     api_key = db.Column(db.Text, nullable=False)  # encrypted live key (legacy field)
     test_api_key = db.Column(db.Text, default='')
     live_api_key = db.Column(db.Text, default='')
-    api_protocol = db.Column(db.String(30), default='legacy')  # legacy, syria_market, alwan_store
+    api_protocol = db.Column(db.String(30), default='legacy')  # legacy, syria_market, alwan_store, generic
+    generic_method = db.Column(db.String(10), default='POST')
+    generic_headers = db.Column(db.Text, default='{}')
+    generic_body = db.Column(db.Text, default='{}')
+    generic_response_path = db.Column(db.String(240), default='')
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -1248,7 +1252,7 @@ def public_api_create_order():
     link = str(data.get('link', '')).strip()
     if not link:
         return jsonify(success=False, error='missing_link', message='حقل link مطلوب.'), 400
-    if service.service_type in ('manual', 'smm_fixed'):
+    if service.service_type in ('manual', 'smm_fixed', 'generic_fixed'):
         quantity = 1
         total = float((service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price) or 0)
     else:
@@ -1267,7 +1271,7 @@ def public_api_create_order():
     if float(user.balance_usd or 0) + 1e-9 < total:
         return jsonify(success=False, error='insufficient_balance', balance=round(float(user.balance_usd or 0), 2), required=round(total, 4), currency='USD'), 402
     provider_order_id = ''
-    if service.service_type in ('smm', 'smm_fixed'):
+    if service.service_type in ('smm', 'smm_fixed', 'generic_fixed'):
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
             return jsonify(success=False, error='provider_not_configured', message='الخدمة غير مربوطة بمزوّد بشكل صحيح.'), 409
@@ -1503,7 +1507,7 @@ def preview_coupon(service_id):
         quantity = int(request.form.get('quantity') or service.min_quantity or 1)
     except (TypeError, ValueError):
         quantity = 0
-    if service.service_type in ('manual', 'smm_fixed'):
+    if service.service_type in ('manual', 'smm_fixed', 'generic_fixed'):
         public_total = float(service.price or 0)
         base_total = (service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price) or 0
     else:
@@ -1563,7 +1567,7 @@ def place_order(service_id):
         link = '\\n'.join(f'{label}: {value}' for label, value in submitted_fields)[:1000]
     else:
         link = request.form.get('link','').strip()
-    if service.service_type in ('manual', 'smm_fixed'): 
+    if service.service_type in ('manual', 'smm_fixed', 'generic_fixed'): 
         # manual أو API بسعر ثابت لكل طلب: لا توجد كمية يحددها العميل.
         quantity = 1
         if not link:
@@ -1604,8 +1608,8 @@ def place_order(service_id):
     if user.balance_usd < total:
         flash('رصيدك غير كافٍ. يرجى شحن المحفظة أولاً.', 'error'); return redirect(url_for('deposit'))
     provider_order_id = ''
-    if service.service_type in ('smm', 'smm_fixed'):
-        if service.service_type == 'smm_fixed':
+    if service.service_type in ('smm', 'smm_fixed', 'generic_fixed'):
+        if service.service_type in ('smm_fixed', 'generic_fixed'):
             quantity = 1
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
@@ -1628,6 +1632,45 @@ def place_order(service_id):
                 }, timeout=35)
                 body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
                 remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
+            elif provider.api_protocol == 'generic':
+                # Generic fixed-product API: admin defines JSON headers/body and response path.
+                # Supported placeholders: {key}, {service_id}, {quantity}, {link}, {order_id}.
+                values = {'key': reveal_api_key(provider.api_key), 'service_id': str(service.api_service_id or ''),
+                          'quantity': str(quantity), 'link': link, 'order_id': str(uuid.uuid4())}
+                def expand(value):
+                    if isinstance(value, dict): return {str(k): expand(v) for k, v in value.items()}
+                    if isinstance(value, list): return [expand(v) for v in value]
+                    if isinstance(value, str):
+                        for k, v in values.items(): value = value.replace('{' + k + '}', v)
+                    return value
+                headers_cfg = json.loads(provider.generic_headers or '{}')
+                body_cfg = json.loads(provider.generic_body or '{}')
+                if not isinstance(headers_cfg, dict) or not isinstance(body_cfg, dict):
+                    raise ValueError('إعدادات JSON للمزوّد غير صحيحة.')
+                headers = expand(headers_cfg)
+                headers.setdefault('Content-Type', 'application/json')
+                headers.setdefault('Accept', 'application/json')
+                method = (provider.generic_method or 'POST').upper()
+                if method not in ('POST', 'PUT', 'PATCH', 'GET'):
+                    raise ValueError('طريقة API غير مدعومة.')
+                response = requests.request(method, provider.api_url, headers=headers,
+                    params=expand(body_cfg) if method == 'GET' else None,
+                    json=expand(body_cfg) if method != 'GET' else None, timeout=35)
+                response.raise_for_status()
+                api_result = response.json()
+                if isinstance(api_result, dict) and api_result.get('error'):
+                    raise ValueError(str(api_result.get('error'))[:300])
+                path = (provider.generic_response_path or '').strip()
+                result_value = api_result
+                if path:
+                    for part in path.split('.'):
+                        if isinstance(result_value, dict): result_value = result_value.get(part)
+                        elif isinstance(result_value, list) and part.isdigit() and int(part) < len(result_value): result_value = result_value[int(part)]
+                        else: result_value = None; break
+                if result_value in (None, '', {}, []):
+                    raise ValueError('لم يتم العثور على بيانات التسليم حسب مسار الاستجابة المحدد.')
+                remote_id = api_result.get('order_id', api_result.get('id', api_result.get('order', ''))) if isinstance(api_result, dict) else ''
+                delivery_data = json.dumps(result_value, ensure_ascii=False) if isinstance(result_value, (dict, list)) else str(result_value)
             else:
                 response = requests.post(provider.api_url, data={
                     'key': reveal_api_key(provider.api_key), 'action': 'add',
@@ -1637,14 +1680,14 @@ def place_order(service_id):
                 if not isinstance(api_result, dict) or api_result.get('error'):
                     raise ValueError(str(api_result.get('error') or 'استجابة غير متوقعة من مزوّد الخدمة.'))
                 remote_id = api_result.get('order')
-            if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
-            provider_order_id = str(remote_id)
+            if provider.api_protocol != 'generic' and remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
+            provider_order_id = str(remote_id or '')
         except Exception as exc:
             app.logger.warning('SMM provider order failed: %s', exc)
             flash('الخدمة غير متاحة حاليا، حاول بعد 5 دقائق.', 'error')
             return redirect(url_for('product_page', service_id=service.id))
     user.balance_usd -= total
-    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'), provider_order_id=provider_order_id)
+    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('مكتمل' if service.service_type == 'generic_fixed' else ('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة')), provider_order_id=provider_order_id, status_note=(delivery_data if service.service_type == 'generic_fixed' else ''))
     db.session.add(order); db.session.flush()
     if applied_coupon:
         applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
@@ -1656,7 +1699,7 @@ def place_order(service_id):
         app.logger.warning('Order commit failed, possibly duplicate coupon redemption: %s', commit_error)
         flash('لم يكتمل الطلب بسبب استخدام الكود في طلب آخر أو تعارض متزامن. حدّث الصفحة وتحقق من طلباتك.', 'error')
         return redirect(url_for('my_orders'))
-    order_kind = 'تلقائي عبر API' if service.service_type in ('smm', 'smm_fixed') else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة')
+    order_kind = 'تسليم بيانات تلقائي عبر API' if service.service_type == 'generic_fixed' else ('تلقائي عبر API' if service.service_type in ('smm', 'smm_fixed') else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة'))
     notify_admins(f'طلب جديد {order_kind} #{order.id}', f'المستخدم {user.username} (#{user.id}) أرسل طلب {service.name} بقيمة ${format_money(total)}. الحالة: {order.status}.', url_for('admin'))
     db.session.commit()
     flash('تم إرسال طلبك بنجاح.', 'success'); return redirect(url_for('my_orders'))
@@ -2588,7 +2631,11 @@ def add_smm_provider():
         flash('أدخل اسم المزوّد ورابط API والمفتاح الفعلي.', 'error')
     else:
         db.session.add(SMMProvider(name=name, api_url=api_url, api_key=protect_api_key(live_key),
-            test_api_key=protect_api_key(test_key), live_api_key=protect_api_key(live_key), api_protocol=protocol))
+            test_api_key=protect_api_key(test_key), live_api_key=protect_api_key(live_key), api_protocol=protocol,
+            generic_method=request.form.get('generic_method','POST').upper(),
+            generic_headers=request.form.get('generic_headers','{}')[:10000],
+            generic_body=request.form.get('generic_body','{}')[:20000],
+            generic_response_path=request.form.get('generic_response_path','').strip()[:240]))
         db.session.commit()
         flash('تم حفظ إعدادات مزوّد API. المفتاح محفوظ بشكل مشفّر.', 'success')
     return redirect(url_for('admin'))
@@ -2829,16 +2876,18 @@ def add_service():
         flash('أدخل سعراً صحيحاً للمنتج.', 'error')
         return redirect(url_for('admin'))
     typ=request.form.get('service_type','manual')
-    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed'): typ = 'manual'
+    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'generic_fixed'): typ = 'manual'
     minimum = request.form.get('min_quantity',type=int) or 1
     maximum = request.form.get('max_quantity',type=int) or 10000
     if price < 0 or minimum < 1 or maximum < minimum:
         flash('تحقق من السعر والحد الأدنى والأقصى للكمية.', 'error')
         return redirect(url_for('admin'))
-    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed') else None
-    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed') else ''
+    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed', 'generic_fixed') else None
+    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed', 'generic_fixed') else ''
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
+    if typ == 'generic_fixed' and not provider_id:
+        flash('اختر مزوّد API مخصصاً لتسليم بيانات الاشتراك.', 'error'); return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
     service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=request.form.get('input_label','الرابط أو الآيدي').strip(), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
@@ -2879,14 +2928,17 @@ def update_service(service_id):
         flash('تحقق من السعر والحد الأدنى والأقصى.', 'error')
         return redirect(url_for('admin'))
     typ = request.form.get('service_type', 'manual')
-    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed'): typ = 'manual'
+    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'generic_fixed'): typ = 'manual'
     if price < 0 or minimum < 1 or maximum < minimum:
         flash('السعر يجب أن يكون موجباً، والحد الأقصى أكبر من أو يساوي الحد الأدنى.', 'error')
         return redirect(url_for('admin'))
-    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed') else None
-    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed') else ''
+    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed', 'generic_fixed') else None
+    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed', 'generic_fixed') else ''
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('اختر مزوّد API وأدخل رقم الخدمة للتلقائي SMM.', 'error')
+        return redirect(url_for('admin'))
+    if typ == 'generic_fixed' and not provider_id:
+        flash('اختر مزوّد API مخصصاً لتسليم بيانات الاشتراك.', 'error')
         return redirect(url_for('admin'))
     service.name = name
     service.category_id = category.id
@@ -3456,7 +3508,7 @@ with app.app_context():
     try:
         from sqlalchemy import inspect
         provider_columns = {column['name'] for column in inspect(db.engine).get_columns('smm_provider')}
-        for col in ('test_api_key', 'live_api_key', 'api_protocol'):
+        for col in ('test_api_key', 'live_api_key', 'api_protocol', 'generic_method', 'generic_headers', 'generic_body', 'generic_response_path'):
             if col not in provider_columns:
                 db.session.execute(db.text(f"ALTER TABLE smm_provider ADD COLUMN {col} TEXT DEFAULT 'legacy'" if col == 'api_protocol' else f"ALTER TABLE smm_provider ADD COLUMN {col} TEXT DEFAULT ''"))
         db.session.commit()

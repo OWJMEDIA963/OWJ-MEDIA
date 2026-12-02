@@ -1,0 +1,101 @@
+{% extends "page_base.html" %}
+{% block title %}الرئيسية - YNOVA STORE
+
+
+{% endblock %}
+{% block content %}
+<style>
+  /* Compact homepage hero: enforce small dimensions even if utility CSS overrides */
+  .owj-hero-compact{padding:10px 12px!important;border-radius:14px!important;margin-bottom:0!important}
+  .owj-hero-compact .owj-hero-pill{font-size:9px!important;line-height:1.2!important;padding:4px 8px!important}
+  .owj-hero-compact .owj-hero-title{font-size:clamp(15px,4.2vw,19px)!important;line-height:1.3!important;margin-top:6px!important;font-weight:850!important}
+  .owj-hero-compact .owj-hero-desc{font-size:10px!important;line-height:1.45!important;margin-top:4px!important;max-width:100%!important}
+  @media(min-width:640px){.owj-hero-compact{padding:16px 20px!important;border-radius:20px!important}.owj-hero-compact .owj-hero-title{font-size:clamp(20px,2.5vw,26px)!important}.owj-hero-compact .owj-hero-desc{font-size:12px!important;line-height:1.5!important}}
+  .owj-category-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px;width:100%;align-items:stretch;justify-content:center}
+  .owj-category-card{position:relative;display:flex;flex-direction:column;isolation:isolate;min-width:0;width:100%;padding:0;box-sizing:border-box;text-align:center;color:#f9fafb;background:#111827;border:1px solid rgba(34,211,238,.22);border-radius:20px;overflow:hidden;box-shadow:0 10px 26px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.04);background:linear-gradient(155deg,#1b2a40 0%,#111b2d 55%,#0b1220 100%);text-decoration:none;}
+  .owj-category-image-wrap{position:relative;display:block;flex:0 0 auto;width:100%;aspect-ratio:1/1;padding:7px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 42%,#29445b 0%,#14243a 52%,#080f1d 100%);overflow:hidden;z-index:0}
+  .owj-category-image{display:block;width:100%;height:100%;object-fit:contain;object-position:center;border:0;border-radius:14px;background:transparent;margin:0;transition:transform .3s ease;filter:drop-shadow(0 8px 14px rgba(0,0,0,.34))}
+  .owj-category-image-wrap:after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(135deg,rgba(34,211,238,.07),transparent 55%);border-radius:14px;pointer-events:none}
+  .owj-category-placeholder{display:flex;align-items:center;justify-content:center;font-size:clamp(30px,8vw,54px);font-weight:900;color:#67e8f9;background:linear-gradient(135deg,#0f172a,#164e63)}
+  .owj-category-name{position:relative;z-index:2;display:-webkit-box;width:auto;max-width:100%;margin:0;padding:9px 5px 4px;font-size:clamp(11px,2.5vw,15px);font-weight:900;line-height:1.35;color:#fff;overflow-wrap:anywhere;word-break:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .owj-category-count{position:relative;z-index:2;display:block;max-width:100%;font-size:clamp(10px,2.2vw,12px);line-height:1.3;color:#a5f3fc;margin:0;padding:0 6px 12px;overflow-wrap:anywhere;}
+  .owj-category-card:hover{border-color:rgba(34,211,238,.75);box-shadow:0 8px 22px rgba(8,145,178,.18)}
+  .owj-category-card:hover .owj-category-image{transform:scale(1.045)}
+  .owj-search-result{display:flex;align-items:center;gap:10px;width:100%;padding:11px;border:1px solid #1f2937;border-radius:14px;background:#111827;text-align:right;}
+  .owj-search-result:active,.owj-search-result:hover{border-color:rgba(34,211,238,.6);}
+  .owj-search-thumb{width:44px;height:44px;flex:0 0 44px;object-fit:cover;border-radius:10px;background:#030712;border:1px solid #1f2937;}
+  @media(min-width:640px){.owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:18px}.owj-category-card{border-radius:22px}.owj-category-image-wrap{aspect-ratio:4/3;padding:12px}.owj-category-name{font-size:17px;padding:12px 8px 5px}.owj-category-count{font-size:13px;padding-bottom:14px}}
+  @media(min-width:1024px){.owj-category-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:20px}}
+
+/* V63: legacy category-card appearance, three columns on every screen */
+.owj-category-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:clamp(7px,2vw,13px)!important;width:100%!important;align-items:stretch!important;}
+.owj-category-card{position:relative!important;display:flex!important;flex-direction:column!important;isolation:isolate!important;min-width:0!important;width:100%!important;padding:0!important;box-sizing:border-box!important;text-align:center!important;color:#f9fafb!important;background:#111827!important;border:1px solid rgba(34,211,238,.22)!important;border-radius:14px!important;overflow:hidden!important;box-shadow:0 5px 16px rgba(0,0,0,.18)!important;text-decoration:none!important;}
+.owj-category-image-wrap{position:relative!important;display:block!important;flex:0 0 auto!important;width:100%!important;aspect-ratio:0.94/1!important;padding:0!important;box-sizing:border-box!important;background:#030712!important;overflow:hidden!important;z-index:0!important;}
+.owj-category-image{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;border:0!important;border-radius:0!important;background:#030712!important;margin:0!important;transition:transform .3s ease!important;}
+.owj-category-image-wrap:after{content:''!important;position:absolute!important;inset:0!important;z-index:1!important;background:linear-gradient(to top,rgba(3,7,18,.12),transparent 55%)!important;pointer-events:none!important;}
+.owj-category-placeholder{display:flex!important;align-items:center!important;justify-content:center!important;font-size:clamp(26px,7vw,48px)!important;font-weight:900!important;color:#67e8f9!important;background:linear-gradient(135deg,#0f172a,#164e63)!important;}
+.owj-category-name{position:relative!important;z-index:2!important;display:-webkit-box!important;width:auto!important;max-width:100%!important;margin:0!important;padding:10px 5px 3px!important;font-size:clamp(11px,2.9vw,15px)!important;font-weight:900!important;line-height:1.35!important;color:#fff!important;overflow-wrap:anywhere!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;overflow:hidden!important;}
+.owj-category-count{position:relative!important;z-index:2!important;display:block!important;max-width:100%!important;font-size:clamp(10px,2.4vw,12px)!important;line-height:1.3!important;color:#a5f3fc!important;margin:0!important;padding:0 4px 10px!important;overflow-wrap:anywhere!important;}
+.owj-category-card:hover{border-color:rgba(34,211,238,.75)!important;box-shadow:0 8px 22px rgba(8,145,178,.18)!important;}
+.owj-category-card:hover .owj-category-image{transform:scale(1.045)!important;}
+@media(min-width:640px){.owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important}.owj-category-card{border-radius:18px!important}.owj-category-name{font-size:14px!important}.owj-category-count{font-size:12px!important}}
+.nova-market-intro{width:100%;max-height:110px;background:#05051b;line-height:0;display:flex;align-items:center;justify-content:center}.nova-market-intro img{display:block;width:100%;height:110px;max-width:100%;object-fit:contain;object-position:center}
+  @media(min-width:640px){.nova-market-intro{max-height:170px}.nova-market-intro img{height:170px}}
+
+/* Royal blue homepage cards: solid, natural colors without AI-like neon gradients */
+.owj-category-card{background:#111c2e!important;border:1px solid #263b60!important;box-shadow:0 4px 14px rgba(0,0,0,.20)!important}
+.owj-category-image-wrap{background:#16243a!important}
+.owj-category-image-wrap:after{display:none!important}
+.owj-category-placeholder{background:#1d3767!important;color:#bfdbfe!important}
+.owj-category-count{color:#93c5fd!important}
+.owj-category-card:hover{border-color:#4777df!important;box-shadow:0 5px 16px rgba(10,35,85,.28)!important}
+.owj-search-result{border-color:#263b60!important;background:#111c2e!important}
+.owj-search-result:active,.owj-search-result:hover{border-color:#4777df!important}
+
+</style>
+<div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4 sm:space-y-6">
+ <section class="mb-5 overflow-hidden rounded-3xl border border-blue-400/15 bg-gradient-to-l from-slate-950 via-blue-950/40 to-slate-900 p-5 md:p-7">
+  <div class="flex items-center gap-4 md:gap-6"><div class="w-14 h-14 md:w-16 md:h-16 shrink-0 rounded-2xl bg-blue-500/10 border border-blue-300/20 flex items-center justify-center"><img src="{{ '/assets/asset_nova-symbol.svg' }}" class="w-11 h-11" alt="NOVA"></div><div class="min-w-0"><div class="text-[10px] md:text-xs tracking-[.22em] font-bold text-blue-300">NOVA DIGITAL MARKET</div><h2 class="text-lg md:text-2xl font-black mt-1">كل خدماتك الرقمية في مكان واحد</h2><p class="text-xs md:text-sm text-slate-400 mt-1">تجربة شراء واضحة، خدمات متنوعة، ودعم يتابع طلبك.</p></div></div>
+</section>
+
+ <section class="space-y-3" aria-label="البحث عن خدمة">
+  <div><h2 class="text-base font-black text-white">ابحث عن خدمة</h2><p class="mt-1 text-xs text-gray-400">اكتب اسم الخدمة أو القسم للوصول إليها بسرعة.</p></div>
+  <div class="relative">
+   <svg class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-cyan-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-4-4"/></svg>
+   <input id="owjServiceSearch" type="search" autocomplete="off" placeholder="ابحث عن خدمة أو قسم..." class="w-full rounded-2xl border border-gray-800 bg-gray-900 py-3.5 pr-12 pl-4 text-sm text-white placeholder:text-gray-500 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/15" aria-label="ابحث عن خدمة أو قسم">
+   <button id="owjClearSearch" type="button" class="hidden absolute left-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-bold text-gray-400 hover:text-white">مسح</button>
+  </div>
+  <div id="owjSearchResults" class="hidden space-y-2" aria-live="polite"></div>
+ </section>
+ <section><div class="mb-4 flex items-center justify-between"><h2 class="text-base font-black text-white">الأقسام الرئيسية</h2><span class="text-xs text-gray-500">{{ categories|length }} أقسام</span></div><div class="owj-category-grid">{% for cat in categories %}<a href="/category/{{ cat.id }}" class="owj-category-card transition duration-200 hover:opacity-95"><span class="owj-category-image-wrap">{% if cat.image_url %}<img src="{{ cat.image_url }}" alt="{{ cat.name }}" loading="lazy" class="owj-category-image">{% else %}<span class="owj-category-image owj-category-placeholder">{{ cat.name[:1] }}</span>{% endif %}</span><h3 class="owj-category-name">{{ cat.name }}</h3></a>{% else %}<p class="col-span-full rounded-2xl border border-gray-800 bg-gray-900 p-5 text-center text-sm text-gray-400">ستظهر الأقسام هنا بعد إضافتها من لوحة الإدارة.</p>{% endfor %}</div></section>
+
+</div>
+<script>
+(() => {
+ const input=document.getElementById('owjServiceSearch');
+ const results=document.getElementById('owjSearchResults');
+ const clear=document.getElementById('owjClearSearch');
+ if(!input||!results||!clear)return;
+ const services=[
+ {% for service in services %}
+ {id:{{ service.id|tojson }},name:{{ service.name|tojson }},category:{{ (service.category.name if service.category else '')|tojson }},categoryId:{{ service.category_id|tojson }},price:{{ service.price|tojson }},image:{{ (service.image_url or '')|tojson }},available:{{ service.is_available|tojson }}}{% if not loop.last %},{% endif %}
+ {% endfor %}
+ ];
+ const norm=v=>String(v||'').toLocaleLowerCase('ar').normalize('NFD').replace(/[\u064B-\u065F\u0670]/g,'').trim();
+ function render(){
+  const q=norm(input.value);clear.classList.toggle('hidden',!q);results.replaceChildren();
+  if(!q){results.classList.add('hidden');return;}
+  const found=services.filter(s=>norm(s.name).includes(q)||norm(s.category).includes(q)).slice(0,12);
+  results.classList.remove('hidden');
+  if(!found.length){const empty=document.createElement('div');empty.className='rounded-2xl border border-gray-800 bg-gray-900 px-4 py-5 text-center text-sm text-gray-400';empty.textContent='ما لقينا خدمة مطابقة. جرّب كلمة ثانية.';results.appendChild(empty);return;}
+  const heading=document.createElement('p');heading.className='px-1 text-xs text-gray-400';heading.textContent='نتائج البحث ('+found.length+(found.length===12?'+':'')+')';results.appendChild(heading);
+  found.forEach(s=>{const a=document.createElement('a');a.className='owj-search-result';a.href='/category/'+encodeURIComponent(s.categoryId)+'#service-'+encodeURIComponent(s.id);
+   if(s.image){const img=document.createElement('img');img.className='owj-search-thumb';img.src=s.image;img.alt='';img.loading='lazy';img.onerror=()=>img.remove();a.appendChild(img);}
+   const body=document.createElement('div');body.className='min-w-0 flex-1';const name=document.createElement('div');name.className='text-sm font-black text-white';name.textContent=s.name;const cat=document.createElement('div');cat.className='mt-1 text-[11px] text-gray-400';cat.textContent=s.category||'قسم الخدمات';body.append(name,cat);a.appendChild(body);
+   const side=document.createElement('div');side.className='text-left shrink-0';const price=document.createElement('div');price.className='text-xs font-black text-cyan-400';const p=Number(s.price);price.textContent='$'+(Number.isFinite(p)?p.toFixed(2).replace(/\.?0+$/,''):'0');const status=document.createElement('div');status.className='mt-1 text-[10px] '+(s.available?'text-emerald-400':'text-rose-400');status.textContent=s.available?'متوفرة':'غير متوفرة';side.append(price,status);a.appendChild(side);results.appendChild(a);
+  });
+ }
+ input.addEventListener('input',render);clear.addEventListener('click',()=>{input.value='';render();input.focus();});input.addEventListener('keydown',e=>{if(e.key==='Escape'){input.value='';render();}});
+})();
+</script>
+{% endblock %}

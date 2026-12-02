@@ -1,0 +1,188 @@
+<div class="mt-5">
+  <div class="flex items-center gap-3 text-[11px] font-bold text-gray-500" aria-hidden="true">
+    <span class="h-px flex-1 bg-gray-700"></span><span>أو</span><span class="h-px flex-1 bg-gray-700"></span>
+  </div>
+  <button type="button" id="googleSignInButton" class="mt-4 flex w-full min-h-[48px] items-center justify-center gap-3 rounded-xl border border-gray-700 bg-white px-4 py-3 text-sm font-bold text-gray-800 shadow-sm transition hover:bg-gray-100 active:scale-[.99] disabled:cursor-wait disabled:opacity-60">
+    <svg aria-hidden="true" width="19" height="19" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 37.92 46.98 31.8 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.44-4.89 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+    <span>المتابعة باستخدام Google</span>
+  </button>
+  <p id="googleAuthMessage" class="mt-3 hidden rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-center text-xs leading-6 text-red-300" role="alert"></p>
+</div>
+<div id="googleProfileModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-labelledby="googleProfileTitle">
+  <div class="w-full max-w-md rounded-2xl border border-gray-700 bg-gray-900 p-5 shadow-2xl">
+    <h2 id="googleProfileTitle" class="text-lg font-black text-white">إكمال إنشاء الحساب</h2>
+    <p class="mt-2 text-sm leading-6 text-gray-300">تم التحقق من حساب Google. اختر اسم المستخدم لإكمال التسجيل.</p>
+    <form id="googleProfileForm" class="mt-4 space-y-3">
+      <label class="block text-xs font-bold text-gray-300" for="googleUsername">اسم المستخدم *</label>
+      <input id="googleUsername" name="username" required minlength="3" maxlength="80" autocomplete="username" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm text-white" placeholder="اختر اسم مستخدم">
+      <label class="block text-xs font-bold text-gray-300" for="googleEmail">البريد الإلكتروني</label>
+      <input id="googleEmail" type="email" readonly tabindex="-1" class="w-full rounded-xl border border-gray-700 bg-gray-800 p-3 text-sm text-gray-400">
+      <label class="block text-xs font-bold text-gray-300" for="googlePhone">رقم الهاتف (اختياري)</label>
+      <input id="googlePhone" name="phone" maxlength="40" autocomplete="tel" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm text-white" placeholder="رقم الهاتف">
+      <p id="googleProfileError" class="hidden rounded-lg bg-red-500/10 p-3 text-xs leading-6 text-red-300" role="alert"></p>
+      <button id="googleCreateAccount" type="submit" class="w-full rounded-xl bg-cyan-500 p-3 text-sm font-black text-gray-950">إنشاء حساب</button>
+    </form>
+  </div>
+</div>
+<div id="googleLoginLoading" class="fixed inset-0 z-[120] hidden items-center justify-center bg-slate-950/80 p-5 backdrop-blur-sm" role="status" aria-live="polite" aria-label="جاري تسجيل الدخول">
+  <div class="flex w-full max-w-xs flex-col items-center rounded-2xl border border-cyan-400/20 bg-gray-900 px-7 py-8 text-center shadow-2xl">
+    <div class="h-12 w-12 animate-spin rounded-full border-4 border-gray-700 border-t-cyan-400" aria-hidden="true"></div>
+    <p class="mt-5 text-base font-black text-white">جاري تسجيل الدخول</p>
+    <p class="mt-2 text-xs leading-6 text-gray-400">تم اختيار الحساب، جارٍ التحقق منه...</p>
+  </div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script>
+(() => {
+  const button = document.getElementById('googleSignInButton');
+  const message = document.getElementById('googleAuthMessage');
+  const modal = document.getElementById('googleProfileModal');
+  const profileForm = document.getElementById('googleProfileForm');
+  const profileError = document.getElementById('googleProfileError');
+  const createButton = document.getElementById('googleCreateAccount');
+  const loading = document.getElementById('googleLoginLoading');
+  function showLoading() { if (loading) { loading.classList.remove('hidden'); loading.classList.add('flex'); } }
+  function hideLoading() { if (loading) { loading.classList.add('hidden'); loading.classList.remove('flex'); } }
+  if (!button || !message || !modal || !profileForm) return;
+
+  let auth, activeUser = null, exchangeStarted = false, exchangeFinished = false, profilePending = false;
+  function showError(text) {
+    message.textContent = text || 'تعذر تسجيل الدخول باستخدام Google.';
+    message.classList.remove('hidden');
+  }
+  function showFirebaseError(error, stage) {
+    const code = error && error.code ? String(error.code) : 'unknown';
+    console.error('[YNOVA Google Auth][' + stage + ']', code, error && error.message ? String(error.message) : '');
+    const errors = {
+      'auth/popup-closed-by-user': 'تم إغلاق نافذة Google قبل إكمال تسجيل الدخول.',
+      'auth/cancelled-popup-request': 'تم إلغاء طلب تسجيل الدخول. حاول مرة أخرى.',
+      'auth/network-request-failed': 'تعذر الاتصال بخدمات Google. تحقق من الإنترنت وحاول مجدداً.',
+      'auth/unauthorized-domain': 'النطاق الحالي غير مضاف إلى النطاقات المصرّح بها في Firebase.',
+      'auth/account-exists-with-different-credential': 'يوجد حساب بهذا البريد بطريقة دخول أخرى. سجّل بالطريقة القديمة أولاً.',
+      'auth/operation-not-allowed': 'تسجيل الدخول بواسطة Google غير مفعّل في Firebase Authentication.',
+      'auth/invalid-api-key': 'إعداد Firebase Web API غير صحيح.',
+      'auth/web-storage-unsupported': 'المتصفح يمنع التخزين المطلوب. افتح الموقع مباشرة في Chrome أو Safari.',
+      'auth/operation-not-supported-in-this-environment': 'افتح الموقع في متصفح خارجي بدلاً من نافذة مضمّنة.',
+      'auth/invalid-credential': 'تعذر قبول بيانات اعتماد Google. تحقق من إعدادات Firebase.',
+      'auth/too-many-requests': 'توجد محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً.'
+    };
+    showError((errors[code] || 'تعذر تسجيل الدخول بواسطة Google. رمز الخطأ: ' + code) + ' [' + code + ']');
+  }
+  function openProfile(data) {
+    hideLoading();
+    profilePending = true;
+    document.getElementById('googleEmail').value = data.email || (activeUser && activeUser.email) || '';
+    const suggested = (activeUser && activeUser.displayName || '').trim().replace(/\s+/g, '_').replace(/[^\w\u0600-\u06FF.-]/g, '').slice(0, 40);
+    document.getElementById('googleUsername').value = suggested;
+    profileError.classList.add('hidden');
+    modal.classList.remove('hidden'); modal.classList.add('flex');
+    button.disabled = false;
+    exchangeStarted = false;
+    setTimeout(() => document.getElementById('googleUsername').focus(), 30);
+  }
+  async function postToken(endpoint, extra) {
+    const idToken = await activeUser.getIdToken(true);
+    const response = await fetch(endpoint, {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      credentials: 'same-origin', cache: 'no-store',
+      body: JSON.stringify(Object.assign({idToken, next: NEXT_URL}, extra || {}))
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.ok) {
+      if (result.redirect) { window.location.assign(result.redirect); return null; }
+      const err = new Error(result.message || ('تعذر إكمال تسجيل الدخول (HTTP ' + response.status + ')'));
+      err.status = response.status; throw err;
+    }
+    return result;
+  }
+  async function completeGoogleSignIn(user) {
+    if (!user || exchangeStarted || exchangeFinished || profilePending) return;
+    activeUser = user; exchangeStarted = true; button.disabled = true; message.classList.add('hidden'); showLoading();
+    try {
+      const result = await postToken('/auth/google', {});
+      if (!result) return;
+      if (result.needs_profile) { openProfile(result); return; }
+      exchangeFinished = true;
+      window.location.replace(result.redirect || '/');
+    } catch (error) {
+      exchangeStarted = false;
+      hideLoading();
+      console.error('[YNOVA Google Auth][backend exchange]', error && error.message ? error.message : error);
+      showError((error && error.message) || 'حدث خطأ أثناء إرسال إثبات Google إلى الموقع.');
+      button.disabled = false;
+    }
+  }
+  const NEXT_URL = {{ next_url|default('', true)|tojson }};
+  profileForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!activeUser) { profileError.textContent = 'انتهت جلسة Google. أعد المحاولة.'; profileError.classList.remove('hidden'); return; }
+    createButton.disabled = true; createButton.textContent = 'جارٍ إنشاء الحساب...'; profileError.classList.add('hidden'); showLoading();
+    try {
+      const result = await postToken('/auth/google/complete', {
+        username: document.getElementById('googleUsername').value.trim(),
+        phone: document.getElementById('googlePhone').value.trim()
+      });
+      if (result) { exchangeFinished = true; window.location.replace(result.redirect || '/'); }
+    } catch (error) {
+      hideLoading();
+      profileError.textContent = error.message || 'تعذر إنشاء الحساب.';
+      profileError.classList.remove('hidden');
+      if (error.status === 409) document.getElementById('googleUsername').focus();
+    } finally { createButton.disabled = false; createButton.textContent = 'إنشاء حساب'; }
+  });
+  try {
+    if (!window.firebase || !firebase.auth || !firebase.initializeApp) throw new Error('Firebase SDK did not load');
+    const config = {
+      apiKey: 'AIzaSyCwVQVk3CwtJhYC4BMPud98KxYMtUuzt10',
+      authDomain: 'nova-store-309d6.firebaseapp.com', projectId: 'nova-store-309d6',
+      storageBucket: 'nova-store-309d6.firebasestorage.app', messagingSenderId: '121213066055',
+      appId: '1:121213066055:web:58aef77f5e3c2b22370a62', measurementId: 'G-EY7MVPD6ED'
+    };
+    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(config);
+    auth = app.auth();
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({prompt: 'select_account'});
+    // Do not automatically sign the visitor into the website merely because Firebase
+    // still has a cached Google session. Only finish login after an explicit choice,
+    // or after returning from a redirect initiated by this button.
+    let redirectWasRequested = false;
+    try { redirectWasRequested = sessionStorage.getItem('ynovaGoogleRedirectPending') === '1'; } catch (_) {}
+    auth.getRedirectResult().then(result => {
+      let user = result && result.user ? result.user : null;
+      if (!user && redirectWasRequested) user = auth.currentUser;
+      try { sessionStorage.removeItem('ynovaGoogleRedirectPending'); } catch (_) {}
+      if (user && ((result && result.user) || redirectWasRequested)) completeGoogleSignIn(user);
+    }).catch(error => {
+      try { sessionStorage.removeItem('ynovaGoogleRedirectPending'); } catch (_) {}
+      showFirebaseError(error, 'getRedirectResult'); button.disabled = false;
+    });
+    button.addEventListener('click', async () => {
+      button.disabled = true; message.classList.add('hidden');
+      try {
+        await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+        const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+        if (mobile) {
+          try { sessionStorage.setItem('ynovaGoogleRedirectPending', '1'); } catch (_) {}
+          await auth.signInWithRedirect(provider); return;
+        }
+        const result = await auth.signInWithPopup(provider);
+        await completeGoogleSignIn(result.user);
+      } catch (error) {
+        if (error && error.code === 'auth/popup-blocked') {
+          try {
+            try { sessionStorage.setItem('ynovaGoogleRedirectPending', '1'); } catch (_) {}
+            await auth.signInWithRedirect(provider); return;
+          }
+          catch (redirectError) { try { sessionStorage.removeItem('ynovaGoogleRedirectPending'); } catch (_) {} showFirebaseError(redirectError, 'redirect fallback'); button.disabled = false; return; }
+        }
+        showFirebaseError(error, 'button click'); button.disabled = false;
+      }
+    });
+  } catch (error) {
+    console.error('[YNOVA Google Auth][initialization]', error && error.message ? error.message : error);
+    showError('تعذر تحميل مكتبة Firebase أو تهيئة تسجيل Google. افتح الموقع في متصفح حديث وتحقق من إعدادات Firebase.');
+    button.disabled = true;
+  }
+})();
+</script>

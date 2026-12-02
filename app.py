@@ -20,35 +20,13 @@ import re
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
 from functools import wraps
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort, send_from_directory
-from jinja2 import BaseLoader, TemplateNotFound
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from cryptography.fernet import Fernet, InvalidToken
 
-
-class SingleFileTemplateLoader(BaseLoader):
-    """Loads the original named Jinja templates from one flat templates.html file."""
-    _cache = None
-
-    def get_source(self, environment, template):
-        if self._cache is None:
-            path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'templates.html')
-            try:
-                with open(path, 'r', encoding='utf-8') as handle:
-                    source = handle.read()
-            except OSError as exc:
-                raise TemplateNotFound(template) from exc
-            pattern = re.compile(r'<!-- ===== TEMPLATE:([^=]+?) ===== -->(.*?)<!-- ===== END TEMPLATE:\1 ===== -->', re.S)
-            self._cache = {name.strip(): body.lstrip('\r\n') for name, body in pattern.findall(source)}
-        if template not in self._cache:
-            raise TemplateNotFound(template)
-        body = self._cache[template]
-        return body, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'templates.html'), lambda: True
-
-app = Flask(__name__, static_folder=None)
-app.jinja_loader = SingleFileTemplateLoader()
+app = Flask(__name__, template_folder='.', static_folder='static')
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'owj-media-change-this-to-a-long-random-secret-before-production')
 # Keep users signed in across browser restarts for 30 days. The SECRET_KEY must
 # remain unchanged in Render Environment or existing login cookies will be invalidated.
@@ -61,6 +39,15 @@ app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:/
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 # Backup archives may contain many product/category images.
 app.config['MAX_CONTENT_LENGTH'] = 512 * 1024 * 1024
+
+# Flat GitHub upload layout: serve only the bundled public image assets from the project root.
+from flask import send_from_directory
+_FLAT_PUBLIC_ASSETS = {'asset_nova-symbol.svg','asset_nova-mark.svg','asset_yn-store-banner.png','asset_yn-store-banner.webp'}
+@app.route('/assets/<path:filename>')
+def flat_public_asset(filename):
+    if filename not in _FLAT_PUBLIC_ASSETS:
+        abort(404)
+    return send_from_directory(app.root_path, filename)
 
 
 def _api_cipher():
@@ -94,15 +81,7 @@ def format_money(value):
 
 
 app.jinja_env.filters['money'] = format_money
-app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'uploads')
-
-@app.route('/static/<path:filename>', endpoint='static')
-def flat_static_files(filename):
-    """Serve flat root assets and runtime uploads without requiring a static/ folder."""
-    if filename.startswith('uploads/'):
-        return send_from_directory(app.config['UPLOAD_FOLDER'], filename[len('uploads/'):])
-    return send_from_directory(app.root_path, os.path.basename(filename))
-
+app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'static', 'uploads')
 ALLOWED_IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp', 'gif'}
 
 def save_deposit_proof_image(field_name):
@@ -278,11 +257,7 @@ class SMMProvider(db.Model):
     api_key = db.Column(db.Text, nullable=False)  # encrypted live key (legacy field)
     test_api_key = db.Column(db.Text, default='')
     live_api_key = db.Column(db.Text, default='')
-    api_protocol = db.Column(db.String(30), default='legacy')  # legacy, syria_market, alwan_store, generic
-    generic_method = db.Column(db.String(10), default='POST')
-    generic_headers = db.Column(db.Text, default='{}')
-    generic_body = db.Column(db.Text, default='{}')
-    generic_response_path = db.Column(db.String(240), default='')
+    api_protocol = db.Column(db.String(30), default='legacy')  # legacy, syria_market, alwan_store
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -694,7 +669,7 @@ def enforce_account_ban():
 @app.route('/store/accounts')
 def digital_accounts_store():
     products=DigitalAccountProduct.query.filter_by(is_available=True).order_by(DigitalAccountProduct.id.desc()).all()
-    return render_template('digital_accounts_store.html', products=products)
+    return render_template('page_digital_accounts_store.html', products=products)
 
 @app.route('/store/accounts/<int:product_id>/buy', methods=['POST'])
 @login_required
@@ -715,13 +690,13 @@ def buy_digital_account(product_id):
 @login_required
 def my_digital_accounts():
     purchases=DigitalAccountPurchase.query.filter_by(user_id=current_user().id).order_by(DigitalAccountPurchase.id.desc()).all()
-    return render_template('my_digital_accounts.html',purchases=purchases)
+    return render_template('page_my_digital_accounts.html',purchases=purchases)
 
 @app.route('/store/accounts/purchase/<int:purchase_id>')
 @login_required
 def my_digital_account(purchase_id):
     purchase=DigitalAccountPurchase.query.filter_by(id=purchase_id,user_id=current_user().id).first_or_404()
-    return render_template('digital_account_purchase.html',purchase=purchase,account_password=decrypt_store_secret(purchase.product.encrypted_password),username_password=decrypt_store_secret(purchase.product.encrypted_username_password))
+    return render_template('page_digital_account_purchase.html',purchase=purchase,account_password=decrypt_store_secret(purchase.product.encrypted_password),username_password=decrypt_store_secret(purchase.product.encrypted_username_password))
 
 @app.route('/admin/digital-accounts',methods=['GET','POST'])
 @admin_required
@@ -747,7 +722,7 @@ def admin_digital_accounts():
         except Exception as exc:
             flash(str(exc) or 'تعذر الإضافة.','error')
         return redirect(url_for('admin_digital_accounts'))
-    return render_template('admin_digital_accounts.html',products=DigitalAccountProduct.query.order_by(DigitalAccountProduct.id.desc()).all())
+    return render_template('page_admin_digital_accounts.html',products=DigitalAccountProduct.query.order_by(DigitalAccountProduct.id.desc()).all())
 
 @app.route('/admin/digital-accounts/<int:product_id>/toggle',methods=['POST'])
 @admin_required
@@ -785,19 +760,19 @@ def sitemap_xml():
 def index():
     categories = Category.query.filter_by(parent_id=None).order_by(Category.sort_order.asc(), Category.id.asc()).all()
     services = Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all()
-    return render_template('index.html', categories=categories, services=services)
+    return render_template('page_index.html', categories=categories, services=services)
 
 @app.route('/accounts')
 def accounts():
     services = Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all()
-    return render_template('accounts.html', services=services)
+    return render_template('page_accounts.html', services=services)
 
 @app.route('/category/<int:category_id>')
 def category_services(category_id):
     category = Category.query.get_or_404(category_id)
     services = Service.query.filter_by(category_id=category_id).order_by(Service.sort_order.asc(), Service.id.desc()).all()
     subcategories = Category.query.filter_by(parent_id=category_id).order_by(Category.sort_order.asc(), Category.id.asc()).all()
-    return render_template('category_services.html', category=category, services=services, subcategories=subcategories)
+    return render_template('page_category_services.html', category=category, services=services, subcategories=subcategories)
 
 @app.route('/product/<int:service_id>')
 def product_page(service_id):
@@ -816,7 +791,7 @@ def product_page(service_id):
     has_custom_order_fields = bool(order_fields)
     if not order_fields:
         order_fields = [service.input_label or 'الرابط أو الآيدي']
-    return render_template('product_page.html', service=service, pending_order=pending_order, order_fields=order_fields, has_custom_order_fields=has_custom_order_fields)
+    return render_template('page_product_page.html', service=service, pending_order=pending_order, order_fields=order_fields, has_custom_order_fields=has_custom_order_fields)
 
 # Firebase ID tokens are verified against Google's published signing certificates.
 # This avoids requiring a private service-account key on the hosting provider.
@@ -999,7 +974,7 @@ def login():
                 return redirect(target)
             return redirect(url_for('index'))
         flash('اسم المستخدم أو كلمة المرور غير صحيحة.', 'error')
-    return render_template('login.html', next_url=request.args.get('next', ''))
+    return render_template('page_login.html', next_url=request.args.get('next', ''))
 
 @app.route('/register', methods=['GET','POST'])
 def register():
@@ -1015,7 +990,7 @@ def register():
             inviter = User.query.filter_by(referral_code=invite_code).first() if invite_code else None
             if invite_code and (not inviter or inviter.username == username):
                 flash('رمز الدعوة غير صحيح.', 'error')
-                return render_template('register.html', next_url=request.form.get('next') or request.args.get('next', ''))
+                return render_template('page_register.html', next_url=request.form.get('next') or request.args.get('next', ''))
             user = User(username=username, full_name=request.form.get('full_name','').strip(), email=request.form.get('email','').strip(), phone=request.form.get('phone','').strip(), referred_by_id=inviter.id if inviter else None)
             user.set_password(password); ensure_referral_code(user); db.session.add(user); db.session.commit()
             notify_admins('تسجيل حساب جديد', f'تم إنشاء حساب جديد باسم {user.username} ومعرّفه #{user.id}.', url_for('admin_accounts', account_id=user.id))
@@ -1027,12 +1002,12 @@ def register():
             if target.startswith('/') and not target.startswith('//') and not urlparse(target).netloc:
                 return redirect(target)
             return redirect(url_for('index'))
-    return render_template('register.html', next_url=request.form.get('next') or request.args.get('next', ''))
+    return render_template('page_register.html', next_url=request.form.get('next') or request.args.get('next', ''))
 
 @app.route('/logout')
 def logout():
     session.clear()
-    return render_template('logout.html')
+    return render_template('page_logout.html')
 
 @app.route('/site-lock', methods=['GET'])
 def site_lock():
@@ -1045,7 +1020,7 @@ def site_lock():
         return redirect(url_for('index'))
     if session.get('site_unlocked_user_id') == user.id:
         return redirect(url_for('index'))
-    return render_template('site_lock.html', user=user)
+    return render_template('page_site_lock.html', user=user)
 
 
 @app.route('/site-lock/unlock', methods=['POST'])
@@ -1139,7 +1114,7 @@ def profile():
         user.phone = request.form.get('phone', user.phone).strip()
         db.session.commit(); flash('تم تحديث بياناتك.', 'success'); return redirect(url_for('profile'))
     ensure_referral_code(user); db.session.commit()
-    return render_template('profile.html', user=user, social_links=SocialLink.query.order_by(SocialLink.platform.asc()).all(), social_reward_requests=SocialRewardRequest.query.filter_by(user_id=user.id).order_by(SocialRewardRequest.id.desc()).limit(5).all(), site_lock_enabled=SiteLock.query.filter_by(user_id=user.id).first() is not None,
+    return render_template('page_profile.html', user=user, social_links=SocialLink.query.order_by(SocialLink.platform.asc()).all(), social_reward_requests=SocialRewardRequest.query.filter_by(user_id=user.id).order_by(SocialRewardRequest.id.desc()).limit(5).all(), site_lock_enabled=SiteLock.query.filter_by(user_id=user.id).first() is not None,
         merchant_application=MerchantApplication.query.filter_by(user_id=user.id).order_by(MerchantApplication.id.desc()).first(),
         api_application=ApiApplication.query.filter_by(user_id=user.id).order_by(ApiApplication.id.desc()).first(),
         api_key=decrypt_store_secret(ApiApplication.query.filter_by(user_id=user.id,status='approved').order_by(ApiApplication.id.desc()).first().encrypted_key) if ApiApplication.query.filter_by(user_id=user.id,status='approved').order_by(ApiApplication.id.desc()).first() else '')
@@ -1186,7 +1161,7 @@ def api_request():
 @app.route('/admin/requests-extra')
 @admin_required
 def admin_requests_extra():
-    return render_template('admin_requests_extra.html',merchant_requests=MerchantApplication.query.order_by(MerchantApplication.id.desc()).all(),api_requests=ApiApplication.query.order_by(ApiApplication.id.desc()).all())
+    return render_template('page_admin_requests_extra.html',merchant_requests=MerchantApplication.query.order_by(MerchantApplication.id.desc()).all(),api_requests=ApiApplication.query.order_by(ApiApplication.id.desc()).all())
 
 @app.route('/admin/merchant-application/<int:req_id>',methods=['POST'])
 @admin_required
@@ -1247,7 +1222,7 @@ def api_user_from_request():
 @app.route('/api/docs')
 @login_required
 def api_docs():
-    return render_template('api_docs.html')
+    return render_template('page_api_docs.html')
 
 @app.route('/api/v1/catalog',methods=['GET'])
 def public_api_catalog():
@@ -1282,7 +1257,7 @@ def public_api_create_order():
     link = str(data.get('link', '')).strip()
     if not link:
         return jsonify(success=False, error='missing_link', message='حقل link مطلوب.'), 400
-    if service.service_type in ('manual', 'smm_fixed', 'generic_fixed'):
+    if service.service_type in ('manual', 'smm_fixed'):
         quantity = 1
         total = float((service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price) or 0)
     else:
@@ -1301,7 +1276,7 @@ def public_api_create_order():
     if float(user.balance_usd or 0) + 1e-9 < total:
         return jsonify(success=False, error='insufficient_balance', balance=round(float(user.balance_usd or 0), 2), required=round(total, 4), currency='USD'), 402
     provider_order_id = ''
-    if service.service_type in ('smm', 'smm_fixed', 'generic_fixed'):
+    if service.service_type in ('smm', 'smm_fixed'):
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
             return jsonify(success=False, error='provider_not_configured', message='الخدمة غير مربوطة بمزوّد بشكل صحيح.'), 409
@@ -1420,7 +1395,7 @@ def verification():
         db.session.commit()
         flash('تم إرسال طلب التوثيق للإدارة للمراجعة.', 'success')
         return redirect(url_for('verification'))
-    return render_template('verification.html', user=user, latest=latest)
+    return render_template('page_verification.html', user=user, latest=latest)
 
 def refund_order_once(order, reason=''):
     """Credit the customer's site price exactly once, even if two status checks race."""
@@ -1521,7 +1496,7 @@ def my_orders():
     orders = Order.query.filter_by(user_id=current_user().id).order_by(Order.id.desc()).all()
     for order in orders:
         refresh_api_order_status(order)
-    return render_template('my_orders.html', orders=orders)
+    return render_template('page_my_orders.html', orders=orders)
 
 
 @app.route('/coupon/preview/<int:service_id>', methods=['POST'])
@@ -1537,7 +1512,7 @@ def preview_coupon(service_id):
         quantity = int(request.form.get('quantity') or service.min_quantity or 1)
     except (TypeError, ValueError):
         quantity = 0
-    if service.service_type in ('manual', 'smm_fixed', 'generic_fixed'):
+    if service.service_type in ('manual', 'smm_fixed'):
         public_total = float(service.price or 0)
         base_total = (service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price) or 0
     else:
@@ -1596,11 +1571,11 @@ def place_order(service_id):
             return redirect(url_for('product_page', service_id=service.id))
         link = '\\n'.join(f'{label}: {value}' for label, value in submitted_fields)[:1000]
     else:
-        link = '' if service.service_type == 'generic_fixed' else request.form.get('link','').strip()
-    if service.service_type in ('manual', 'smm_fixed', 'generic_fixed'): 
+        link = request.form.get('link','').strip()
+    if service.service_type in ('manual', 'smm_fixed'): 
         # manual أو API بسعر ثابت لكل طلب: لا توجد كمية يحددها العميل.
         quantity = 1
-        if not link and service.service_type != 'generic_fixed':
+        if not link:
             flash('أدخل الآيدي أو البيانات المطلوبة.', 'error'); return redirect(url_for('product_page', service_id=service.id))
         total = (service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price)
     else:
@@ -1638,8 +1613,8 @@ def place_order(service_id):
     if user.balance_usd < total:
         flash('رصيدك غير كافٍ. يرجى شحن المحفظة أولاً.', 'error'); return redirect(url_for('deposit'))
     provider_order_id = ''
-    if service.service_type in ('smm', 'smm_fixed', 'generic_fixed'):
-        if service.service_type in ('smm_fixed', 'generic_fixed'):
+    if service.service_type in ('smm', 'smm_fixed'):
+        if service.service_type == 'smm_fixed':
             quantity = 1
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
@@ -1662,45 +1637,6 @@ def place_order(service_id):
                 }, timeout=35)
                 body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
                 remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
-            elif provider.api_protocol == 'generic':
-                # Generic fixed-product API: admin defines JSON headers/body and response path.
-                # Supported placeholders: {key}, {service_id}, {quantity}, {link}, {order_id}.
-                values = {'key': reveal_api_key(provider.api_key), 'service_id': str(service.api_service_id or ''),
-                          'quantity': str(quantity), 'link': link, 'order_id': str(uuid.uuid4())}
-                def expand(value):
-                    if isinstance(value, dict): return {str(k): expand(v) for k, v in value.items()}
-                    if isinstance(value, list): return [expand(v) for v in value]
-                    if isinstance(value, str):
-                        for k, v in values.items(): value = value.replace('{' + k + '}', v)
-                    return value
-                headers_cfg = json.loads(provider.generic_headers or '{}')
-                body_cfg = json.loads(provider.generic_body or '{}')
-                if not isinstance(headers_cfg, dict) or not isinstance(body_cfg, dict):
-                    raise ValueError('إعدادات JSON للمزوّد غير صحيحة.')
-                headers = expand(headers_cfg)
-                headers.setdefault('Content-Type', 'application/json')
-                headers.setdefault('Accept', 'application/json')
-                method = (provider.generic_method or 'POST').upper()
-                if method not in ('POST', 'PUT', 'PATCH', 'GET'):
-                    raise ValueError('طريقة API غير مدعومة.')
-                response = requests.request(method, provider.api_url, headers=headers,
-                    params=expand(body_cfg) if method == 'GET' else None,
-                    json=expand(body_cfg) if method != 'GET' else None, timeout=35)
-                response.raise_for_status()
-                api_result = response.json()
-                if isinstance(api_result, dict) and api_result.get('error'):
-                    raise ValueError(str(api_result.get('error'))[:300])
-                path = (provider.generic_response_path or '').strip()
-                result_value = api_result
-                if path:
-                    for part in path.split('.'):
-                        if isinstance(result_value, dict): result_value = result_value.get(part)
-                        elif isinstance(result_value, list) and part.isdigit() and int(part) < len(result_value): result_value = result_value[int(part)]
-                        else: result_value = None; break
-                if result_value in (None, '', {}, []):
-                    raise ValueError('لم يتم العثور على بيانات التسليم حسب مسار الاستجابة المحدد.')
-                remote_id = api_result.get('order_id', api_result.get('id', api_result.get('order', ''))) if isinstance(api_result, dict) else ''
-                delivery_data = json.dumps(result_value, ensure_ascii=False) if isinstance(result_value, (dict, list)) else str(result_value)
             else:
                 response = requests.post(provider.api_url, data={
                     'key': reveal_api_key(provider.api_key), 'action': 'add',
@@ -1710,14 +1646,14 @@ def place_order(service_id):
                 if not isinstance(api_result, dict) or api_result.get('error'):
                     raise ValueError(str(api_result.get('error') or 'استجابة غير متوقعة من مزوّد الخدمة.'))
                 remote_id = api_result.get('order')
-            if provider.api_protocol != 'generic' and remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
-            provider_order_id = str(remote_id or '')
+            if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
+            provider_order_id = str(remote_id)
         except Exception as exc:
             app.logger.warning('SMM provider order failed: %s', exc)
             flash('الخدمة غير متاحة حاليا، حاول بعد 5 دقائق.', 'error')
             return redirect(url_for('product_page', service_id=service.id))
     user.balance_usd -= total
-    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('مكتمل' if service.service_type == 'generic_fixed' else ('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة')), provider_order_id=provider_order_id, status_note=(delivery_data if service.service_type == 'generic_fixed' else ''))
+    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'), provider_order_id=provider_order_id)
     db.session.add(order); db.session.flush()
     if applied_coupon:
         applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
@@ -1729,7 +1665,7 @@ def place_order(service_id):
         app.logger.warning('Order commit failed, possibly duplicate coupon redemption: %s', commit_error)
         flash('لم يكتمل الطلب بسبب استخدام الكود في طلب آخر أو تعارض متزامن. حدّث الصفحة وتحقق من طلباتك.', 'error')
         return redirect(url_for('my_orders'))
-    order_kind = 'تسليم بيانات تلقائي عبر API' if service.service_type == 'generic_fixed' else ('تلقائي عبر API' if service.service_type in ('smm', 'smm_fixed') else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة'))
+    order_kind = 'تلقائي عبر API' if service.service_type in ('smm', 'smm_fixed') else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة')
     notify_admins(f'طلب جديد {order_kind} #{order.id}', f'المستخدم {user.username} (#{user.id}) أرسل طلب {service.name} بقيمة ${format_money(total)}. الحالة: {order.status}.', url_for('admin'))
     db.session.commit()
     flash('تم إرسال طلبك بنجاح.', 'success'); return redirect(url_for('my_orders'))
@@ -1775,10 +1711,10 @@ def deposit():
             return redirect(url_for('deposit'))
     user = current_user() if session.get('user_id') else None
     my_deposits = DepositRequest.query.filter_by(user_id=user.id).order_by(DepositRequest.id.desc()).all() if user else []
-    return render_template('deposit.html', payments=payments, my_deposits=my_deposits, agents=Agent.query.order_by(Agent.id.desc()).all())
+    return render_template('page_deposit.html', payments=payments, my_deposits=my_deposits, agents=Agent.query.order_by(Agent.id.desc()).all())
 
 @app.route('/agents')
-def agents(): return render_template('agents.html', agents=Agent.query.order_by(Agent.id.desc()).all())
+def agents(): return render_template('page_agents.html', agents=Agent.query.order_by(Agent.id.desc()).all())
 @app.route('/admin/social-links', methods=['POST'])
 @admin_required
 def admin_social_links():
@@ -1801,10 +1737,10 @@ def admin_social_links():
 @app.route('/about')
 def about():
     links = SocialLink.query.all()
-    return render_template('about.html', social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links})
+    return render_template('page_about.html', social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links})
 @app.route('/ai_bot')
 @login_required
-def ai_bot(): return render_template('ai_bot.html', user_name=current_user().full_name or current_user().username)
+def ai_bot(): return render_template('page_ai_bot.html', user_name=current_user().full_name or current_user().username)
 
 @app.route('/api/ai_chat', methods=['POST'])
 def ai_chat():
@@ -1922,7 +1858,7 @@ def support_ticket(ticket_id):
             db.session.commit()
             flash('تم إرسال الرد.', 'success')
             return redirect(url_for('admin_support_ticket' if user.role == 'admin' else 'support_ticket', ticket_id=ticket.id))
-    return render_template('support_ticket.html', ticket=ticket, is_admin=(user.role == 'admin'))
+    return render_template('page_support_ticket.html', ticket=ticket, is_admin=(user.role == 'admin'))
 
 
 @app.route('/admin/support')
@@ -1933,7 +1869,7 @@ def admin_support():
         get_or_create_single_support_ticket(uid)
     db.session.commit()
     tickets = SupportTicket.query.order_by(SupportTicket.updated_at.desc()).all()
-    return render_template('admin_support.html', tickets=tickets)
+    return render_template('page_admin_support.html', tickets=tickets)
 
 
 @app.route('/admin/support/<int:ticket_id>', methods=['GET', 'POST'])
@@ -1968,14 +1904,14 @@ def admin_support_ticket(ticket_id):
             db.session.commit()
             flash('تم إرسال الرد للمستخدم.', 'success')
             return redirect(url_for('admin_support_ticket', ticket_id=ticket.id))
-    return render_template('support_ticket.html', ticket=ticket, is_admin=True)
+    return render_template('page_support_ticket.html', ticket=ticket, is_admin=True)
 
 
 @app.route('/notifications')
 @login_required
 def notifications_page():
     items = Notification.query.filter_by(user_id=current_user().id).order_by(Notification.created_at.desc()).limit(100).all()
-    return render_template('notifications.html', notifications=items, vapid_public_key=os.environ.get('VAPID_PUBLIC_KEY', ''), is_admin=(current_user().role == 'admin'))
+    return render_template('page_notifications.html', notifications=items, vapid_public_key=os.environ.get('VAPID_PUBLIC_KEY', ''), is_admin=(current_user().role == 'admin'))
 
 
 @app.route('/notifications/read/<int:notification_id>', methods=['POST'])
@@ -2017,7 +1953,7 @@ def service_worker():
 def admin_accounts():
     account_lookup_id = request.args.get('account_id', type=int)
     account_lookup = db.session.get(User, account_lookup_id) if account_lookup_id else None
-    return render_template('admin_accounts.html', account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in SocialLink.query.all()})
+    return render_template('page_admin_accounts.html', account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in SocialLink.query.all()})
 
 
 @app.route('/profile/social-reward', methods=['POST'])
@@ -2040,7 +1976,7 @@ def submit_social_reward():
 @admin_required
 def admin_social_rewards():
     requests_list = SocialRewardRequest.query.order_by(SocialRewardRequest.created_at.desc()).all()
-    return render_template('admin_social_rewards.html', requests_list=requests_list)
+    return render_template('page_admin_social_rewards.html', requests_list=requests_list)
 
 @app.route('/admin/social-rewards/<int:req_id>', methods=['POST'])
 @admin_required
@@ -2140,7 +2076,7 @@ def admin_analytics():
     orders = Order.query.all()
     completed = [o for o in orders if o.status == 'مكتمل']
     today_orders = [o for o in orders if o.created_at and o.created_at.date() == today]
-    return render_template('admin_analytics.html', total_orders=len(orders), today_orders=len(today_orders), completed_count=len(completed),
+    return render_template('page_admin_analytics.html', total_orders=len(orders), today_orders=len(today_orders), completed_count=len(completed),
         revenue=sum(float(o.total_price or 0) for o in completed), pending_count=sum(1 for o in orders if o.status not in ('مكتمل','مرفوض','تم استرداد المبلغ')),
         users_count=User.query.filter_by(role='user').count(), reviews=ServiceReview.query.order_by(ServiceReview.id.desc()).limit(30).all(),
         coupons=Coupon.query.order_by(Coupon.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(),
@@ -2171,7 +2107,7 @@ def admin():
     all_categories = Category.query.all()
     ordered_categories = sorted(all_categories, key=lambda item: (0 if item.parent_id is None else item.parent_id, item.sort_order or 0, item.id))
     links = SocialLink.query.all()
-    return render_template('admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0))
+    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0))
 
 
 @app.route('/admin/orders/status')
@@ -2200,7 +2136,7 @@ def admin_orders_status_api():
 @employee_required
 def employee_dashboard():
     recent_orders = Order.query.order_by(Order.id.desc()).all()
-    return render_template('employee_dashboard.html',
+    return render_template('page_employee_dashboard.html',
         tickets=SupportTicket.query.order_by(SupportTicket.updated_at.desc()).all(),
         merchant_requests=MerchantApplication.query.filter_by(status='pending').order_by(MerchantApplication.id.desc()).all(),
         verification_requests=VerificationRequest.query.filter_by(status='pending').order_by(VerificationRequest.id.desc()).all(),
@@ -2276,7 +2212,7 @@ def banned_account(user_id):
     user = db.session.get(User, user_id)
     if not user or not user.is_banned:
         return redirect(url_for('login'))
-    return render_template('account_banned.html', user=user)
+    return render_template('page_account_banned.html', user=user)
 
 @app.route('/account-banned/<int:user_id>/appeal', methods=['POST'])
 def submit_ban_appeal(user_id):
@@ -2661,11 +2597,7 @@ def add_smm_provider():
         flash('أدخل اسم المزوّد ورابط API والمفتاح الفعلي.', 'error')
     else:
         db.session.add(SMMProvider(name=name, api_url=api_url, api_key=protect_api_key(live_key),
-            test_api_key=protect_api_key(test_key), live_api_key=protect_api_key(live_key), api_protocol=protocol,
-            generic_method=request.form.get('generic_method','POST').upper(),
-            generic_headers=request.form.get('generic_headers','{}')[:10000],
-            generic_body=request.form.get('generic_body','{}')[:20000],
-            generic_response_path=request.form.get('generic_response_path','').strip()[:240]))
+            test_api_key=protect_api_key(test_key), live_api_key=protect_api_key(live_key), api_protocol=protocol))
         db.session.commit()
         flash('تم حفظ إعدادات مزوّد API. المفتاح محفوظ بشكل مشفّر.', 'success')
     return redirect(url_for('admin'))
@@ -2906,18 +2838,16 @@ def add_service():
         flash('أدخل سعراً صحيحاً للمنتج.', 'error')
         return redirect(url_for('admin'))
     typ=request.form.get('service_type','manual')
-    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'generic_fixed'): typ = 'manual'
+    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed'): typ = 'manual'
     minimum = request.form.get('min_quantity',type=int) or 1
     maximum = request.form.get('max_quantity',type=int) or 10000
     if price < 0 or minimum < 1 or maximum < minimum:
         flash('تحقق من السعر والحد الأدنى والأقصى للكمية.', 'error')
         return redirect(url_for('admin'))
-    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed', 'generic_fixed') else None
-    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed', 'generic_fixed') else ''
+    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed') else None
+    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed') else ''
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
-    if typ == 'generic_fixed' and not provider_id:
-        flash('اختر مزوّد API مخصصاً لتسليم بيانات الاشتراك.', 'error'); return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
     service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=request.form.get('input_label','الرابط أو الآيدي').strip(), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
@@ -2958,17 +2888,14 @@ def update_service(service_id):
         flash('تحقق من السعر والحد الأدنى والأقصى.', 'error')
         return redirect(url_for('admin'))
     typ = request.form.get('service_type', 'manual')
-    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'generic_fixed'): typ = 'manual'
+    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed'): typ = 'manual'
     if price < 0 or minimum < 1 or maximum < minimum:
         flash('السعر يجب أن يكون موجباً، والحد الأقصى أكبر من أو يساوي الحد الأدنى.', 'error')
         return redirect(url_for('admin'))
-    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed', 'generic_fixed') else None
-    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed', 'generic_fixed') else ''
+    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed') else None
+    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed') else ''
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('اختر مزوّد API وأدخل رقم الخدمة للتلقائي SMM.', 'error')
-        return redirect(url_for('admin'))
-    if typ == 'generic_fixed' and not provider_id:
-        flash('اختر مزوّد API مخصصاً لتسليم بيانات الاشتراك.', 'error')
         return redirect(url_for('admin'))
     service.name = name
     service.category_id = category.id
@@ -3053,18 +2980,16 @@ def export_backup():
     archive_buffer = io.BytesIO()
     with zipfile.ZipFile(archive_buffer, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         archive.writestr('backup.csv', csv_bytes)
-        # This app intentionally disables Flask's static_folder and stores
-        # uploaded product/category images in UPLOAD_FOLDER.
-        upload_root = app.config.get('UPLOAD_FOLDER') or os.path.join(app.root_path, 'uploads')
-        if os.path.isdir(upload_root):
-            for root, dirs, files in os.walk(upload_root):
+        static_root = app.static_folder
+        if os.path.isdir(static_root):
+            for root, dirs, files in os.walk(static_root):
                 dirs.sort()
                 for filename in sorted(files):
                     full_path = os.path.join(root, filename)
                     if os.path.islink(full_path) or not os.path.isfile(full_path):
                         continue
-                    relative = os.path.relpath(full_path, upload_root).replace(os.sep, '/')
-                    archive_name = 'static/uploads/' + relative
+                    relative = os.path.relpath(full_path, static_root).replace(os.sep, '/')
+                    archive_name = 'static/' + relative
                     with open(full_path, 'rb') as image_file:
                         content = image_file.read()
                     archive.writestr(archive_name, content)
@@ -3072,7 +2997,7 @@ def export_backup():
         manifest = {
             'format': 'nova_store_backup_zip_v1',
             'database_file': 'backup.csv',
-            'static_folder': 'static/uploads/',
+            'static_folder': 'static/',
             'uploaded_files': len(files_manifest),
             'database_sha256': hashlib.sha256(csv_bytes).hexdigest(),
             'sha256': files_manifest,
@@ -3111,7 +3036,7 @@ def import_backup():
 
         if is_zip_backup:
             work_dir = tempfile.mkdtemp(prefix='nova_restore_', dir=app.root_path)
-            staged_static_dir = os.path.join(work_dir, 'uploads')
+            staged_static_dir = os.path.join(work_dir, 'static')
             os.makedirs(staged_static_dir, exist_ok=True)
             try:
                 archive = zipfile.ZipFile(io.BytesIO(raw_file), 'r')
@@ -3151,11 +3076,6 @@ def import_backup():
                         raise ValueError('النسخة تحتوي ملفات خارج مجلد static المسموح.')
                     if member.startswith('static/'):
                         relative = member[len('static/'):]
-                        # New archives store uploads under static/uploads/. For
-                        # compatibility, older static/<path> archives are also
-                        # restored into the configured uploads directory.
-                        if relative.startswith('uploads/'):
-                            relative = relative[len('uploads/'):]
                         if not relative or any(part in ('', '.', '..') for part in relative.split('/')):
                             raise ValueError('النسخة تحتوي مسار صورة غير آمن.')
                         content = archive.read(info)
@@ -3274,7 +3194,7 @@ def import_backup():
                         ), {'table_name': table, 'column_name': pk.name})
 
             if is_zip_backup:
-                current_upload_dir = app.config.get('UPLOAD_FOLDER') or os.path.join(app.root_path, 'uploads')
+                current_upload_dir = app.static_folder
                 os.makedirs(current_upload_dir, exist_ok=True)
                 # Render may mount static/ on a different filesystem. Never rename the
                 # mount point: copy its contents for rollback, then sync files in place.
@@ -3327,7 +3247,7 @@ def import_backup():
         db.session.rollback()
         if uploads_swapped:
             try:
-                current_upload_dir = app.config.get('UPLOAD_FOLDER') or os.path.join(app.root_path, 'uploads')
+                current_upload_dir = app.static_folder
                 if old_upload_dir and os.path.isdir(old_upload_dir):
                     os.makedirs(current_upload_dir, exist_ok=True)
                     for entry in os.scandir(current_upload_dir):
@@ -3545,7 +3465,7 @@ with app.app_context():
     try:
         from sqlalchemy import inspect
         provider_columns = {column['name'] for column in inspect(db.engine).get_columns('smm_provider')}
-        for col in ('test_api_key', 'live_api_key', 'api_protocol', 'generic_method', 'generic_headers', 'generic_body', 'generic_response_path'):
+        for col in ('test_api_key', 'live_api_key', 'api_protocol'):
             if col not in provider_columns:
                 db.session.execute(db.text(f"ALTER TABLE smm_provider ADD COLUMN {col} TEXT DEFAULT 'legacy'" if col == 'api_protocol' else f"ALTER TABLE smm_provider ADD COLUMN {col} TEXT DEFAULT ''"))
         db.session.commit()

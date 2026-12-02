@@ -248,11 +248,7 @@ class SMMProvider(db.Model):
     api_key = db.Column(db.Text, nullable=False)  # encrypted live key (legacy field)
     test_api_key = db.Column(db.Text, default='')
     live_api_key = db.Column(db.Text, default='')
-    api_protocol = db.Column(db.String(30), default='legacy')  # legacy, syria_market, alwan_store, generic
-    generic_method = db.Column(db.String(10), default='POST')
-    generic_headers = db.Column(db.Text, default='{}')
-    generic_body = db.Column(db.Text, default='{}')
-    generic_response_path = db.Column(db.String(240), default='')
+    api_protocol = db.Column(db.String(30), default='legacy')  # legacy, syria_market, alwan_store
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -788,67 +784,40 @@ def product_page(service_id):
         order_fields = [service.input_label or 'الرابط أو الآيدي']
     return render_template('product_page.html', service=service, pending_order=pending_order, order_fields=order_fields, has_custom_order_fields=has_custom_order_fields)
 
-# Firebase ID tokens are verified against Google's published signing certificates.
-# This avoids requiring a private service-account key on the hosting provider.
-_FIREBASE_CERT_CACHE = {'expires_at': 0, 'certs': {}}
+# Firebase Admin initialization uses a JSON service-account value stored in
+# the server environment (never in source files or browser code).
+_FIREBASE_ADMIN_APP = None
+
+
+def _firebase_admin_auth():
+    global _FIREBASE_ADMIN_APP
+    import firebase_admin
+    from firebase_admin import auth, credentials
+
+    if _FIREBASE_ADMIN_APP is None:
+        raw_credentials = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
+        if not raw_credentials:
+            raise RuntimeError("FIREBASE_SERVICE_ACCOUNT_JSON is not configured")
+        try:
+            service_account_info = json.loads(raw_credentials)
+        except (TypeError, ValueError):
+            raise RuntimeError("Firebase service-account environment value is not valid JSON")
+        if service_account_info.get("project_id") != "nova-store-309d6":
+            raise RuntimeError("Firebase service-account project does not match this store")
+        try:
+            _FIREBASE_ADMIN_APP = firebase_admin.get_app()
+        except ValueError:
+            cred = credentials.Certificate(service_account_info)
+            _FIREBASE_ADMIN_APP = firebase_admin.initialize_app(
+                cred, {"projectId": "nova-store-309d6"}
+            )
+    return auth
 
 
 def _verify_firebase_id_token(id_token):
-    import time
-    from cryptography import x509
-    from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.asymmetric import padding
-
-    try:
-        encoded_header, encoded_payload, encoded_signature = id_token.split('.')
-        def decode_part(value):
-            return base64.urlsafe_b64decode(value + '=' * (-len(value) % 4))
-        header = json.loads(decode_part(encoded_header))
-        claims = json.loads(decode_part(encoded_payload))
-        signature = decode_part(encoded_signature)
-    except Exception as exc:
-        raise ValueError('Malformed Firebase ID token') from exc
-
-    if header.get('alg') != 'RS256' or not header.get('kid'):
-        raise ValueError('Unsupported Firebase token signature')
-
-    now = int(time.time())
-    if _FIREBASE_CERT_CACHE['expires_at'] <= now or header['kid'] not in _FIREBASE_CERT_CACHE['certs']:
-        response = requests.get(
-            'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
-            timeout=8,
-        )
-        response.raise_for_status()
-        certs = response.json()
-        cache_control = response.headers.get('Cache-Control', '')
-        max_age = 3600
-        match = re.search(r'max-age=(\d+)', cache_control)
-        if match:
-            max_age = max(60, min(int(match.group(1)), 86400))
-        _FIREBASE_CERT_CACHE.update(certs=certs, expires_at=now + max_age)
-
-    certificate_pem = _FIREBASE_CERT_CACHE['certs'].get(header['kid'])
-    if not certificate_pem:
-        raise ValueError('Unknown Firebase signing key')
-    certificate = x509.load_pem_x509_certificate(certificate_pem.encode('ascii'))
-    public_key = certificate.public_key()
-    public_key.verify(signature, (encoded_header + '.' + encoded_payload).encode('ascii'), padding.PKCS1v15(), hashes.SHA256())
-
-    project_id = 'nova-store-309d6'
-    if claims.get('aud') != project_id or claims.get('iss') != 'https://securetoken.google.com/' + project_id:
-        raise ValueError('Firebase token project mismatch')
-    if not claims.get('sub') or len(str(claims['sub'])) > 128:
-        raise ValueError('Invalid Firebase subject')
-    if not isinstance(claims.get('exp'), (int, float)) or claims['exp'] <= now:
-        raise ValueError('Expired Firebase token')
-    if not isinstance(claims.get('iat'), (int, float)) or claims['iat'] > now + 300 or claims['iat'] < now - 3600:
-        raise ValueError('Invalid Firebase token issue time')
-    if not isinstance(claims.get('auth_time'), (int, float)) or claims['auth_time'] > now + 300:
-        raise ValueError('Invalid Firebase auth time')
-    firebase_claims = claims.get('firebase') or {}
-    if firebase_claims.get('sign_in_provider') != 'google.com':
-        raise ValueError('Token was not issued by Google sign-in')
-    return claims
+    firebase_auth = _firebase_admin_auth()
+    # check_revoked=True also rejects revoked Firebase sessions.
+    return firebase_auth.verify_id_token(id_token, check_revoked=True, app=_FIREBASE_ADMIN_APP)
 
 
 def _safe_local_next(value):
@@ -858,100 +827,75 @@ def _safe_local_next(value):
     return url_for('index')
 
 
-def _google_token_from_request():
+@app.route('/auth/google', methods=['POST'])
+def google_auth():
+    """Verify Firebase ID token, then link/create a least-privilege local account."""
     payload = request.get_json(silent=True) or {}
     id_token = (payload.get('idToken') or '').strip()
     if not id_token or len(id_token) > 12000:
-        return None, None, (jsonify(ok=False, message='تعذر التحقق من جلسة Google. حاول مرة أخرى.'), 400)
+        return jsonify(ok=False, message='تعذر التحقق من جلسة Google. حاول مرة أخرى.'), 400
     try:
         claims = _verify_firebase_id_token(id_token)
+    except RuntimeError:
+        app.logger.error('Firebase Admin credentials are not configured correctly')
+        return jsonify(ok=False, message='إعداد تسجيل Google على الخادم غير مكتمل. يرجى مراجعة إعدادات الاستضافة.'), 503
     except Exception:
-        app.logger.warning('Firebase ID token verification failed', exc_info=True)
-        return None, None, (jsonify(ok=False, message='تعذر التحقق من حساب Google. تأكد من إعداد Firebase ثم أعد المحاولة.'), 401)
+        # Never log the token, email claims, or provider exception details.
+        app.logger.warning('Firebase ID token verification failed')
+        return jsonify(ok=False, message='تعذر التحقق من حساب Google. أعد المحاولة.'), 401
+
     uid = str(claims.get('sub') or '').strip()
     email = str(claims.get('email') or '').strip().lower()
-    if not uid or not email or claims.get('email_verified') is not True:
-        return None, None, (jsonify(ok=False, message='يجب استخدام حساب Google ببريد إلكتروني موثّق.'), 403)
-    return payload, {'uid': uid, 'email': email, 'name': str(claims.get('name') or '').strip()[:120]}, None
+    email_verified = claims.get('email_verified') is True
+    display_name = str(claims.get('name') or '').strip()[:120]
+    if not uid or not email or not email_verified:
+        return jsonify(ok=False, message='يجب استخدام حساب Google ببريد إلكتروني موثّق.'), 403
 
-
-def _finish_google_login(user, next_value=''):
-    if user.is_banned:
-        return jsonify(ok=False, message='هذا الحساب موقوف حالياً.', redirect=url_for('banned_account', user_id=user.id)), 403
-    session.clear()
-    session.permanent = True
-    session['user_id'] = user.id
-    session.modified = True
-    return jsonify(ok=True, redirect=_safe_local_next(next_value))
-
-
-@app.route('/auth/google', methods=['POST'])
-def google_auth():
-    """Validate Google identity; existing users sign in, new users choose a username."""
-    payload, identity, error = _google_token_from_request()
-    if error:
-        return error
-    uid, email, display_name = identity['uid'], identity['email'], identity['name']
     try:
         user = User.query.filter_by(firebase_uid=uid).first()
-        if user:
-            return _finish_google_login(user, payload.get('next'))
+        if not user:
+            # Link to one existing account only after Firebase verifies ownership of the email.
+            matches = User.query.filter(db.func.lower(User.email) == email).order_by(User.id.asc()).all()
+            if len(matches) > 1:
+                return jsonify(ok=False, message='يوجد أكثر من حساب قديم بهذا البريد. يرجى التواصل مع الدعم لربط الحساب بأمان.'), 409
+            if len(matches) == 1:
+                user = matches[0]
+                if user.firebase_uid and user.firebase_uid != uid:
+                    return jsonify(ok=False, message='هذا البريد مرتبط مسبقاً بحساب Google آخر. تواصل مع الدعم.'), 409
+                # Privileged accounts must first be linked through a separately authenticated
+                # existing session/support flow; matching email alone must not grant staff access.
+                if not user.firebase_uid and (user.role in ('admin', 'employee', 'merchant') or user.is_trusted_merchant):
+                    return jsonify(ok=False, message='لأمان الحسابات ذات الصلاحيات، يرجى تسجيل الدخول بالطريقة القديمة والتواصل مع الدعم لربط Google.'), 409
+                user.firebase_uid = uid
+                # Do not change username, password, role, balance, points, or any historical records.
+            else:
+                base = re.sub(r'[^a-z0-9_]', '', email.split('@', 1)[0].lower())[:48] or 'googleuser'
+                username = 'g_' + base
+                suffix = 1
+                while User.query.filter_by(username=username).first():
+                    suffix += 1
+                    username = ('g_' + base[:max(1, 58-len(str(suffix)))] + str(suffix))[:80]
+                user = User(username=username, full_name=display_name or email.split('@', 1)[0],
+                            email=email, role='user', firebase_uid=uid)
+                user.set_password(secrets.token_urlsafe(48))
+                ensure_referral_code(user)
+                db.session.add(user)
+                db.session.flush()
+                notify_admins('تسجيل حساب جديد عبر Google', f'تم إنشاء حساب جديد باسم {user.username} ومعرّفه #{user.id}.', url_for('admin_accounts', account_id=user.id))
 
-        matches = User.query.filter(db.func.lower(User.email) == email).order_by(User.id.asc()).all()
-        if len(matches) > 1:
-            return jsonify(ok=False, message='يوجد أكثر من حساب قديم بهذا البريد. يرجى التواصل مع الدعم لربط الحساب بأمان.'), 409
-        if len(matches) == 1:
-            user = matches[0]
-            if user.firebase_uid and user.firebase_uid != uid:
-                return jsonify(ok=False, message='هذا البريد مرتبط مسبقاً بحساب Google آخر. تواصل مع الدعم.'), 409
-            if not user.firebase_uid and (user.role in ('admin', 'employee', 'merchant') or user.is_trusted_merchant) and session.get('user_id') != user.id:
-                return jsonify(ok=False, message='هذا حساب إداري أو موظف. سجّل الدخول أولاً بالطريقة القديمة من نفس المتصفح، ثم اضغط متابعة باستخدام Google لربط الحسابين بأمان.'), 409
-            user.firebase_uid = uid
+        if user.is_banned:
             db.session.commit()
-            return _finish_google_login(user, payload.get('next'))
-
-        # The email comes from the verified token and is never accepted from form input.
-        return jsonify(ok=True, needs_profile=True, email=email, displayName=display_name)
-    except Exception:
-        db.session.rollback()
-        app.logger.exception('Google account lookup failed')
-        return jsonify(ok=False, message='حدث خطأ أثناء التحقق من الحساب. حاول لاحقاً.'), 500
-
-
-@app.route('/auth/google/complete', methods=['POST'])
-def google_auth_complete():
-    """Create a Google-linked local account after the user chooses a unique username."""
-    payload, identity, error = _google_token_from_request()
-    if error:
-        return error
-    username = str(payload.get('username') or '').strip()
-    phone = str(payload.get('phone') or '').strip()[:40]
-    if not re.fullmatch(r'[A-Za-z0-9_\u0600-\u06FF.-]{3,80}', username):
-        return jsonify(ok=False, message='اسم المستخدم يجب أن يكون من 3 إلى 80 حرفاً، ويمكن استخدام الحروف والأرقام والشرطة السفلية.'), 400
-    try:
-        # Re-check under the write transaction so repeated requests cannot create duplicates.
-        user = User.query.filter_by(firebase_uid=identity['uid']).first()
-        if user:
-            return _finish_google_login(user, payload.get('next'))
-        if User.query.filter(db.func.lower(User.username) == username.lower()).first():
-            return jsonify(ok=False, message='اسم المستخدم مستخدم بالفعل، اختر اسماً آخر.'), 409
-        if User.query.filter(db.func.lower(User.email) == identity['email']).first():
-            return jsonify(ok=False, message='يوجد حساب بهذا البريد الإلكتروني. سجّل الدخول بالطريقة القديمة أو تواصل مع الدعم لربطه.'), 409
-        user = User(username=username, full_name=identity['name'] or username,
-                    email=identity['email'], phone=phone, role='user', firebase_uid=identity['uid'])
-        user.set_password(secrets.token_urlsafe(48))
-        ensure_referral_code(user)
-        db.session.add(user)
+            return jsonify(ok=False, message='هذا الحساب موقوف حالياً.', redirect=url_for('banned_account', user_id=user.id)), 403
         db.session.commit()
-        try:
-            notify_admins('تسجيل حساب جديد عبر Google', f'تم إنشاء حساب جديد باسم {user.username} ومعرّفه #{user.id}.', url_for('admin_accounts', account_id=user.id))
-        except Exception:
-            app.logger.exception('Google signup notification failed after account commit')
-        return _finish_google_login(user, payload.get('next'))
+        # Rotate the signed session contents to avoid carrying pre-authentication state.
+        session.clear()
+        session.permanent = True
+        session['user_id'] = user.id
+        return jsonify(ok=True, redirect=_safe_local_next(payload.get('next')))
     except Exception:
         db.session.rollback()
-        app.logger.exception('Google account creation failed')
-        return jsonify(ok=False, message='تعذر إنشاء الحساب الآن. لم يتم حذف بياناتك، حاول مرة أخرى.'), 500
+        app.logger.exception('Google account sign-in could not be completed')
+        return jsonify(ok=False, message='حدث خطأ أثناء ربط الحساب. لم يتم حذف أو تعديل بياناتك، حاول لاحقاً.'), 500
 
 
 @app.route('/login', methods=['GET','POST'])
@@ -1252,7 +1196,7 @@ def public_api_create_order():
     link = str(data.get('link', '')).strip()
     if not link:
         return jsonify(success=False, error='missing_link', message='حقل link مطلوب.'), 400
-    if service.service_type in ('manual', 'smm_fixed', 'generic_fixed'):
+    if service.service_type in ('manual', 'smm_fixed'):
         quantity = 1
         total = float((service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price) or 0)
     else:
@@ -1271,7 +1215,7 @@ def public_api_create_order():
     if float(user.balance_usd or 0) + 1e-9 < total:
         return jsonify(success=False, error='insufficient_balance', balance=round(float(user.balance_usd or 0), 2), required=round(total, 4), currency='USD'), 402
     provider_order_id = ''
-    if service.service_type in ('smm', 'smm_fixed', 'generic_fixed'):
+    if service.service_type in ('smm', 'smm_fixed'):
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
             return jsonify(success=False, error='provider_not_configured', message='الخدمة غير مربوطة بمزوّد بشكل صحيح.'), 409
@@ -1507,7 +1451,7 @@ def preview_coupon(service_id):
         quantity = int(request.form.get('quantity') or service.min_quantity or 1)
     except (TypeError, ValueError):
         quantity = 0
-    if service.service_type in ('manual', 'smm_fixed', 'generic_fixed'):
+    if service.service_type in ('manual', 'smm_fixed'):
         public_total = float(service.price or 0)
         base_total = (service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price) or 0
     else:
@@ -1567,7 +1511,7 @@ def place_order(service_id):
         link = '\\n'.join(f'{label}: {value}' for label, value in submitted_fields)[:1000]
     else:
         link = request.form.get('link','').strip()
-    if service.service_type in ('manual', 'smm_fixed', 'generic_fixed'): 
+    if service.service_type in ('manual', 'smm_fixed'): 
         # manual أو API بسعر ثابت لكل طلب: لا توجد كمية يحددها العميل.
         quantity = 1
         if not link:
@@ -1608,8 +1552,8 @@ def place_order(service_id):
     if user.balance_usd < total:
         flash('رصيدك غير كافٍ. يرجى شحن المحفظة أولاً.', 'error'); return redirect(url_for('deposit'))
     provider_order_id = ''
-    if service.service_type in ('smm', 'smm_fixed', 'generic_fixed'):
-        if service.service_type in ('smm_fixed', 'generic_fixed'):
+    if service.service_type in ('smm', 'smm_fixed'):
+        if service.service_type == 'smm_fixed':
             quantity = 1
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
@@ -1632,45 +1576,6 @@ def place_order(service_id):
                 }, timeout=35)
                 body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
                 remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
-            elif provider.api_protocol == 'generic':
-                # Generic fixed-product API: admin defines JSON headers/body and response path.
-                # Supported placeholders: {key}, {service_id}, {quantity}, {link}, {order_id}.
-                values = {'key': reveal_api_key(provider.api_key), 'service_id': str(service.api_service_id or ''),
-                          'quantity': str(quantity), 'link': link, 'order_id': str(uuid.uuid4())}
-                def expand(value):
-                    if isinstance(value, dict): return {str(k): expand(v) for k, v in value.items()}
-                    if isinstance(value, list): return [expand(v) for v in value]
-                    if isinstance(value, str):
-                        for k, v in values.items(): value = value.replace('{' + k + '}', v)
-                    return value
-                headers_cfg = json.loads(provider.generic_headers or '{}')
-                body_cfg = json.loads(provider.generic_body or '{}')
-                if not isinstance(headers_cfg, dict) or not isinstance(body_cfg, dict):
-                    raise ValueError('إعدادات JSON للمزوّد غير صحيحة.')
-                headers = expand(headers_cfg)
-                headers.setdefault('Content-Type', 'application/json')
-                headers.setdefault('Accept', 'application/json')
-                method = (provider.generic_method or 'POST').upper()
-                if method not in ('POST', 'PUT', 'PATCH', 'GET'):
-                    raise ValueError('طريقة API غير مدعومة.')
-                response = requests.request(method, provider.api_url, headers=headers,
-                    params=expand(body_cfg) if method == 'GET' else None,
-                    json=expand(body_cfg) if method != 'GET' else None, timeout=35)
-                response.raise_for_status()
-                api_result = response.json()
-                if isinstance(api_result, dict) and api_result.get('error'):
-                    raise ValueError(str(api_result.get('error'))[:300])
-                path = (provider.generic_response_path or '').strip()
-                result_value = api_result
-                if path:
-                    for part in path.split('.'):
-                        if isinstance(result_value, dict): result_value = result_value.get(part)
-                        elif isinstance(result_value, list) and part.isdigit() and int(part) < len(result_value): result_value = result_value[int(part)]
-                        else: result_value = None; break
-                if result_value in (None, '', {}, []):
-                    raise ValueError('لم يتم العثور على بيانات التسليم حسب مسار الاستجابة المحدد.')
-                remote_id = api_result.get('order_id', api_result.get('id', api_result.get('order', ''))) if isinstance(api_result, dict) else ''
-                delivery_data = json.dumps(result_value, ensure_ascii=False) if isinstance(result_value, (dict, list)) else str(result_value)
             else:
                 response = requests.post(provider.api_url, data={
                     'key': reveal_api_key(provider.api_key), 'action': 'add',
@@ -1680,14 +1585,14 @@ def place_order(service_id):
                 if not isinstance(api_result, dict) or api_result.get('error'):
                     raise ValueError(str(api_result.get('error') or 'استجابة غير متوقعة من مزوّد الخدمة.'))
                 remote_id = api_result.get('order')
-            if provider.api_protocol != 'generic' and remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
-            provider_order_id = str(remote_id or '')
+            if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
+            provider_order_id = str(remote_id)
         except Exception as exc:
             app.logger.warning('SMM provider order failed: %s', exc)
             flash('الخدمة غير متاحة حاليا، حاول بعد 5 دقائق.', 'error')
             return redirect(url_for('product_page', service_id=service.id))
     user.balance_usd -= total
-    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('مكتمل' if service.service_type == 'generic_fixed' else ('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة')), provider_order_id=provider_order_id, status_note=(delivery_data if service.service_type == 'generic_fixed' else ''))
+    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'), provider_order_id=provider_order_id)
     db.session.add(order); db.session.flush()
     if applied_coupon:
         applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
@@ -1699,7 +1604,7 @@ def place_order(service_id):
         app.logger.warning('Order commit failed, possibly duplicate coupon redemption: %s', commit_error)
         flash('لم يكتمل الطلب بسبب استخدام الكود في طلب آخر أو تعارض متزامن. حدّث الصفحة وتحقق من طلباتك.', 'error')
         return redirect(url_for('my_orders'))
-    order_kind = 'تسليم بيانات تلقائي عبر API' if service.service_type == 'generic_fixed' else ('تلقائي عبر API' if service.service_type in ('smm', 'smm_fixed') else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة'))
+    order_kind = 'تلقائي عبر API' if service.service_type in ('smm', 'smm_fixed') else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة')
     notify_admins(f'طلب جديد {order_kind} #{order.id}', f'المستخدم {user.username} (#{user.id}) أرسل طلب {service.name} بقيمة ${format_money(total)}. الحالة: {order.status}.', url_for('admin'))
     db.session.commit()
     flash('تم إرسال طلبك بنجاح.', 'success'); return redirect(url_for('my_orders'))
@@ -2631,11 +2536,7 @@ def add_smm_provider():
         flash('أدخل اسم المزوّد ورابط API والمفتاح الفعلي.', 'error')
     else:
         db.session.add(SMMProvider(name=name, api_url=api_url, api_key=protect_api_key(live_key),
-            test_api_key=protect_api_key(test_key), live_api_key=protect_api_key(live_key), api_protocol=protocol,
-            generic_method=request.form.get('generic_method','POST').upper(),
-            generic_headers=request.form.get('generic_headers','{}')[:10000],
-            generic_body=request.form.get('generic_body','{}')[:20000],
-            generic_response_path=request.form.get('generic_response_path','').strip()[:240]))
+            test_api_key=protect_api_key(test_key), live_api_key=protect_api_key(live_key), api_protocol=protocol))
         db.session.commit()
         flash('تم حفظ إعدادات مزوّد API. المفتاح محفوظ بشكل مشفّر.', 'success')
     return redirect(url_for('admin'))
@@ -2876,18 +2777,16 @@ def add_service():
         flash('أدخل سعراً صحيحاً للمنتج.', 'error')
         return redirect(url_for('admin'))
     typ=request.form.get('service_type','manual')
-    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'generic_fixed'): typ = 'manual'
+    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed'): typ = 'manual'
     minimum = request.form.get('min_quantity',type=int) or 1
     maximum = request.form.get('max_quantity',type=int) or 10000
     if price < 0 or minimum < 1 or maximum < minimum:
         flash('تحقق من السعر والحد الأدنى والأقصى للكمية.', 'error')
         return redirect(url_for('admin'))
-    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed', 'generic_fixed') else None
-    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed', 'generic_fixed') else ''
+    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed') else None
+    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed') else ''
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
-    if typ == 'generic_fixed' and not provider_id:
-        flash('اختر مزوّد API مخصصاً لتسليم بيانات الاشتراك.', 'error'); return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
     service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=request.form.get('input_label','الرابط أو الآيدي').strip(), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
@@ -2928,17 +2827,14 @@ def update_service(service_id):
         flash('تحقق من السعر والحد الأدنى والأقصى.', 'error')
         return redirect(url_for('admin'))
     typ = request.form.get('service_type', 'manual')
-    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'generic_fixed'): typ = 'manual'
+    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed'): typ = 'manual'
     if price < 0 or minimum < 1 or maximum < minimum:
         flash('السعر يجب أن يكون موجباً، والحد الأقصى أكبر من أو يساوي الحد الأدنى.', 'error')
         return redirect(url_for('admin'))
-    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed', 'generic_fixed') else None
-    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed', 'generic_fixed') else ''
+    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed') else None
+    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed') else ''
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('اختر مزوّد API وأدخل رقم الخدمة للتلقائي SMM.', 'error')
-        return redirect(url_for('admin'))
-    if typ == 'generic_fixed' and not provider_id:
-        flash('اختر مزوّد API مخصصاً لتسليم بيانات الاشتراك.', 'error')
         return redirect(url_for('admin'))
     service.name = name
     service.category_id = category.id
@@ -3508,7 +3404,7 @@ with app.app_context():
     try:
         from sqlalchemy import inspect
         provider_columns = {column['name'] for column in inspect(db.engine).get_columns('smm_provider')}
-        for col in ('test_api_key', 'live_api_key', 'api_protocol', 'generic_method', 'generic_headers', 'generic_body', 'generic_response_path'):
+        for col in ('test_api_key', 'live_api_key', 'api_protocol'):
             if col not in provider_columns:
                 db.session.execute(db.text(f"ALTER TABLE smm_provider ADD COLUMN {col} TEXT DEFAULT 'legacy'" if col == 'api_protocol' else f"ALTER TABLE smm_provider ADD COLUMN {col} TEXT DEFAULT ''"))
         db.session.commit()

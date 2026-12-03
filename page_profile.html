@@ -88,10 +88,10 @@ body.light-theme main .profile-section-title{color:#17243b!important}
         <span class="rounded-lg bg-amber-400/15 px-3 py-2 text-xs">فتح <span class="inline-block transition-transform group-open:rotate-180">⌄</span></span>
       </summary>
       <div class="border-t border-amber-400/10 p-4">
-      <p class="mt-1 text-xs leading-6 text-gray-300">تابع صفحات YNOVA STORE الرسمية، ثم ارفع صورة واضحة تثبت المتابعة. المكافأة مرة واحدة فقط بعد موافقة الإدارة.</p>
+      <p class="mt-1 text-xs leading-6 text-gray-300">تابع الصفحات الثلاث، وارفع صورة إثبات مستقلة لكل صفحة، ثم أرسل الطلب للمراجعة. المكافأة مرة واحدة فقط بعد موافقة الإدارة.</p>
       {% if social_links %}<div class="mt-3 flex flex-wrap gap-2">{% for link in social_links if link.url %}<a href="{{ link.url }}" target="_blank" rel="noopener" class="rounded-lg border border-amber-300/20 bg-slate-950/50 px-3 py-2 text-[11px] font-bold text-amber-100">{{ link.platform }} · زيارة الصفحة ↗</a>{% endfor %}</div>{% endif %}
       <form method="post" enctype="multipart/form-data" action="/profile/social-reward" class="mt-3 space-y-2">
-        <label class="block text-xs font-bold text-gray-200">صورة إثبات المتابعة (PNG / JPG / WEBP / GIF، حتى 1MB)</label><input type="file" name="proof_image" accept="image/png,image/jpeg,image/webp,image/gif" required class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white">
+        {% for link in social_links if link.url %}<label class="block text-xs font-bold text-gray-200">إثبات متابعة {{ link.platform }} — ارفع صورة لهذه الصفحة</label><input type="file" name="proof_image_{{ loop.index }}" accept="image/png,image/jpeg,image/webp,image/gif" required class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white">{% endfor %}
         <textarea name="proof" maxlength="500" rows="2" placeholder="ملاحظة اختيارية للإدارة..." class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white"></textarea>
         <button class="w-full rounded-xl bg-amber-400 px-4 py-3 text-xs font-black text-gray-950">إرسال الإثبات للمراجعة (+15 نقطة)</button>
       </form>

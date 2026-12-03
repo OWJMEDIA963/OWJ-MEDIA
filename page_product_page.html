@@ -48,14 +48,16 @@
     {% if service.is_available %}
     <form class="product-form" id="productOrderForm" method="POST" action="{{ url_for('place_order', service_id=service.id) }}">
       <div id="productValidation" role="alert" style="display:none;background:rgba(127,29,29,.3);border:1px solid rgba(248,113,113,.4);color:#fca5a5;padding:9px;border-radius:10px;font-size:11px;font-weight:800"></div>
-      {% if has_custom_order_fields %}
+      {% if not service.requires_customer_input %}
+        <div class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs font-bold text-emerald-200">هذا المنتج لا يحتاج إلى أي بيانات منك. ستظهر معلومات التسليم في قسم «طلباتي» بعد تجهيز الطلب.</div>
+      {% elif has_custom_order_fields %}
         {% for field_label in order_fields %}
         <div class="product-field">
           <label class="product-label" for="orderField{{ loop.index0 }}"><span class="product-field-number">{{ loop.index }}</span>{{ field_label }}</label>
           <input class="product-input" id="orderField{{ loop.index0 }}" type="text" name="order_field_{{ loop.index0 }}" value="{{ pending_order.custom_fields.get('order_field_' ~ loop.index0, '')|e if pending_order and pending_order.custom_fields else '' }}" placeholder="اكتب {{ field_label }} هنا..." required autocomplete="off">
         </div>
         {% endfor %}
-      {% else %}
+      {% elif service.requires_customer_input %}
         <div class="product-field">
           <label class="product-label" for="productLink"><span class="product-field-number">1</span>{{ service.input_label or 'الرابط أو الآيدي' }}</label>
           <input class="product-input" id="productLink" type="text" name="link" value="{{ pending_order.link|e if pending_order else '' }}" placeholder="أدخل البيانات المطلوبة هنا..." required autocomplete="off">

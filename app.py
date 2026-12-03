@@ -1580,17 +1580,17 @@ def place_order(service_id):
     else:
         link = request.form.get('link','').strip()
     if service.service_type in ('manual', 'smm_fixed'): 
-        # manual أو API بسعر ثابت لكل طلب: لا توجد كمية يحددها العميل.
+        # منتجات السعر الثابت لا تتطلب كمية. يمكن تعطيل مدخلات العميل لمنتجات الأكواد والاشتراكات.
         quantity = 1
-        if not link:
-            flash('أدخل الآيدي أو البيانات المطلوبة.', 'error'); return redirect(url_for('product_page', service_id=service.id))
+        if service.requires_customer_input and not link:
+            flash('أدخل البيانات المطلوبة.', 'error'); return redirect(url_for('product_page', service_id=service.id))
         total = (service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price)
     else:
         try: quantity = int(request.form.get('quantity', service.min_quantity or 1))
         except ValueError: quantity = 0
         minimum = service.min_quantity or 1
         maximum = service.max_quantity or 10000
-        if not link:
+        if service.requires_customer_input and not link:
             flash('أدخل الرابط أو البيانات المطلوبة.', 'error')
             return redirect(url_for('product_page', service_id=service.id))
         if quantity < minimum:
@@ -1727,7 +1727,7 @@ def deposit():
                 flash('اختر طريقة الدفع المناسبة قبل إرسال الطلب.', 'error')
                 return redirect(url_for('deposit'))
             try:
-                proof_image = save_deposit_proof_image('proof_image')
+                proof_images = [save_deposit_proof_image(f'proof_image_{i}') for i in range(1, 4)]
             except ValueError as exc:
                 flash(str(exc), 'error')
                 return redirect(url_for('deposit'))
@@ -1997,20 +1997,20 @@ def submit_social_reward():
     user = current_user()
     proof_note = (request.form.get('proof') or '').strip()[:500]
     try:
-        proof_image = save_deposit_proof_image('proof_image')
+        proof_images = [save_deposit_proof_image(f'proof_image_{i}') for i in range(1, 4)]
     except ValueError as exc:
-        proof_image = ''
+        proof_images = []
         flash(str(exc), 'error')
     else:
-        if not proof_image:
-            flash('ارفق صورة واضحة تثبت متابعة صفحاتنا قبل إرسال الطلب.', 'error')
+        if len(proof_images) != 3 or not all(proof_images):
+            flash('ارفق صورة إثبات مستقلة لكل صفحة من الصفحات الثلاث.', 'error')
         elif SocialRewardRequest.query.filter_by(user_id=user.id, status='approved').first():
             flash('سبق قبول إثبات المتابعة لهذا الحساب. المكافأة تُمنح مرة واحدة فقط.', 'warning')
         elif SocialRewardRequest.query.filter_by(user_id=user.id, status='pending').first():
             flash('لديك طلب إثبات قيد المراجعة بالفعل.', 'warning')
         else:
-            # Store the validated image data URI in the existing proof field (no schema migration required).
-            req = SocialRewardRequest(user_id=user.id, proof=proof_image + ('\n' + proof_note if proof_note else ''))
+            # Store three proof images in the existing text column; legacy single-image requests remain readable.
+            req = SocialRewardRequest(user_id=user.id, proof='\n---YNOVA-PROOF---\n'.join(proof_images) + ('\nملاحظة: ' + proof_note if proof_note else ''))
             db.session.add(req); db.session.commit()
             notify_admins('طلب نقاط متابعة صفحات', f'المستخدم @{user.username} أرسل صورة إثبات متابعة الصفحات. الطلب #{req.id}.', '/admin/social-rewards')
             db.session.commit(); flash('تم إرسال صورة الإثبات. ستضاف 15 نقطة بعد مراجعة الإدارة والموافقة.', 'success')

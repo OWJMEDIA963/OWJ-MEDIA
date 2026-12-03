@@ -25,6 +25,13 @@
   .profile-panel > summary { padding:13px!important; font-size:13px!important; }
   .profile-panel > summary .profile-summary-icon { width:36px;height:36px; }
 }
+
+/* Light mode account panels and action buttons: eliminate dark leftover controls */
+body.light-theme main .profile-panel{background:#fff!important;border:1px solid #d4deeb!important;box-shadow:0 6px 20px rgba(25,55,95,.07)!important}
+body.light-theme main .profile-panel>summary,body.light-theme main .profile-panel[open]>summary,body.light-theme main .profile-panel>summary:hover{background:#edf4ff!important;color:#17243b!important;border-color:#c7d8f2!important}
+body.light-theme main .profile-action,body.light-theme main a.profile-action,body.light-theme main button.profile-action{background:#2457d6!important;color:#fff!important;border-color:#2457d6!important}
+body.light-theme main .profile-action.gold,body.light-theme main a.profile-action.gold,body.light-theme main button.profile-action.gold{background:#f4c542!important;color:#17243b!important;border-color:#d7a91c!important}
+body.light-theme main .profile-section-title{color:#17243b!important}
 </style>
 
 <div class="mx-auto max-w-2xl px-4 py-6 pb-28">

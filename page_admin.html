@@ -452,11 +452,11 @@
             <select name="service_type" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">تلقائي API بسعر لكل 1000</option><option value="smm_fixed">منتج رقمي تلقائي / API بسعر ثابت (يمكن دون بيانات من الزبون)</option></select>
             <input type="number" name="min_quantity" value="1" min="1" required placeholder="الحد الأدنى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input type="number" name="max_quantity" value="10000" min="1" required placeholder="الحد الأقصى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
-            <input name="input_label" required placeholder="المطلوب الأساسي (مثال: رابط الحساب)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
-            <div class="sm:col-span-2 rounded-xl border border-cyan-500/20 bg-gray-950/70 p-3 space-y-2">
-              <label class="block text-xs font-bold text-cyan-200">حقول إضافية للعميل (اختياري)</label>
-              <textarea name="order_fields" rows="2" placeholder="اكتب اسم كل خانة بسطر مستقل، مثال: رابط الحساب&#10;اسم المستخدم&#10;رقم اللاعب" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"></textarea>
-              <p class="text-[10px] text-gray-500">اتركه فارغاً لخانة واحدة. اكتب حتى 5 خانات، وكل سطر سيظهر كحقل مستقل عند الطلب.</p>
+            <div class="sm:col-span-2 customer-input-settings rounded-xl border border-gray-800 p-3 space-y-2">
+              <label class="flex items-center gap-2 text-xs text-gray-200"><input type="checkbox" name="requires_customer_input" value="1" checked> يتطلب بيانات من الزبون</label>
+              <input name="input_label" required placeholder="المطلوب الأساسي (مثال: رابط الحساب)" class="customer-input-label w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
+              <textarea name="order_fields" rows="2" placeholder="حقول إضافية للعميل، كل حقل بسطر" class="customer-order-fields w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"></textarea>
+              <p class="text-[10px] text-gray-500">أزل العلامة إذا كان المنتج يُسلّم دون أي بيانات من الزبون.</p>
             </div>
             <input name="start_time" placeholder="وقت البدء (تحدده أنت من لوحة الإدارة)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input name="image_url" type="url" placeholder="رابط صورة المنتج (اختياري)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
@@ -479,11 +479,11 @@
                 <input id="productApiMax" type="number" name="max_quantity" placeholder="الحد الأقصى" value="10000" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-3 py-3 text-xs text-white outline-none">
             </div>
 
-            <input type="text" name="input_label" placeholder="المطلوب الأساسي (مثال: رابط الحساب)" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none">
-            <div class="rounded-2xl border border-cyan-500/20 bg-gray-950/70 p-3 space-y-2">
-              <label class="block text-[11px] font-bold text-cyan-200">حقول بيانات الطلب الإضافية (اختياري)</label>
-              <textarea name="order_fields" rows="2" placeholder="اسم كل خانة في سطر مستقل&#10;مثال: رابط الحساب&#10;اسم المستخدم&#10;رقم اللاعب" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"></textarea>
-              <p class="text-[10px] text-gray-500">حتى 5 خانات. اتركه فارغاً لاستخدام خانة واحدة فقط.</p>
+            <div class="customer-input-settings rounded-2xl border border-gray-800 bg-gray-950/60 p-3 space-y-2">
+              <label class="flex items-center gap-2 text-xs text-gray-200"><input type="checkbox" name="requires_customer_input" value="1" checked> يتطلب بيانات من الزبون</label>
+              <input type="text" name="input_label" placeholder="المطلوب الأساسي (مثال: رابط الحساب)" required class="customer-input-label w-full bg-gray-900 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none">
+              <textarea name="order_fields" rows="2" placeholder="حقول إضافية للعميل، كل حقل بسطر" class="customer-order-fields w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"></textarea>
+              <p class="text-[10px] text-gray-500">أزل العلامة إذا كان المنتج يُسلّم دون أي بيانات من الزبون.</p>
             </div>
             <input type="text" name="start_time" placeholder="وقت البدء (مثال: فوري أو خلال 5-30 دقيقة)" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none">
 
@@ -501,7 +501,7 @@
                     <select id="apiProviderSelect" name="api_provider_id" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="">-- اختر مزوّد API --</option>{% for provider in smm_providers %}<option value="{{ provider.id }}">{{ provider.name }}</option>{% endfor %}</select>
                 </div>
                 <div class="sm:col-span-2 rounded-xl border border-sky-500/30 bg-sky-950/20 p-3 space-y-2"><label class="block text-[11px] font-bold text-sky-300">اختيار خدمة جُلبت من API (اختياري)</label><select id="apiCatalogPicker" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="">اختر خدمة من الكتالوج المحفوظ</option>{% for item in smm_catalog_services %}<option value="{{ item.service_code }}" data-provider="{{ item.provider_id }}" data-name="{{ item.name|e }}" data-rate="{{ item.rate }}" data-min="{{ item.min_quantity }}" data-max="{{ item.max_quantity }}">{{ item.provider.name }} · #{{ item.service_code }} · {{ item.name }} · {{ item.rate }}$ / 1000</option>{% endfor %}</select><button type="button" id="useApiCatalogService" class="rounded-lg bg-sky-500 px-4 py-2 text-xs font-black text-gray-950">استخدام رقم الخدمة في نموذج المنتج</button><p class="text-[10px] text-gray-400">عند الاختيار يتم تعبئة رقم الخدمة والمزوّد والسعر والحدود تلقائياً.</p></div>
-                <div><label class="block text-[11px] font-bold text-gray-300 mb-1">رقم الخدمة لدى مزوّد SMM</label><input id="apiServiceIdInput" name="api_service_id" placeholder="Service ID من لوحة المزوّد" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><label class="mt-2 flex items-center gap-2 text-xs text-gray-300"><input type="checkbox" name="requires_customer_input" value="1" checked> يتطلب بيانات من الزبون (أزل العلامة للمنتجات التي تُسلّم كوداً/اشتراكاً دون بيانات)</label></div>
+                <div><label class="block text-[11px] font-bold text-gray-300 mb-1">رقم الخدمة لدى مزوّد SMM</label><input id="apiServiceIdInput" name="api_service_id" placeholder="Service ID من لوحة المزوّد" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"></div>
             </div>
             <p class="text-[10px] text-amber-300 leading-5">عند اختيار التلقائي API اختر المزوّد ورقم الخدمة. النوع بسعر ثابت يحاسب العميل مرة واحدة لكل طلب ويرسل كمية 1 للمزوّد. الربط يستخدم واجهة API المتوافقة مع صيغة action=add / service / link / quantity.</p>
 
@@ -565,14 +565,18 @@
                     <option value="smm" {% if s.service_type == 'smm' %}selected{% endif %}>تلقائي API بسعر لكل 1000</option>
                     <option value="smm_fixed" {% if s.service_type == 'smm_fixed' %}selected{% endif %}>منتج رقمي تلقائي / API بسعر ثابت (يمكن دون بيانات من الزبون)</option>
                 </select>
-                <input name="input_label" value="{{ s.input_label }}" required placeholder="حقل بيانات الزبون" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
+                <div class="customer-input-settings rounded-xl border border-gray-800 p-3 space-y-2">
+                  <label class="flex items-center gap-2 text-xs text-gray-200"><input type="checkbox" name="requires_customer_input" value="1" {% if s.requires_customer_input %}checked{% endif %}> يتطلب بيانات من الزبون</label>
+                  <input name="input_label" value="{{ s.input_label }}" {% if s.requires_customer_input %}required{% endif %} placeholder="حقل بيانات الزبون" class="customer-input-label w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
+                  <p class="text-[10px] text-gray-500">عند إلغاء العلامة لن تظهر أي خانات للزبون عند الطلب.</p>
+                </div>
 
                 <input name="start_time" value="{{ s.start_time or '' }}" placeholder="وقت البدء (مثال: فوري أو خلال 5-30 دقيقة)" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
                 <textarea name="description" rows="2" placeholder="الوصف / التنبيه الأحمر" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">{{ s.description or '' }}</textarea>
                 <label class="block text-[11px] font-bold text-cyan-300">تفاصيل أكثر (نافذة مستقلة للعميل)</label>
                 <textarea name="extra_details" rows="3" placeholder="التفاصيل التي تظهر عند الضغط على تفاصيل أكثر" class="w-full bg-gray-900 border border-cyan-500/30 rounded-xl px-3 py-3 text-xs text-white">{{ s.extra_details or '' }}</textarea>
                 <select name="api_provider_id" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="">-- مزوّد API (للتلقائي فقط) --</option>{% for provider in smm_providers %}<option value="{{ provider.id }}" {% if s.api_provider_id == provider.id %}selected{% endif %}>{{ provider.name }}</option>{% endfor %}</select>
-                <input name="api_service_id" value="{{ s.api_service_id or '' }}" placeholder="Service ID لدى مزوّد API" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><label class="flex items-center gap-2 text-xs text-gray-300"><input type="checkbox" name="requires_customer_input" value="1" {% if s.requires_customer_input %}checked{% endif %}> يتطلب بيانات من الزبون</label>
+                <input name="api_service_id" value="{{ s.api_service_id or '' }}" placeholder="Service ID لدى مزوّد API" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
                 <label class="block text-[11px] font-bold text-gray-300">توفّر المنتج</label>
                 <select name="is_available" class="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="1" {% if s.is_available %}selected{% endif %}>متوفر</option><option value="0" {% if not s.is_available %}selected{% endif %}>غير متوفر</option></select>
                 <label class="block text-[11px] font-bold text-gray-300">تغيير صورة المنتج (اختياري)</label><input type="file" name="image_file" accept="image/png,image/jpeg,image/webp,image/gif" class="w-full text-xs text-gray-300">
@@ -586,6 +590,27 @@
 </div>
 <script>
 (() => {
+ // Hide customer-input fields for fixed digital/API products unless explicitly enabled.
+ document.querySelectorAll('form[action="/admin/add_service"], form[action^="/admin/update_service/"]').forEach(form=>{
+   const type=form.querySelector('select[name="service_type"]');
+   const check=form.querySelector('input[name="requires_customer_input"]');
+   const label=form.querySelector('.customer-input-label');
+   const extra=form.querySelector('.customer-order-fields');
+   const box=form.querySelector('.customer-input-settings');
+   if(!type||!check||!box)return;
+   const refresh=()=>{
+     const fixed=type.value==='smm_fixed';
+     if(fixed && !box.dataset.userChanged) check.checked=false;
+     const show=!fixed || check.checked;
+     box.querySelectorAll('.customer-input-label,.customer-order-fields').forEach(el=>{el.hidden=!show;el.disabled=!show;});
+     if(label){label.required=show; if(!show)label.value='';}
+     if(extra && !show)extra.value='';
+     const hint=box.querySelector('p'); if(hint)hint.hidden=show;
+   };
+   check.addEventListener('change',()=>{box.dataset.userChanged='1';refresh();});
+   type.addEventListener('change',()=>{delete box.dataset.userChanged;refresh();});
+   refresh();
+ });
  // Product forms use the original normal POST flow to avoid stuck AJAX/loading states.
  const picker=document.getElementById('apiCatalogPicker'), useBtn=document.getElementById('useApiCatalogService');
  if(!picker||!useBtn)return;

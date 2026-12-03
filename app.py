@@ -241,6 +241,7 @@ class Service(db.Model):
     service_type = db.Column(db.String(20), default='manual')
     api_provider_id = db.Column(db.Integer, db.ForeignKey('smm_provider.id'), nullable=True)
     api_service_id = db.Column(db.String(80), default='')
+    requires_customer_input = db.Column(db.Boolean, default=True, nullable=False)
     image_url = db.Column(db.String(500), default='')
     description = db.Column(db.Text, default='')
     extra_details = db.Column(db.Text, default='')
@@ -319,6 +320,7 @@ class Order(db.Model):
     admin_status_override = db.Column(db.Boolean, default=False, nullable=False)
     refunded = db.Column(db.Boolean, default=False, nullable=False)
     loyalty_awarded = db.Column(db.Boolean, default=False, nullable=False)
+    delivery_details = db.Column(db.Text, default='')
     status_note = db.Column(db.Text, default='')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     user = db.relationship('User', backref='orders')
@@ -1349,7 +1351,7 @@ def public_api_orders():
         refresh_api_order_status(order)
     return jsonify(success=True, orders=[{'order_id': o.id, 'service_id': o.service_id, 'service': o.service_name,
         'link': o.link, 'quantity': o.quantity, 'charge': round(o.total_price, 4), 'status': o.status,
-        'created_at': o.created_at.isoformat() if o.created_at else None} for o in orders])
+        'created_at': o.created_at.isoformat() if o.created_at else None, 'delivery': o.delivery_details} for o in orders])
 
 @app.route('/profile/change_password', methods=['POST'])
 @login_required
@@ -1432,7 +1434,12 @@ def refresh_api_order_status(order):
     if not provider:
         return
     try:
-        if provider.api_protocol == 'alwan_store':
+        if provider.api_protocol == 'serva':
+            payload = serva_api_request(provider, {'action': 'status', 'order': str(order.provider_order_id)}, timeout=12)
+            payload = payload.get(str(order.provider_order_id), payload) if isinstance(payload, dict) else {}
+            if isinstance(payload, dict) and payload.get('delivery'):
+                order.delivery_details = str(payload.get('delivery'))[:10000]
+        elif provider.api_protocol == 'alwan_store':
             checked = alwan_store_request(provider, 'GET', 'client/api/check/', params={'orders': json.dumps([str(order.provider_order_id)])}, timeout=8)
             rows = checked.get('data', checked) if isinstance(checked, dict) else checked
             payload = rows[0] if isinstance(rows, list) and rows else (rows if isinstance(rows, dict) else {})
@@ -1487,7 +1494,7 @@ def my_orders_status_api():
     orders = Order.query.filter_by(user_id=current_user().id).order_by(Order.id.desc()).limit(100).all()
     for order in orders:
         refresh_api_order_status(order)
-    return jsonify({'orders': [{'id': order.id, 'status': order.status} for order in orders]})
+    return jsonify({'orders': [{'id': order.id, 'status': order.status, 'delivery': order.delivery_details} for order in orders]})
 
 
 @app.route('/my_orders')
@@ -1599,17 +1606,24 @@ def place_order(service_id):
     applied_coupon = None
     discount = 0.0
     if coupon_code:
-        applied_coupon = Coupon.query.filter_by(code=coupon_code, is_active=True).first()
-        if (not applied_coupon or (applied_coupon.max_uses and applied_coupon.used_count >= applied_coupon.max_uses)
-                or (applied_coupon.expires_at and applied_coupon.expires_at <= datetime.utcnow())):
-            flash('كود الخصم غير صالح أو انتهت صلاحيته.', 'error')
-            return redirect(url_for('product_page', service_id=service.id))
-        # Re-check on the server at checkout; browser preview is never trusted.
-        if CouponUse.query.filter_by(coupon_id=applied_coupon.id, user_id=user.id).first():
-            flash('لقد استخدمت هذا الكود مسبقاً في حسابك. يسمح باستخدامه مرة واحدة فقط.', 'error')
-            return redirect(url_for('product_page', service_id=service.id))
-        discount = min(total, total * (applied_coupon.discount_percent or 0) / 100 + (applied_coupon.discount_fixed or 0))
-        total = max(0.0, total - discount)
+        candidate_coupon = Coupon.query.filter_by(code=coupon_code, is_active=True).first()
+        coupon_invalid = (
+            not candidate_coupon
+            or (candidate_coupon.max_uses and candidate_coupon.used_count >= candidate_coupon.max_uses)
+            or (candidate_coupon.expires_at and candidate_coupon.expires_at <= datetime.utcnow())
+        )
+        # Re-check on the server. Invalid, expired, exhausted, or already-used
+        # codes are ignored: the order proceeds at the ordinary base price.
+        if not coupon_invalid and CouponUse.query.filter_by(coupon_id=candidate_coupon.id, user_id=user.id).first():
+            coupon_invalid = True
+        if coupon_invalid:
+            app.logger.info('Invalid coupon ignored at checkout for user_id=%s; proceeding at base price', user.id)
+            applied_coupon = None
+            discount = 0.0
+        else:
+            applied_coupon = candidate_coupon
+            discount = min(total, total * (applied_coupon.discount_percent or 0) / 100 + (applied_coupon.discount_fixed or 0))
+            total = max(0.0, total - discount)
     if user.balance_usd < total:
         flash('رصيدك غير كافٍ. يرجى شحن المحفظة أولاً.', 'error'); return redirect(url_for('deposit'))
     provider_order_id = ''
@@ -1623,9 +1637,21 @@ def place_order(service_id):
         try:
             # SMM providers commonly expect application/x-www-form-urlencoded.
             # requests encodes the data dict accordingly; do not send JSON and form data together.
-            if provider.api_protocol == 'alwan_store':
+            if provider.api_protocol == 'serva':
+                serva_payload = {'action': 'add', 'service': str(service.api_service_id),
+                    'idempotency_key': f'ynova-order-{user.id}-{uuid.uuid4()}'}
+                if link:
+                    serva_payload['link'] = link
+                api_result = serva_api_request(provider, serva_payload, timeout=40)
+                remote_id = api_result.get('order') if isinstance(api_result, dict) else None
+                if isinstance(api_result, dict) and api_result.get('test'):
+                    raise ValueError('تم استخدام مفتاح التجربة؛ لا يمكن اعتماد طلب حقيقي.')
+            elif provider.api_protocol == 'alwan_store':
+                alwan_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
+                if link:
+                    alwan_payload['playerId'] = link
                 api_result = alwan_store_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params/',
-                    {'qty': int(quantity), 'playerId': link, 'order_uuid': str(uuid.uuid4())}, timeout=35)
+                    alwan_payload, timeout=35)
                 body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
                 remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
                 if isinstance(body, dict) and str(body.get('status', '')).lower() == 'reject':
@@ -1653,7 +1679,16 @@ def place_order(service_id):
             flash('الخدمة غير متاحة حاليا، حاول بعد 5 دقائق.', 'error')
             return redirect(url_for('product_page', service_id=service.id))
     user.balance_usd -= total
-    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'), provider_order_id=provider_order_id)
+    initial_delivery = ''
+    if service.service_type in ('smm', 'smm_fixed') and provider and isinstance(api_result, dict):
+        if provider.api_protocol == 'serva':
+            initial_delivery = str(api_result.get('delivery') or '')
+        elif provider.api_protocol == 'alwan_store':
+            body = api_result.get('data', api_result)
+            replay = body.get('replay_api') if isinstance(body, dict) else None
+            if replay:
+                initial_delivery = json.dumps(replay, ensure_ascii=False, indent=2)[:10000]
+    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'), provider_order_id=provider_order_id, delivery_details=initial_delivery)
     db.session.add(order); db.session.flush()
     if applied_coupon:
         applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
@@ -1960,16 +1995,25 @@ def admin_accounts():
 @login_required
 def submit_social_reward():
     user = current_user()
-    proof = (request.form.get('proof') or '').strip()
-    if len(proof) < 8 or len(proof) > 1500:
-        flash('أرسل روابط الصفحات التي تابعتها أو رابط/وصف الإثبات بشكل واضح.', 'error')
-    elif SocialRewardRequest.query.filter_by(user_id=user.id, status='pending').first():
-        flash('لديك طلب إثبات قيد المراجعة بالفعل.', 'warning')
+    proof_note = (request.form.get('proof') or '').strip()[:500]
+    try:
+        proof_image = save_deposit_proof_image('proof_image')
+    except ValueError as exc:
+        proof_image = ''
+        flash(str(exc), 'error')
     else:
-        req = SocialRewardRequest(user_id=user.id, proof=proof)
-        db.session.add(req); db.session.commit()
-        notify_admins('طلب نقاط متابعة صفحات', f'المستخدم @{user.username} أرسل إثبات متابعة الصفحات. الطلب #{req.id}.', '/admin/social-rewards')
-        db.session.commit(); flash('تم إرسال الإثبات. ستضاف 15 نقطة بعد مراجعة الإدارة والموافقة.', 'success')
+        if not proof_image:
+            flash('ارفق صورة واضحة تثبت متابعة صفحاتنا قبل إرسال الطلب.', 'error')
+        elif SocialRewardRequest.query.filter_by(user_id=user.id, status='approved').first():
+            flash('سبق قبول إثبات المتابعة لهذا الحساب. المكافأة تُمنح مرة واحدة فقط.', 'warning')
+        elif SocialRewardRequest.query.filter_by(user_id=user.id, status='pending').first():
+            flash('لديك طلب إثبات قيد المراجعة بالفعل.', 'warning')
+        else:
+            # Store the validated image data URI in the existing proof field (no schema migration required).
+            req = SocialRewardRequest(user_id=user.id, proof=proof_image + ('\n' + proof_note if proof_note else ''))
+            db.session.add(req); db.session.commit()
+            notify_admins('طلب نقاط متابعة صفحات', f'المستخدم @{user.username} أرسل صورة إثبات متابعة الصفحات. الطلب #{req.id}.', '/admin/social-rewards')
+            db.session.commit(); flash('تم إرسال صورة الإثبات. ستضاف 15 نقطة بعد مراجعة الإدارة والموافقة.', 'success')
     return redirect(url_for('profile'))
 
 @app.route('/admin/social-rewards')
@@ -2560,6 +2604,21 @@ def alwan_store_request(provider, method, path, payload=None, params=None, timeo
     return data
 
 
+def serva_api_request(provider, payload, timeout=30):
+    """Call Serva digital-products API; credentials stay server-side."""
+    base = (provider.api_url or 'https://serva-s.com/api/v1').rstrip('/')
+    token = reveal_api_key(provider.api_key)
+    response = requests.post(base, json={**payload, 'key': token},
+        headers={'Accept': 'application/json', 'Content-Type': 'application/json'}, timeout=timeout)
+    response.raise_for_status()
+    data = response.json()
+    if not isinstance(data, dict) and not isinstance(data, list):
+        raise ValueError('استجابة Serva غير مفهومة.')
+    if isinstance(data, dict) and data.get('error'):
+        raise ValueError(str(data.get('error')))
+    return data
+
+
 def unwrap_api_list(data, *keys):
     if isinstance(data, list):
         return data
@@ -2591,6 +2650,8 @@ def add_smm_provider():
         api_url = 'https://api.syrimarket.com/client/api/v1'
     if protocol == 'alwan_store' and not api_url:
         api_url = 'https://3lwan-store.com'
+    if protocol == 'serva' and not api_url:
+        api_url = 'https://serva-s.com/api/v1'
     test_key = request.form.get('test_api_key', '').strip()
     live_key = request.form.get('live_api_key', '').strip() or request.form.get('api_key', '').strip()
     if not name or not api_url.startswith(('https://', 'http://')) or not live_key:
@@ -2612,6 +2673,10 @@ def test_smm_provider(provider_id):
             profile = data.get('data', data) if isinstance(data, dict) else {}
             balance = profile.get('balance', profile.get('wallet_balance', 'متصل')) if isinstance(profile, dict) else 'متصل'
             currency = profile.get('currency', 'USD') if isinstance(profile, dict) else ''
+        elif provider.api_protocol == 'serva':
+            profile = serva_api_request(provider, {'action': 'balance'})
+            balance = profile.get('balance', 'غير متاح') if isinstance(profile, dict) else 'غير متاح'
+            currency = profile.get('currency', 'USD') if isinstance(profile, dict) else 'USD'
         elif provider.api_protocol == 'alwan_store':
             profile = alwan_store_request(provider, 'GET', 'client/api/profile/')
             while isinstance(profile, dict) and isinstance(profile.get('data'), dict):
@@ -2849,7 +2914,7 @@ def add_service():
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
-    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=request.form.get('input_label','الرابط أو الآيدي').strip(), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
+    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=request.form.get('input_label','الرابط أو الآيدي').strip(), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
         db.session.add(service)
         db.session.commit()
@@ -2910,6 +2975,7 @@ def update_service(service_id):
     service.service_type = typ
     service.api_provider_id = provider_id
     service.api_service_id = api_service_id
+    service.requires_customer_input = request.form.get('requires_customer_input') == '1'
     service.description = request.form.get('description', '').strip()
     service.extra_details = request.form.get('extra_details', '').strip()
     service.start_time = request.form.get('start_time', '').strip()
@@ -3330,6 +3396,8 @@ with app.app_context():
         order_columns = {column['name'] for column in inspect(db.engine).get_columns('order')}
         if 'provider_order_id' not in order_columns:
             db.session.execute(db.text("ALTER TABLE \"order\" ADD COLUMN provider_order_id VARCHAR(120) DEFAULT ''"))
+        if 'delivery_details' not in order_columns:
+            db.session.execute(db.text("ALTER TABLE \"order\" ADD COLUMN delivery_details TEXT DEFAULT ''"))
         # Safe additive order-management fields; never delete or rewrite existing order data.
         for col, definition in (
             ('admin_status_override', 'BOOLEAN NOT NULL DEFAULT FALSE'),
@@ -3442,6 +3510,8 @@ with app.app_context():
             db.session.execute(db.text('ALTER TABLE service ADD COLUMN api_provider_id INTEGER'))
         if 'api_service_id' not in service_columns:
             db.session.execute(db.text("ALTER TABLE service ADD COLUMN api_service_id VARCHAR(80) DEFAULT ''"))
+        if 'requires_customer_input' not in service_columns:
+            db.session.execute(db.text('ALTER TABLE service ADD COLUMN requires_customer_input BOOLEAN NOT NULL DEFAULT TRUE'))
         db.session.commit()
     except Exception:
         db.session.rollback()

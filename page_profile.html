@@ -88,13 +88,14 @@ body.light-theme main .profile-section-title{color:#17243b!important}
         <span class="rounded-lg bg-amber-400/15 px-3 py-2 text-xs">فتح <span class="inline-block transition-transform group-open:rotate-180">⌄</span></span>
       </summary>
       <div class="border-t border-amber-400/10 p-4">
-      <p class="mt-1 text-xs leading-6 text-gray-300">تابع صفحات YNOVA STORE الرسمية، ثم أرسل روابط الصفحات التي تابعتها أو رابط الإثبات. ستُضاف النقاط بعد مراجعة الإدارة.</p>
+      <p class="mt-1 text-xs leading-6 text-gray-300">تابع صفحات YNOVA STORE الرسمية، ثم ارفع صورة واضحة تثبت المتابعة. المكافأة مرة واحدة فقط بعد موافقة الإدارة.</p>
       {% if social_links %}<div class="mt-3 flex flex-wrap gap-2">{% for link in social_links if link.url %}<a href="{{ link.url }}" target="_blank" rel="noopener" class="rounded-lg border border-amber-300/20 bg-slate-950/50 px-3 py-2 text-[11px] font-bold text-amber-100">{{ link.platform }} · زيارة الصفحة ↗</a>{% endfor %}</div>{% endif %}
-      <form method="post" action="/profile/social-reward" class="mt-3 space-y-2">
-        <textarea name="proof" required minlength="8" maxlength="1500" rows="3" placeholder="ضع روابط صفحاتنا التي تابعتها أو رابط الإثبات هنا..." class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white"></textarea>
+      <form method="post" enctype="multipart/form-data" action="/profile/social-reward" class="mt-3 space-y-2">
+        <label class="block text-xs font-bold text-gray-200">صورة إثبات المتابعة (PNG / JPG / WEBP / GIF، حتى 1MB)</label><input type="file" name="proof_image" accept="image/png,image/jpeg,image/webp,image/gif" required class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white">
+        <textarea name="proof" maxlength="500" rows="2" placeholder="ملاحظة اختيارية للإدارة..." class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white"></textarea>
         <button class="w-full rounded-xl bg-amber-400 px-4 py-3 text-xs font-black text-gray-950">إرسال الإثبات للمراجعة (+15 نقطة)</button>
       </form>
-      {% for req in social_reward_requests %}<div class="mt-2 rounded-lg bg-slate-950/50 p-2 text-[11px] text-gray-300">طلب #{{ req.id }} · {% if req.status == 'pending' %}قيد المراجعة{% elif req.status == 'approved' %}مقبول · أضيفت 15 نقطة{% else %}مرفوض{% endif %}{% if req.admin_note %} · {{ req.admin_note }}{% endif %}</div>{% endfor %}
+      {% for req in social_reward_requests %}<div class="mt-2 rounded-lg bg-slate-950/50 p-2 text-[11px] text-gray-300">طلب #{{ req.id }} · {% if req.status == 'pending' %}قيد المراجعة{% elif req.status == 'approved' %}مقبول · أضيفت 15 نقطة{% else %}مرفوض{% endif %}{% if req.admin_note %} · {{ req.admin_note }}{% endif %}</div>{% endfor %}{% if social_reward_requests and social_reward_requests|selectattr("status","equalto","approved")|list %}<p class="mt-3 rounded-xl bg-emerald-500/10 p-3 text-xs font-bold text-emerald-300">تم قبول مكافأة المتابعة لهذا الحساب مسبقاً، ولا يمكن إرسال طلب آخر.</p>{% endif %}
       </div>
     </details>
 

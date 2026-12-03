@@ -1259,7 +1259,7 @@ def public_api_create_order():
     link = str(data.get('link', '')).strip()
     if not link:
         return jsonify(success=False, error='missing_link', message='حقل link مطلوب.'), 400
-    if service.service_type in ('manual', 'smm_fixed'):
+    if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'):
         quantity = 1
         total = float((service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price) or 0)
     else:
@@ -1519,7 +1519,7 @@ def preview_coupon(service_id):
         quantity = int(request.form.get('quantity') or service.min_quantity or 1)
     except (TypeError, ValueError):
         quantity = 0
-    if service.service_type in ('manual', 'smm_fixed'):
+    if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'):
         public_total = float(service.price or 0)
         base_total = (service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price) or 0
     else:
@@ -1579,7 +1579,7 @@ def place_order(service_id):
         link = '\\n'.join(f'{label}: {value}' for label, value in submitted_fields)[:1000]
     else:
         link = request.form.get('link','').strip()
-    if service.service_type in ('manual', 'smm_fixed'): 
+    if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'): 
         # منتجات السعر الثابت لا تتطلب كمية. يمكن تعطيل مدخلات العميل لمنتجات الأكواد والاشتراكات.
         quantity = 1
         if service.requires_customer_input and not link:
@@ -2903,7 +2903,7 @@ def add_service():
         flash('أدخل سعراً صحيحاً للمنتج.', 'error')
         return redirect(url_for('admin'))
     typ=request.form.get('service_type','manual')
-    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed'): typ = 'manual'
+    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'digital_no_fields'): typ = 'manual'
     minimum = request.form.get('min_quantity',type=int) or 1
     maximum = request.form.get('max_quantity',type=int) or 10000
     if price < 0 or minimum < 1 or maximum < minimum:
@@ -2914,7 +2914,7 @@ def add_service():
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
-    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
+    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
         db.session.add(service)
         db.session.commit()
@@ -2953,7 +2953,7 @@ def update_service(service_id):
         flash('تحقق من السعر والحد الأدنى والأقصى.', 'error')
         return redirect(url_for('admin'))
     typ = request.form.get('service_type', 'manual')
-    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed'): typ = 'manual'
+    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'digital_no_fields'): typ = 'manual'
     if price < 0 or minimum < 1 or maximum < minimum:
         flash('السعر يجب أن يكون موجباً، والحد الأقصى أكبر من أو يساوي الحد الأدنى.', 'error')
         return redirect(url_for('admin'))
@@ -2969,13 +2969,13 @@ def update_service(service_id):
     service.merchant_price = max(0.0, request.form.get('merchant_price', type=float) or 0.0)
     service.min_quantity = minimum if typ in ('smm', 'manual_quantity') else 1
     service.max_quantity = maximum if typ in ('smm', 'manual_quantity') else 1
-    service.input_label = request.form.get('input_label', '').strip() if request.form.get('requires_customer_input') == '1' else ''
+    service.input_label = request.form.get('input_label', '').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''
     if 'order_fields' in request.form:
         service.order_fields = json.dumps([x.strip() for x in request.form.get('order_fields', '').splitlines() if x.strip()][:5], ensure_ascii=False)
     service.service_type = typ
     service.api_provider_id = provider_id
     service.api_service_id = api_service_id
-    service.requires_customer_input = request.form.get('requires_customer_input') == '1'
+    service.requires_customer_input = request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'
     service.description = request.form.get('description', '').strip()
     service.extra_details = request.form.get('extra_details', '').strip()
     service.start_time = request.form.get('start_time', '').strip()

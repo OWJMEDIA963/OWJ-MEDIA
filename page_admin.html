@@ -449,7 +449,7 @@
             <select name="category_id" required class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white"><option value="">اختر القسم الفرعي للمنتج</option>{% for cat in categories if cat.parent_id %}<option value="{{ cat.id }}">{{ cat.parent.name }} ← {{ cat.name }}</option>{% endfor %}</select>
             <input type="number" step="0.01" min="0" name="price_per_1000" required placeholder="سعر العامة ($)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input type="number" step="0.01" min="0" name="merchant_price" value="0" placeholder="سعر التاجر ($) - صفر = نفس سعر العامة" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
-            <select name="service_type" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">تلقائي API بسعر لكل 1000</option><option value="smm_fixed">منتج رقمي تلقائي / API بسعر ثابت (يمكن دون بيانات من الزبون)</option></select>
+            <select name="service_type" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">تلقائي API بسعر لكل 1000</option><option value="smm_fixed">منتج رقمي تلقائي / API بسعر ثابت (يمكن دون بيانات من الزبون)</option><option value="digital_no_fields">منتج رقمي بدون حقول (عرض معلومات التسليم)</option></select>
             <input type="number" name="min_quantity" value="1" min="1" required placeholder="الحد الأدنى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input type="number" name="max_quantity" value="10000" min="1" required placeholder="الحد الأقصى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <div class="sm:col-span-2 customer-input-settings rounded-xl border border-gray-800 p-3 space-y-2">
@@ -492,11 +492,11 @@
                 <select name="service_type" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none">
                     <option value="manual">يدوي بسعر ثابت لكل طلب</option>
                     <option value="manual_quantity">يدوي بالكمية (سعر لكل 1000 نقطة/عملة)</option>
-                    <option value="smm">تلقائي API بسعر لكل 1000</option><option value="smm_fixed">منتج رقمي تلقائي / API بسعر ثابت (يمكن دون بيانات من الزبون)</option>
+                    <option value="smm">تلقائي API بسعر لكل 1000</option><option value="smm_fixed">منتج رقمي تلقائي / API بسعر ثابت (يمكن دون بيانات من الزبون)</option><option value="digital_no_fields">منتج رقمي بدون حقول (عرض معلومات التسليم)</option>
                 </select>
                 <p class="text-[10px] leading-5 text-gray-500">اليدوي بالكمية مناسب لجواكر والنقاط والعملات: ضع السعر لكل 1000، وحدد الحد الأدنى والأقصى؛ الزبون يختار الكمية ويُحسب السعر تلقائياً، ثم تستلم الطلب وتنفذه يدوياً. اليدوي الثابت يبقى بسعر لكل طلب.</p>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="api-settings grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div><label class="block text-[11px] font-bold text-gray-300 mb-1">مزوّد API للخدمة</label>
                     <select id="apiProviderSelect" name="api_provider_id" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="">-- اختر مزوّد API --</option>{% for provider in smm_providers %}<option value="{{ provider.id }}">{{ provider.name }}</option>{% endfor %}</select>
                 </div>
@@ -564,6 +564,7 @@
                     <option value="manual_quantity" {% if s.service_type == 'manual_quantity' %}selected{% endif %}>يدوي بالكمية (لكل 1000)</option>
                     <option value="smm" {% if s.service_type == 'smm' %}selected{% endif %}>تلقائي API بسعر لكل 1000</option>
                     <option value="smm_fixed" {% if s.service_type == 'smm_fixed' %}selected{% endif %}>منتج رقمي تلقائي / API بسعر ثابت (يمكن دون بيانات من الزبون)</option>
+                    <option value="digital_no_fields" {% if s.service_type == 'digital_no_fields' %}selected{% endif %}>منتج رقمي بدون حقول (عرض معلومات التسليم)</option>
                 </select>
                 <div class="customer-input-settings rounded-xl border border-gray-800 p-3 space-y-2">
                   <label class="flex items-center gap-2 text-xs text-gray-200"><input type="checkbox" name="requires_customer_input" value="1" {% if s.requires_customer_input %}checked{% endif %}> يتطلب بيانات من الزبون</label>
@@ -590,25 +591,32 @@
 </div>
 <script>
 (() => {
- // Hide customer-input fields for fixed digital/API products unless explicitly enabled.
+ // Type 5 is an independent fixed-price digital product: no customer fields and no API setup.
  document.querySelectorAll('form[action="/admin/add_service"], form[action^="/admin/update_service/"]').forEach(form=>{
    const type=form.querySelector('select[name="service_type"]');
    const check=form.querySelector('input[name="requires_customer_input"]');
-   const label=form.querySelector('.customer-input-label');
-   const extra=form.querySelector('.customer-order-fields');
    const box=form.querySelector('.customer-input-settings');
-   if(!type||!check||!box)return;
+   const apiBox=form.querySelector('.api-settings');
+   if(!type)return;
    const refresh=()=>{
-     const fixed=type.value==='smm_fixed';
-     if(fixed && !box.dataset.userChanged) check.checked=false;
-     const show=!fixed || check.checked;
-     box.querySelectorAll('.customer-input-label,.customer-order-fields').forEach(el=>{el.hidden=!show;el.disabled=!show;});
-     if(label){label.required=show; if(!show)label.value='';}
-     if(extra && !show)extra.value='';
-     const hint=box.querySelector('p'); if(hint)hint.hidden=show;
+     const noFields=type.value==='digital_no_fields';
+     const fixedApi=type.value==='smm_fixed';
+     if(noFields && check) check.checked=false;
+     if(box){
+       const showFields=!noFields && (!fixedApi || (check && check.checked));
+       box.hidden=noFields;
+       box.querySelectorAll('input,textarea').forEach(el=>{
+         if(el.name==='requires_customer_input'){el.disabled=noFields;return;}
+         el.disabled=!showFields;
+         if(el.classList.contains('customer-input-label'))el.required=showFields;
+         if(!showFields && el.type!=='checkbox')el.value='';
+       });
+       const hint=box.querySelector('p'); if(hint)hint.hidden=showFields;
+     }
+     if(apiBox) apiBox.hidden=noFields;
    };
-   check.addEventListener('change',()=>{box.dataset.userChanged='1';refresh();});
-   type.addEventListener('change',()=>{delete box.dataset.userChanged;refresh();});
+   type.addEventListener('change',refresh);
+   if(check)check.addEventListener('change',refresh);
    refresh();
  });
  // Product forms use the original normal POST flow to avoid stuck AJAX/loading states.

@@ -303,6 +303,8 @@ class SMMCatalogService(db.Model):
 
 class Coupon(db.Model):
     id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True, index=True)  # NULL = store-wide admin coupon
+    owner = db.relationship('User', foreign_keys=[owner_id])
     code = db.Column(db.String(40), unique=True, nullable=False, index=True)
     discount_percent = db.Column(db.Float, default=0.0)
     discount_fixed = db.Column(db.Float, default=0.0)
@@ -1207,7 +1209,7 @@ def profile():
         user.phone = request.form.get('phone', user.phone).strip()
         db.session.commit(); flash('تم تحديث بياناتك.', 'success'); return redirect(url_for('profile'))
     ensure_referral_code(user); db.session.commit()
-    return render_template('page_profile.html', user=user, social_links=SocialLink.query.order_by(SocialLink.platform.asc()).all(), social_reward_requests=SocialRewardRequest.query.filter_by(user_id=user.id).order_by(SocialRewardRequest.id.desc()).limit(5).all(), site_lock_enabled=SiteLock.query.filter_by(user_id=user.id).first() is not None,
+    return render_template('page_profile.html', user=user, merchant_coupons=Coupon.query.filter_by(owner_id=user.id).order_by(Coupon.id.desc()).all(), social_links=SocialLink.query.order_by(SocialLink.platform.asc()).all(), social_reward_requests=SocialRewardRequest.query.filter_by(user_id=user.id).order_by(SocialRewardRequest.id.desc()).limit(5).all(), site_lock_enabled=SiteLock.query.filter_by(user_id=user.id).first() is not None,
         merchant_application=MerchantApplication.query.filter_by(user_id=user.id).order_by(MerchantApplication.id.desc()).first(),
         api_application=ApiApplication.query.filter_by(user_id=user.id).order_by(ApiApplication.id.desc()).first(),
         api_key=decrypt_store_secret(ApiApplication.query.filter_by(user_id=user.id,status='approved').order_by(ApiApplication.id.desc()).first().encrypted_key) if ApiApplication.query.filter_by(user_id=user.id,status='approved').order_by(ApiApplication.id.desc()).first() else '')
@@ -1735,6 +1737,7 @@ def place_order(service_id):
         candidate_coupon = Coupon.query.filter_by(code=coupon_code, is_active=True).first()
         coupon_invalid = (
             not candidate_coupon
+            or (candidate_coupon.owner_id is not None and user.is_trusted_merchant)
             or (candidate_coupon.max_uses and candidate_coupon.used_count >= candidate_coupon.max_uses)
             or (candidate_coupon.expires_at and candidate_coupon.expires_at <= datetime.utcnow())
         )
@@ -2324,6 +2327,55 @@ def create_coupon():
         except ValueError: flash('تاريخ انتهاء الكوبون غير صحيح.', 'error'); return redirect(url_for('admin'))
     db.session.add(Coupon(code=code, discount_percent=percent, discount_fixed=fixed, max_uses=max_uses, expires_at=expires))
     db.session.commit(); flash('تم إنشاء كوبون الخصم.', 'success'); return redirect(url_for('admin'))
+
+
+
+@app.route('/merchant/coupons/create', methods=['POST'])
+@login_required
+def merchant_create_coupon():
+    user = current_user()
+    if not (user.is_trusted_merchant or user.role == 'merchant'):
+        abort(403)
+    code = (request.form.get('code') or '').strip().upper()
+    try:
+        percent = max(0, min(100, float(request.form.get('discount_percent') or 0)))
+        fixed = max(0, float(request.form.get('discount_fixed') or 0))
+        max_uses = max(0, int(request.form.get('max_uses') or 0))
+    except (TypeError, ValueError):
+        flash('تحقق من قيم الكوبون.', 'error')
+        return redirect(url_for('profile'))
+    if not re.fullmatch(r'[A-Z0-9_-]{3,40}', code) or (percent <= 0 and fixed <= 0):
+        flash('أدخل كوداً من 3 إلى 40 حرفاً/رقماً وخصماً صحيحاً.', 'error')
+        return redirect(url_for('profile'))
+    if Coupon.query.filter_by(code=code).first():
+        flash('هذا الكود مستخدم مسبقاً، اختر كوداً آخر.', 'error')
+        return redirect(url_for('profile'))
+    expires = None
+    expiry = (request.form.get('expires_at') or '').strip()
+    if expiry:
+        try:
+            expires = datetime.strptime(expiry, '%Y-%m-%d') + timedelta(days=1)
+        except ValueError:
+            flash('تاريخ انتهاء الكوبون غير صحيح.', 'error')
+            return redirect(url_for('profile'))
+    db.session.add(Coupon(owner_id=user.id, code=code, discount_percent=percent,
+                          discount_fixed=fixed, max_uses=max_uses, expires_at=expires))
+    db.session.commit()
+    flash('تم إنشاء كود الخصم الخاص بمتجرك بنجاح.', 'success')
+    return redirect(url_for('profile'))
+
+
+@app.route('/merchant/coupons/<int:coupon_id>/toggle', methods=['POST'])
+@login_required
+def merchant_toggle_coupon(coupon_id):
+    user = current_user()
+    if not (user.is_trusted_merchant or user.role == 'merchant'):
+        abort(403)
+    coupon = Coupon.query.filter_by(id=coupon_id, owner_id=user.id).first_or_404()
+    coupon.is_active = not coupon.is_active
+    db.session.commit()
+    flash('تم تحديث حالة كود الخصم.', 'success')
+    return redirect(url_for('profile'))
 
 @app.route('/admin/coupons/<int:coupon_id>/toggle', methods=['POST'])
 @admin_required
@@ -3572,6 +3624,20 @@ def import_backup():
 
 with app.app_context():
     db.create_all()
+    # Safe additive migration: identify merchant-owned coupons without changing existing global coupons.
+    try:
+        from sqlalchemy import inspect, text
+        coupon_columns = {col['name'] for col in inspect(db.engine).get_columns('coupon')}
+        if 'owner_id' not in coupon_columns:
+            with db.engine.begin() as conn:
+                conn.execute(text('ALTER TABLE coupon ADD COLUMN owner_id INTEGER REFERENCES user(id)'))
+            try:
+                with db.engine.begin() as conn:
+                    conn.execute(text('CREATE INDEX IF NOT EXISTS ix_coupon_owner_id ON coupon (owner_id)'))
+            except Exception:
+                app.logger.exception('Could not create coupon owner index')
+    except Exception:
+        app.logger.exception('Coupon ownership migration failed')
     # Prevent concurrent requests from redeeming the same coupon twice per account.
     # Existing historical data is preserved; if duplicates already exist, log and continue.
     try:

@@ -1150,10 +1150,13 @@ def merchant_request():
         req = MerchantApplication(user_id=user.id, real_name=real_name, social_url=social_url,
                                   contact_phone=contact_phone, details='طلب تاجر عبر النموذج الجديد',
                                   status='approved', weekly_bonus=0.0, last_bonus_at=datetime.utcnow())
-        user.full_name = real_name
-        user.phone = contact_phone
-        user.role = 'merchant'
-        user.is_trusted_merchant = True
+        # Never let a merchant application downgrade an administrator account.
+        # Admins may submit/test the form, but their role and account flags stay intact.
+        if user.role != 'admin':
+            user.full_name = real_name
+            user.phone = contact_phone
+            user.role = 'merchant'
+            user.is_trusted_merchant = True
         db.session.add(req)
         db.session.commit()
         send_user_notification(user.id, 'تم تفعيل حساب التاجر', 'تم قبول طلبك تلقائياً بعد التحقق من اكتمال البيانات وصيغة رابط التواصل ورقم الهاتف.', url_for('profile'))
@@ -1185,8 +1188,11 @@ def admin_merchant_application(req_id):
     action=request.form.get('action')
     if action=='approve':
         req.status='approved'
-        req.user.is_trusted_merchant=True
-        if req.user.role != 'admin': req.user.role='merchant'
+        # Keep administrator accounts administrators even if an admin reviews
+        # their own test application or an old application exists for that user.
+        if req.user.role != 'admin':
+            req.user.is_trusted_merchant=True
+            req.user.role='merchant'
         try:
             req.weekly_bonus=max(0.0,float(request.form.get('weekly_bonus',req.weekly_bonus or 0) or 0))
         except (TypeError, ValueError):

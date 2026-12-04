@@ -193,6 +193,7 @@
                         </div>
                         <div class="w-full sm:w-64 shrink-0 space-y-2 border-t border-gray-800 pt-3 sm:border-t-0 sm:pt-0">
                             <form action="{{ url_for('update_order_status', order_id=ord.id) }}" method="POST" class="space-y-2">
+                                <textarea name="delivery_details" rows="3" maxlength="10000" placeholder="بيانات التسليم للزبون (تعمل للطلبات اليدوية والتلقائية)" class="w-full rounded-lg border border-emerald-700/50 bg-gray-950 px-3 py-2 text-[11px] text-white">{{ ord.delivery_details or '' }}</textarea>
                                 <input name="reason" maxlength="1000" placeholder="سبب الرفض أو ملاحظة (مطلوب للرفض)" class="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-[11px] text-white">
                                 <div class="grid grid-cols-3 gap-1.5">
                                     <button name="action" value="complete" type="submit" class="rounded-lg bg-emerald-600 px-2 py-2 text-[10px] font-black text-white" onclick="return confirm('تعيين الطلب كمكتمل؟')">مكتمل</button>

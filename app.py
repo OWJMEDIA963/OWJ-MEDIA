@@ -1494,7 +1494,7 @@ def my_orders_status_api():
     orders = Order.query.filter_by(user_id=current_user().id).order_by(Order.id.desc()).limit(100).all()
     for order in orders:
         refresh_api_order_status(order)
-    return jsonify({'orders': [{'id': order.id, 'status': order.status, 'delivery': order.delivery_details} for order in orders]})
+    return jsonify({'orders': [{'id': order.id, 'status': order.status, 'delivery': order.delivery_details, 'status_note': order.status_note or ''} for order in orders]})
 
 
 @app.route('/my_orders')
@@ -2377,6 +2377,9 @@ def update_order_status(order_id):
     order = Order.query.get_or_404(order_id)
     action = (request.form.get('action') or '').strip().lower()
     reason = (request.form.get('reason') or '').strip()
+    delivery_details = (request.form.get('delivery_details') or '').strip()[:10000]
+    if delivery_details:
+        order.delivery_details = delivery_details
     previous = order.status
     if action == 'complete':
         order.status = 'مكتمل'

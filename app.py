@@ -1650,12 +1650,8 @@ def preview_coupon(service_id):
     campaign_pct = campaign_discount_for(user, service)
     if campaign_pct:
         base_total = max(0.0, base_total * (1.0 - campaign_pct / 100.0))
-    if user.is_trusted_merchant:
-        automatic_discount = max(0.0, public_total - base_total)
-        return jsonify({'valid': True, 'has_coupon': False, 'merchant': True,
-                        'base': round(public_total, 2), 'discount': round(automatic_discount, 2),
-                        'total': round(base_total, 2),
-                        'message': 'تم تطبيق سعر التاجر وخصم المناسبة تلقائياً.' if campaign_pct else 'تم تطبيق سعر التاجر والخصم تلقائياً على هذا المنتج.'})
+    # Merchant accounts may also redeem global coupons issued by the administrator.
+    # Merchant-owned coupons are not accepted. Campaign discounts remain non-stackable.
     if campaign_pct:
         return jsonify({'valid': True, 'has_coupon': False, 'campaign': True,
                         'base': round(base_total / (1.0 - campaign_pct / 100.0), 2),
@@ -1667,6 +1663,7 @@ def preview_coupon(service_id):
                         'discount': 0, 'total': round(base_total, 2), 'message': 'أدخل كود الخصم للتحقق منه.'})
     coupon = Coupon.query.filter_by(code=code).first()
     if (not coupon or not coupon.is_active
+            or (user.is_trusted_merchant and coupon.owner_id is not None)
             or (coupon.max_uses and coupon.used_count >= coupon.max_uses)
             or (coupon.expires_at and coupon.expires_at <= datetime.utcnow())):
         return jsonify({'valid': False, 'message': 'كود الخصم غير صالح أو متوقف أو انتهت صلاحيته.'})
@@ -1730,14 +1727,14 @@ def place_order(service_id):
         total = max(0.0, float(total or 0) * (1.0 - campaign_pct / 100.0))
     # Merchant accounts receive their preconfigured merchant price automatically; campaign discounts are applied above.
     # Coupon codes do not stack with a live campaign discount.
-    coupon_code = '' if user.is_trusted_merchant or campaign_pct else (request.form.get('coupon_code') or '').strip().upper()
+    coupon_code = '' if campaign_pct else (request.form.get('coupon_code') or '').strip().upper()
     applied_coupon = None
     discount = 0.0
     if coupon_code:
         candidate_coupon = Coupon.query.filter_by(code=coupon_code, is_active=True).first()
         coupon_invalid = (
             not candidate_coupon
-            or (candidate_coupon.owner_id is not None and user.is_trusted_merchant)
+            or (user.is_trusted_merchant and candidate_coupon.owner_id is not None)
             or (candidate_coupon.max_uses and candidate_coupon.used_count >= candidate_coupon.max_uses)
             or (candidate_coupon.expires_at and candidate_coupon.expires_at <= datetime.utcnow())
         )

@@ -196,6 +196,9 @@ class MerchantApplication(db.Model):
     details=db.Column(db.Text,default='')
     facebook_url=db.Column(db.String(500),default='')
     instagram_url=db.Column(db.String(500),default='')
+    real_name=db.Column(db.String(180),default='')
+    social_url=db.Column(db.String(500),default='')
+    contact_phone=db.Column(db.String(40),default='')
     status=db.Column(db.String(20),default='pending')
     weekly_bonus=db.Column(db.Float,default=0.0)
     last_bonus_at=db.Column(db.DateTime,default=None)
@@ -1125,27 +1128,37 @@ def profile():
 @app.route('/profile/merchant-request',methods=['POST'])
 @login_required
 def merchant_request():
-    if current_user().is_trusted_merchant:
-        flash('حسابك تاجر بالفعل.','info')
-    elif MerchantApplication.query.filter_by(user_id=current_user().id,status='pending').first():
-        flash('لديك طلب تاجر قيد المراجعة.','warning')
+    user = current_user()
+    if user.is_trusted_merchant or user.role == 'merchant':
+        flash('حسابك تاجر بالفعل.', 'info')
+        return redirect(url_for('profile'))
+    real_name = ' '.join(request.form.get('real_name', '').split())
+    social_url = request.form.get('social_url', '').strip()
+    contact_phone = request.form.get('contact_phone', '').strip()
+    parsed = urlparse(social_url if social_url.startswith(('https://', 'http://')) else '')
+    host = (parsed.hostname or '').lower().removeprefix('www.')
+    allowed_hosts = ('facebook.com', 'fb.com', 'instagram.com', 'wa.me', 'whatsapp.com', 'whatsapp.net')
+    valid_social = parsed.scheme == 'https' and any(host == domain or host.endswith('.' + domain) for domain in allowed_hosts)
+    phone_digits = re.sub(r'\D', '', contact_phone)
+    if len(real_name.split()) < 3 or len(real_name) > 180:
+        flash('أدخل اسمك الحقيقي الثلاثي.', 'error')
+    elif not valid_social or len(social_url) > 500:
+        flash('أدخل رابطاً صحيحاً لفيسبوك أو إنستغرام أو واتساب يبدأ بـ https://.', 'error')
+    elif len(phone_digits) < 8 or len(phone_digits) > 15:
+        flash('أدخل رقم هاتف صحيحاً للتواصل.', 'error')
     else:
-        user = current_user()
-        if float(user.balance_usd or 0) < 1.0:
-            flash('يشترط شحن المحفظة بمبلغ دولار واحد على الأقل قبل طلب صفة تاجر.', 'error')
-            return redirect(url_for('profile'))
-        facebook_url = request.form.get('facebook_url', '').strip()
-        instagram_url = request.form.get('instagram_url', '').strip()
-        def valid_social_url(value):
-            return not value or (value.startswith('https://') and len(value) <= 500)
-        if not facebook_url or not instagram_url or not valid_social_url(facebook_url) or not valid_social_url(instagram_url):
-            flash('أدخل رابط صفحتك على فيسبوك ورابط حسابك على إنستغرام بصيغة https:// صحيحة.', 'error')
-            return redirect(url_for('profile'))
-        req=MerchantApplication(user_id=user.id,details=request.form.get('details','').strip(),
-                                facebook_url=facebook_url, instagram_url=instagram_url)
-        db.session.add(req); db.session.commit()
-        notify_admins('طلب حساب تاجر',f'{user.username} طلب حساب تاجر. فيسبوك: {facebook_url} | إنستغرام: {instagram_url}',url_for('admin_requests_extra'))
-        db.session.commit(); flash('تم إرسال طلب التاجر للمراجعة.','success')
+        req = MerchantApplication(user_id=user.id, real_name=real_name, social_url=social_url,
+                                  contact_phone=contact_phone, details='طلب تاجر عبر النموذج الجديد',
+                                  status='approved', weekly_bonus=0.0, last_bonus_at=datetime.utcnow())
+        user.full_name = real_name
+        user.phone = contact_phone
+        user.role = 'merchant'
+        user.is_trusted_merchant = True
+        db.session.add(req)
+        db.session.commit()
+        send_user_notification(user.id, 'تم تفعيل حساب التاجر', 'تم قبول طلبك تلقائياً بعد التحقق من اكتمال البيانات وصيغة رابط التواصل ورقم الهاتف.', url_for('profile'))
+        db.session.commit()
+        flash('تم استلام بياناتك وتفعيل حساب التاجر تلقائياً.', 'success')
     return redirect(url_for('profile'))
 
 @app.route('/profile/api-request',methods=['POST'])
@@ -1171,20 +1184,25 @@ def admin_merchant_application(req_id):
     req=MerchantApplication.query.get_or_404(req_id)
     action=request.form.get('action')
     if action=='approve':
-        req.status='approved'; req.user.is_trusted_merchant=True
-        
+        req.status='approved'
+        req.user.is_trusted_merchant=True
+        if req.user.role != 'admin': req.user.role='merchant'
         try:
             req.weekly_bonus=max(0.0,float(request.form.get('weekly_bonus',req.weekly_bonus or 0) or 0))
         except (TypeError, ValueError):
             req.weekly_bonus=0.0
         req.last_bonus_at=datetime.utcnow()
-        if req.weekly_bonus:
-            req.user.balance_usd+=req.weekly_bonus
-        send_user_notification(req.user_id,'تم قبول طلب التاجر','تم تفعيل حساب التاجر. الأسعار لا تزال حسب إعدادات المتجر.',url_for('profile'))
-    else:
+        send_user_notification(req.user_id,'تم قبول طلب التاجر','تم تفعيل حساب التاجر.',url_for('profile'))
+    elif action=='reject':
         req.status='rejected'
-        send_user_notification(req.user_id,'تم رفض طلب التاجر','يمكنك مراجعة الدعم إذا أردت معرفة السبب.',url_for('support'))
-    db.session.commit(); flash('تم تحديث طلب التاجر.','success')
+        if req.user.role != 'admin':
+            req.user.is_trusted_merchant=False
+            if req.user.role == 'merchant': req.user.role='user'
+        send_user_notification(req.user_id,'تم رفض طلب التاجر','تم تغيير حالة طلب التاجر. يمكنك التواصل مع الدعم.',url_for('support'))
+    else:
+        flash('إجراء غير صالح.', 'error')
+        return redirect(url_for('admin_requests_extra'))
+    db.session.commit(); flash('تم تحديث حالة التاجر ويمكنك عكس القرار لاحقاً.', 'success')
     return redirect(url_for('admin_requests_extra'))
 
 @app.route('/admin/merchant-bonus/<int:req_id>',methods=['POST'])
@@ -3465,9 +3483,16 @@ with app.app_context():
     try:
         from sqlalchemy import inspect
         merchant_columns = {column['name'] for column in inspect(db.engine).get_columns('merchant_application')}
-        for col in ('facebook_url', 'instagram_url'):
+        merchant_additions = {
+            'facebook_url': "VARCHAR(500) DEFAULT ''",
+            'instagram_url': "VARCHAR(500) DEFAULT ''",
+            'real_name': "VARCHAR(180) DEFAULT ''",
+            'social_url': "VARCHAR(500) DEFAULT ''",
+            'contact_phone': "VARCHAR(40) DEFAULT ''",
+        }
+        for col, definition in merchant_additions.items():
             if col not in merchant_columns:
-                db.session.execute(db.text(f"ALTER TABLE merchant_application ADD COLUMN {col} VARCHAR(500) DEFAULT ''"))
+                db.session.execute(db.text(f"ALTER TABLE merchant_application ADD COLUMN {col} {definition}"))
         db.session.commit()
     except Exception:
         db.session.rollback()

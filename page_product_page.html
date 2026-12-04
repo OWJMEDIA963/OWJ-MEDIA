@@ -39,7 +39,8 @@
       <div>
         <h1 class="product-name">{{ service.name }}</h1>
         {% set shown_price = (service.merchant_price if current_user and current_user.is_trusted_merchant and (service.merchant_price or 0) > 0 else (service.price_per_1000 or service.price if service.service_type in ['smm', 'manual_quantity'] else service.price)) %}
-        <div class="product-price">${{ shown_price|money }}{% if service.service_type in ['smm', 'manual_quantity'] %} <span style="font-size:10px;color:#9fb2c7">/ لكل 1000</span>{% endif %}</div>
+        {% set campaign_pct = campaign_discount_for(service) %}
+        <div class="product-price">{% if campaign_pct %}<span style="font-size:13px;text-decoration:line-through;opacity:.6;margin-inline-end:7px">${{ shown_price|money }}</span>${{ (shown_price * (1 - campaign_pct / 100))|money }} <span style="font-size:10px;background:#be123c;color:#fff;border-radius:7px;padding:3px 6px">خصم {{ campaign_pct|money }}%</span>{% else %}${{ shown_price|money }}{% endif %}{% if service.service_type in ['smm', 'manual_quantity'] %} <span style="font-size:10px;color:#9fb2c7">/ لكل 1000</span>{% endif %}</div>
         <div style="margin-top:7px;font-size:10px;font-weight:800;color:{% if service.is_available %}#5ee6bf{% else %}#fda4af{% endif %}">{% if service.is_available %}● متوفر للطلب{% else %}● غير متوفر حالياً{% endif %}</div>
       </div>
     </section>
@@ -98,12 +99,13 @@
  const minQty={{ service.min_quantity or 1 }}; const maxQty={{ service.max_quantity or 10000 }};
  const price=Number({{ (shown_price or 0)|tojson }});
  const publicPrice=Number({{ ((service.price_per_1000 or service.price) if service.service_type in ['smm','manual_quantity'] else service.price)|tojson }});
+ const campaignPercent=Number({{ campaign_discount_for(service)|tojson }});
  const isMerchant={{ 'true' if current_user and current_user.is_trusted_merchant else 'false' }};
  let couponValid=true, timer=null, requestNo=0;
  function money(n){return '$'+Number(n||0).toFixed(2)}
- function base(){return (type==='smm'||type==='manual_quantity')?price*(Number(quantity&&quantity.value||minQty)/1000):price}
+ function baseRaw(){return (type==='smm'||type==='manual_quantity')?price*(Number(quantity&&quantity.value||minQty)/1000):price}
  function publicBase(){return (type==='smm'||type==='manual_quantity')?publicPrice*(Number(quantity&&quantity.value||minQty)/1000):publicPrice}
- function setBase(){let b=base(); original.textContent=money(isMerchant?publicBase():b);discount.textContent=money(isMerchant?Math.max(0,publicBase()-b):0);total.textContent=money(b);}
+ function setBase(){let raw=baseRaw(), finalPrice=raw*(1-campaignPercent/100); original.textContent=money(isMerchant?publicBase():raw);discount.textContent='-'+money(Math.max(0,(isMerchant?publicBase():raw)-finalPrice));total.textContent=money(finalPrice);}
  async function preview(){if(!coupon||!coupon.value.trim()){couponValid=true;if(status)status.style.display='none';setBase();return}
    const thisRequest=++requestNo; couponValid=false; status.style.display='block';status.style.color='#fcd34d';status.textContent='جارٍ التحقق من كود الخصم…';
    try{const body=new URLSearchParams({coupon_code:coupon.value.trim().toUpperCase(),quantity:quantity?quantity.value:'1'});const res=await fetch('/coupon/preview/'+serviceId,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});const data=await res.json();if(thisRequest!==requestNo)return;

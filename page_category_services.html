@@ -257,9 +257,10 @@ body.light-theme .owj-service-card img{background:#f3f8fc!important}
                 <h3 class="text-[10px] sm:text-xs font-black text-white line-clamp-2 min-h-0 mb-0.5">{{ service.name }}</h3>
                 <div class="owj-service-price-strip" aria-label="السعر">
                     {% set public_price = (service.price_per_1000 or service.price if service.service_type in ['smm', 'manual_quantity'] else service.price) %}
-                    {% if current_user and current_user.is_trusted_merchant and (service.merchant_price or 0) > 0 %}
-                    <span class="text-[9px] sm:text-xs text-gray-400 line-through">${{ public_price|money }}</span>
-                    <span class="owj-price-value">${{ service.merchant_price|money }}</span>
+                    {% set base_display_price = (service.merchant_price if current_user and current_user.is_trusted_merchant and (service.merchant_price or 0) > 0 else public_price) %}
+                    {% set campaign_pct = campaign_discount_for(service) %}
+                    {% if campaign_pct %}<span class="text-[9px] sm:text-xs text-gray-400 line-through">${{ base_display_price|money }}</span><span class="owj-price-value">${{ (base_display_price * (1 - campaign_pct / 100))|money }}</span><span class="rounded-md bg-rose-600 px-1 py-0.5 text-[8px] font-black text-white">-{{ campaign_pct|money }}%</span>
+                    {% elif current_user and current_user.is_trusted_merchant and (service.merchant_price or 0) > 0 %}<span class="text-[9px] sm:text-xs text-gray-400 line-through">${{ public_price|money }}</span><span class="owj-price-value">${{ service.merchant_price|money }}</span>
                     {% else %}<span class="owj-price-value">${{ public_price|money }}</span>{% endif %}
                 </div>
                 {% if not service.is_available %}

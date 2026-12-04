@@ -17,7 +17,8 @@ import hashlib
 import requests
 import secrets
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from urllib.parse import urlparse
 from functools import wraps
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort
@@ -81,6 +82,7 @@ def format_money(value):
 
 
 app.jinja_env.filters['money'] = format_money
+app.jinja_env.filters['local_datetime'] = lambda value: value.replace(tzinfo=timezone.utc).astimezone(ZoneInfo('Europe/Istanbul')).strftime('%Y-%m-%dT%H:%M') if value else ''
 app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'static', 'uploads')
 ALLOWED_IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp', 'gif'}
 
@@ -123,6 +125,28 @@ def save_uploaded_image(field_name):
     filename = f"{datetime.utcnow().strftime('%Y%m%d%H%M%S%f')}_{filename}"
     file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
     return '/static/uploads/' + filename
+
+
+def save_campaign_banner_image(field_name):
+    file = request.files.get(field_name)
+    if not file or not file.filename:
+        return ''
+    filename = secure_filename(file.filename)
+    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
+    if ext not in {'png', 'jpg', 'jpeg', 'webp', 'gif'}:
+        raise ValueError('صيغة صورة البانر غير مدعومة.')
+    raw = file.read(5 * 1024 * 1024 + 1)
+    if not raw or len(raw) > 5 * 1024 * 1024:
+        raise ValueError('حجم صورة البانر يجب ألا يتجاوز 5 ميغابايت.')
+    valid = (ext == 'png' and raw.startswith(b'\x89PNG\r\n\x1a\n')) or (ext in ('jpg','jpeg') and raw.startswith(b'\xff\xd8\xff')) or (ext == 'gif' and raw.startswith((b'GIF87a',b'GIF89a'))) or (ext == 'webp' and len(raw) >= 12 and raw[:4] == b'RIFF' and raw[8:12] == b'WEBP')
+    if not valid:
+        raise ValueError('ملف البانر ليس صورة صالحة.')
+    os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+    filename = f"campaign_{datetime.utcnow().strftime('%Y%m%d%H%M%S%f')}_{filename}"
+    with open(os.path.join(app.config['UPLOAD_FOLDER'], filename), 'wb') as output:
+        output.write(raw)
+    return '/static/uploads/' + filename
+
 db = SQLAlchemy(app)
 
 class User(db.Model):
@@ -433,6 +457,27 @@ class PushSubscription(db.Model):
     user = db.relationship('User', backref=db.backref('push_subscriptions', lazy=True, cascade='all, delete-orphan'))
 
 
+class StoreCampaign(db.Model):
+    __tablename__ = 'store_campaign'
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(180), nullable=False, default='')
+    message = db.Column(db.String(500), default='')
+    banner_text = db.Column(db.String(240), default='')
+    background_color = db.Column(db.String(20), default='#101b35')
+    text_color = db.Column(db.String(20), default='#ffffff')
+    accent_color = db.Column(db.String(20), default='#f5c542')
+    image_url = db.Column(db.String(500), default='')
+    animation = db.Column(db.String(30), default='glow')
+    layout_style = db.Column(db.String(30), default='event')
+    discount_percent = db.Column(db.Float, default=0.0)
+    audience = db.Column(db.String(20), default='all')  # all, merchants, customers
+    product_ids = db.Column(db.Text, default='[]')      # empty list means all products
+    starts_at = db.Column(db.DateTime, nullable=True)
+    ends_at = db.Column(db.DateTime, nullable=True)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
 class SiteSetting(db.Model):
     __tablename__ = 'site_setting'
     id = db.Column(db.Integer, primary_key=True)
@@ -536,11 +581,54 @@ def get_or_create_single_support_ticket(user_id):
         db.session.delete(old)
     return primary
 
+def active_campaign_for(user=None, service=None):
+    now = datetime.utcnow()
+    rows = StoreCampaign.query.filter_by(is_active=True).order_by(StoreCampaign.id.desc()).all()
+    for campaign in rows:
+        if campaign.starts_at and campaign.starts_at > now:
+            continue
+        if campaign.ends_at and campaign.ends_at <= now:
+            continue
+        if campaign.audience == 'merchants' and not (user and user.is_trusted_merchant):
+            continue
+        if campaign.audience == 'customers' and (user and user.is_trusted_merchant):
+            continue
+        if service is not None:
+            try:
+                selected_ids = [int(x) for x in json.loads(campaign.product_ids or '[]')]
+            except Exception:
+                selected_ids = []
+            if selected_ids and service.id not in selected_ids:
+                continue
+        return campaign
+    return None
+
+
+def campaign_discount_for(user, service=None):
+    campaign = active_campaign_for(user, service)
+    if not campaign or not campaign.discount_percent:
+        return 0.0
+    try:
+        ids = json.loads(campaign.product_ids or '[]')
+        ids = [int(x) for x in ids]
+    except Exception:
+        ids = []
+    if ids and (not service or service.id not in ids):
+        return 0.0
+    return max(0.0, min(100.0, float(campaign.discount_percent or 0)))
+
+
+def campaign_price(base, user, service=None):
+    discount = campaign_discount_for(user, service)
+    base = max(0.0, float(base or 0))
+    return base * (1.0 - discount / 100.0), discount
+
+
 @app.context_processor
 def inject_globals():
     user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
     unread_count = Notification.query.filter_by(user_id=user.id, is_read=False).count() if user else 0
-    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark')}
+    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service)}
 
 def login_required(fn):
     @wraps(fn)
@@ -1557,12 +1645,21 @@ def preview_coupon(service_id):
         base_total = (merchant_rate or 0) * quantity / 1000
     base_total = max(0.0, float(base_total))
     public_total = max(0.0, float(public_total))
+    campaign_pct = campaign_discount_for(user, service)
+    if campaign_pct:
+        base_total = max(0.0, base_total * (1.0 - campaign_pct / 100.0))
     if user.is_trusted_merchant:
         automatic_discount = max(0.0, public_total - base_total)
         return jsonify({'valid': True, 'has_coupon': False, 'merchant': True,
                         'base': round(public_total, 2), 'discount': round(automatic_discount, 2),
                         'total': round(base_total, 2),
-                        'message': 'تم تطبيق سعر التاجر والخصم تلقائياً على هذا المنتج.'})
+                        'message': 'تم تطبيق سعر التاجر وخصم المناسبة تلقائياً.' if campaign_pct else 'تم تطبيق سعر التاجر والخصم تلقائياً على هذا المنتج.'})
+    if campaign_pct:
+        return jsonify({'valid': True, 'has_coupon': False, 'campaign': True,
+                        'base': round(base_total / (1.0 - campaign_pct / 100.0), 2),
+                        'discount': round((base_total / (1.0 - campaign_pct / 100.0)) - base_total, 2),
+                        'total': round(base_total, 2),
+                        'message': f'تم تطبيق خصم المناسبة {campaign_pct:g}% تلقائياً.'})
     if not code:
         return jsonify({'valid': True, 'has_coupon': False, 'base': round(base_total, 2),
                         'discount': 0, 'total': round(base_total, 2), 'message': 'أدخل كود الخصم للتحقق منه.'})
@@ -1625,8 +1722,13 @@ def place_order(service_id):
             return redirect(url_for('product_page', service_id=service.id))
         rate = service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else (service.price_per_1000 or service.price)
         total = rate * quantity / 1000
-    # Merchant accounts receive their preconfigured merchant price automatically; they cannot stack public coupons.
-    coupon_code = '' if user.is_trusted_merchant else (request.form.get('coupon_code') or '').strip().upper()
+    # Campaign discount is server-calculated and applies only to its selected audience/products.
+    campaign_pct = campaign_discount_for(user, service)
+    if campaign_pct:
+        total = max(0.0, float(total or 0) * (1.0 - campaign_pct / 100.0))
+    # Merchant accounts receive their preconfigured merchant price automatically; campaign discounts are applied above.
+    # Coupon codes do not stack with a live campaign discount.
+    coupon_code = '' if user.is_trusted_merchant or campaign_pct else (request.form.get('coupon_code') or '').strip().upper()
     applied_coupon = None
     discount = 0.0
     if coupon_code:
@@ -2096,6 +2198,113 @@ def admin_broadcast_notification():
         flash(f'تم إرسال الإشعار إلى {len(users)} حساب.', 'success')
     return redirect(url_for('admin'))
 
+@app.route('/admin/campaigns/create', methods=['POST'])
+@admin_required
+def create_store_campaign():
+    try:
+        title = (request.form.get('title') or '').strip()[:180]
+        message = (request.form.get('message') or '').strip()[:500]
+        banner_text = (request.form.get('banner_text') or '').strip()[:240]
+        percent = max(0.0, min(100.0, float(request.form.get('discount_percent') or 0)))
+        audience = request.form.get('audience', 'all')
+        if audience not in ('all', 'merchants', 'customers'):
+            audience = 'all'
+        animation = request.form.get('animation', 'glow')
+        if animation not in ('none', 'glow', 'pulse', 'shine', 'confetti', 'snow'):
+            animation = 'glow'
+        layout_style = request.form.get('layout_style', 'event')
+        if layout_style not in ('strip', 'event', 'full'):
+            layout_style = 'event'
+        def safe_color(value, fallback):
+            value = (value or '').strip()
+            return value if re.fullmatch(r'#[0-9a-fA-F]{6}', value) else fallback
+        def parse_dt(value):
+            value = (value or '').strip()
+            return datetime.fromisoformat(value).replace(tzinfo=ZoneInfo('Europe/Istanbul')).astimezone(timezone.utc).replace(tzinfo=None) if value else None
+        starts_at = parse_dt(request.form.get('starts_at'))
+        ends_at = parse_dt(request.form.get('ends_at'))
+        if not title:
+            raise ValueError('اكتب اسم المناسبة أو العرض.')
+        if starts_at and ends_at and ends_at <= starts_at:
+            raise ValueError('وقت نهاية العرض يجب أن يكون بعد وقت بدايته.')
+        product_ids = [str(int(x)) for x in request.form.getlist('product_ids') if str(x).isdigit()]
+        image_url = save_campaign_banner_image('banner_image')
+        campaign = StoreCampaign(title=title, message=message, banner_text=banner_text,
+            background_color=safe_color(request.form.get('background_color'), '#101b35'),
+            text_color=safe_color(request.form.get('text_color'), '#ffffff'),
+            accent_color=safe_color(request.form.get('accent_color'), '#f5c542'),
+            image_url=image_url, animation=animation, layout_style=layout_style,
+            discount_percent=percent, audience=audience, product_ids=json.dumps(product_ids),
+            starts_at=starts_at, ends_at=ends_at, is_active=(request.form.get('is_active') == '1'))
+        db.session.add(campaign); db.session.commit()
+        flash('تم إنشاء المناسبة والعرض وحفظ إعداداته.', 'success')
+    except Exception as exc:
+        db.session.rollback(); flash(str(exc) or 'تعذر إنشاء العرض.', 'error')
+    return redirect(url_for('admin') + '#campaign-center')
+
+
+@app.route('/admin/campaigns/<int:campaign_id>/update', methods=['POST'])
+@admin_required
+def update_store_campaign(campaign_id):
+    campaign = StoreCampaign.query.get_or_404(campaign_id)
+    try:
+        title = (request.form.get('title') or '').strip()[:180]
+        if not title:
+            raise ValueError('اسم المناسبة مطلوب.')
+        percent = max(0.0, min(100.0, float(request.form.get('discount_percent') or 0)))
+        audience = request.form.get('audience', 'all')
+        if audience not in ('all', 'merchants', 'customers'): audience = 'all'
+        animation = request.form.get('animation', 'glow')
+        if animation not in ('none', 'glow', 'pulse', 'shine', 'confetti', 'snow'): animation = 'glow'
+        layout_style = request.form.get('layout_style', 'event')
+        if layout_style not in ('strip', 'event', 'full'): layout_style = 'event'
+        def safe_color(value, fallback):
+            value = (value or '').strip()
+            return value if re.fullmatch(r'#[0-9a-fA-F]{6}', value) else fallback
+        def parse_dt(value):
+            value = (value or '').strip()
+            return datetime.fromisoformat(value).replace(tzinfo=ZoneInfo('Europe/Istanbul')).astimezone(timezone.utc).replace(tzinfo=None) if value else None
+        starts_at, ends_at = parse_dt(request.form.get('starts_at')), parse_dt(request.form.get('ends_at'))
+        if starts_at and ends_at and ends_at <= starts_at: raise ValueError('وقت نهاية العرض يجب أن يكون بعد بدايته.')
+        campaign.title = title
+        campaign.banner_text = (request.form.get('banner_text') or '').strip()[:240]
+        campaign.message = (request.form.get('message') or '').strip()[:500]
+        campaign.discount_percent = percent
+        campaign.audience = audience
+        campaign.animation = animation
+        campaign.layout_style = layout_style
+        campaign.background_color = safe_color(request.form.get('background_color'), campaign.background_color)
+        campaign.text_color = safe_color(request.form.get('text_color'), campaign.text_color)
+        campaign.accent_color = safe_color(request.form.get('accent_color'), campaign.accent_color)
+        campaign.starts_at, campaign.ends_at = starts_at, ends_at
+        campaign.product_ids = json.dumps([str(int(x)) for x in request.form.getlist('product_ids') if str(x).isdigit()])
+        new_image = save_campaign_banner_image('banner_image')
+        if new_image: campaign.image_url = new_image
+        db.session.commit(); flash('تم تحديث المناسبة والعرض.', 'success')
+    except Exception as exc:
+        db.session.rollback(); flash(str(exc) or 'تعذر تحديث العرض.', 'error')
+    return redirect(url_for('admin') + '#campaign-center')
+
+
+@app.route('/admin/campaigns/<int:campaign_id>/toggle', methods=['POST'])
+@admin_required
+def toggle_store_campaign(campaign_id):
+    campaign = StoreCampaign.query.get_or_404(campaign_id)
+    campaign.is_active = not campaign.is_active
+    db.session.commit()
+    flash('تم تحديث حالة العرض.', 'success')
+    return redirect(url_for('admin') + '#campaign-center')
+
+
+@app.route('/admin/campaigns/<int:campaign_id>/delete', methods=['POST'])
+@admin_required
+def delete_store_campaign(campaign_id):
+    campaign = StoreCampaign.query.get_or_404(campaign_id)
+    db.session.delete(campaign); db.session.commit()
+    flash('تم حذف العرض.', 'success')
+    return redirect(url_for('admin') + '#campaign-center')
+
+
 @app.route('/admin/coupons/create', methods=['POST'])
 @admin_required
 def create_coupon():
@@ -2175,7 +2384,7 @@ def admin():
     all_categories = Category.query.all()
     ordered_categories = sorted(all_categories, key=lambda item: (0 if item.parent_id is None else item.parent_id, item.sort_order or 0, item.id))
     links = SocialLink.query.all()
-    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0))
+    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all())
 
 
 @app.route('/admin/orders/status')

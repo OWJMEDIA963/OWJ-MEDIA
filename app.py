@@ -886,7 +886,7 @@ def product_page(service_id):
     has_custom_order_fields = bool(order_fields)
     if not order_fields:
         order_fields = [service.input_label or 'الرابط أو الآيدي']
-    return render_template('page_product_page.html', service=service, pending_order=pending_order, order_fields=order_fields, has_custom_order_fields=has_custom_order_fields)
+    return render_template('page_product_page.html', service=service, pending_order=pending_order, order_fields=order_fields, has_custom_order_fields=has_custom_order_fields, merchant_coupons=Coupon.query.filter_by(owner_id=current_user().id).order_by(Coupon.id.desc()).all() if current_user() and (current_user().is_trusted_merchant or current_user().role == 'merchant') else [])
 
 # Firebase ID tokens are verified against Google's published signing certificates.
 # This avoids requiring a private service-account key on the hosting provider.

@@ -29,6 +29,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 app = Flask(__name__, template_folder='.', static_folder='static')
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'owj-media-change-this-to-a-long-random-secret-before-production')
+app.config['SITE_URL'] = os.environ.get('SITE_URL', 'https://yn963.xyz').strip().rstrip('/')
 # Keep users signed in across browser restarts for 30 days. The SECRET_KEY must
 # remain unchanged in Render Environment or existing login cookies will be invalidated.
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
@@ -303,8 +304,6 @@ class SMMCatalogService(db.Model):
 
 class Coupon(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True, index=True)  # NULL = store-wide admin coupon
-    owner = db.relationship('User', foreign_keys=[owner_id])
     code = db.Column(db.String(40), unique=True, nullable=False, index=True)
     discount_percent = db.Column(db.Float, default=0.0)
     discount_fixed = db.Column(db.Float, default=0.0)
@@ -838,17 +837,37 @@ def delete_digital_account(product_id):
 
 @app.route('/robots.txt')
 def robots_txt():
+    """Allow search engines to crawl public store pages; keep private areas out."""
     from flask import Response
-    site = os.environ.get('SITE_URL', request.url_root).rstrip('/')
-    body = f"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /profile\nDisallow: /notifications\nDisallow: /support\nDisallow: /api/\nSitemap: {site}/sitemap.xml\n"
+    site = os.environ.get('SITE_URL', 'https://yn963.xyz').strip().rstrip('/')
+    body = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /admin\n"
+        "Disallow: /profile\n"
+        "Disallow: /notifications\n"
+        "Disallow: /support/\n"
+        "Disallow: /api/\n"
+        f"Sitemap: {site}/sitemap.xml\n"
+    )
     return Response(body, mimetype='text/plain')
 
 @app.route('/sitemap.xml')
 def sitemap_xml():
+    """Build a sitemap from public pages and currently available store items."""
     from flask import Response
-    site = os.environ.get('SITE_URL', request.url_root).rstrip('/')
-    urls = ['/', '/about', '/login', '/register']
-    xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + ''.join(f'<url><loc>{site}{u}</loc></url>' for u in urls) + '</urlset>'
+    from xml.sax.saxutils import escape
+    site = os.environ.get('SITE_URL', 'https://yn963.xyz').strip().rstrip('/')
+    paths = ['/', '/about', '/accounts', '/agents']
+    # Public category pages (including subcategories) and available product pages.
+    paths.extend(f'/category/{category.id}' for category in Category.query.order_by(Category.id.asc()).all())
+    paths.extend(f'/product/{service.id}' for service in Service.query.filter_by(is_available=True).order_by(Service.id.asc()).all())
+    # Preserve order while removing accidental duplicates.
+    paths = list(dict.fromkeys(paths))
+    entries = ''.join(f'<url><loc>{escape(site + path)}</loc></url>' for path in paths)
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+           + entries + '</urlset>')
     return Response(xml, mimetype='application/xml')
 
 @app.route('/')
@@ -886,7 +905,7 @@ def product_page(service_id):
     has_custom_order_fields = bool(order_fields)
     if not order_fields:
         order_fields = [service.input_label or 'الرابط أو الآيدي']
-    return render_template('page_product_page.html', service=service, pending_order=pending_order, order_fields=order_fields, has_custom_order_fields=has_custom_order_fields, merchant_coupons=Coupon.query.filter_by(owner_id=current_user().id).order_by(Coupon.id.desc()).all() if current_user() and (current_user().is_trusted_merchant or current_user().role == 'merchant') else [])
+    return render_template('page_product_page.html', service=service, pending_order=pending_order, order_fields=order_fields, has_custom_order_fields=has_custom_order_fields)
 
 # Firebase ID tokens are verified against Google's published signing certificates.
 # This avoids requiring a private service-account key on the hosting provider.
@@ -1209,7 +1228,7 @@ def profile():
         user.phone = request.form.get('phone', user.phone).strip()
         db.session.commit(); flash('تم تحديث بياناتك.', 'success'); return redirect(url_for('profile'))
     ensure_referral_code(user); db.session.commit()
-    return render_template('page_profile.html', user=user, merchant_coupons=Coupon.query.filter_by(owner_id=user.id).order_by(Coupon.id.desc()).all(), social_links=SocialLink.query.order_by(SocialLink.platform.asc()).all(), social_reward_requests=SocialRewardRequest.query.filter_by(user_id=user.id).order_by(SocialRewardRequest.id.desc()).limit(5).all(), site_lock_enabled=SiteLock.query.filter_by(user_id=user.id).first() is not None,
+    return render_template('page_profile.html', user=user, social_links=SocialLink.query.order_by(SocialLink.platform.asc()).all(), social_reward_requests=SocialRewardRequest.query.filter_by(user_id=user.id).order_by(SocialRewardRequest.id.desc()).limit(5).all(), site_lock_enabled=SiteLock.query.filter_by(user_id=user.id).first() is not None,
         merchant_application=MerchantApplication.query.filter_by(user_id=user.id).order_by(MerchantApplication.id.desc()).first(),
         api_application=ApiApplication.query.filter_by(user_id=user.id).order_by(ApiApplication.id.desc()).first(),
         api_key=decrypt_store_secret(ApiApplication.query.filter_by(user_id=user.id,status='approved').order_by(ApiApplication.id.desc()).first().encrypted_key) if ApiApplication.query.filter_by(user_id=user.id,status='approved').order_by(ApiApplication.id.desc()).first() else '')
@@ -1650,8 +1669,12 @@ def preview_coupon(service_id):
     campaign_pct = campaign_discount_for(user, service)
     if campaign_pct:
         base_total = max(0.0, base_total * (1.0 - campaign_pct / 100.0))
-    # Merchant accounts may also redeem global coupons issued by the administrator.
-    # Merchant-owned coupons are not accepted. Campaign discounts remain non-stackable.
+    if user.is_trusted_merchant:
+        automatic_discount = max(0.0, public_total - base_total)
+        return jsonify({'valid': True, 'has_coupon': False, 'merchant': True,
+                        'base': round(public_total, 2), 'discount': round(automatic_discount, 2),
+                        'total': round(base_total, 2),
+                        'message': 'تم تطبيق سعر التاجر وخصم المناسبة تلقائياً.' if campaign_pct else 'تم تطبيق سعر التاجر والخصم تلقائياً على هذا المنتج.'})
     if campaign_pct:
         return jsonify({'valid': True, 'has_coupon': False, 'campaign': True,
                         'base': round(base_total / (1.0 - campaign_pct / 100.0), 2),
@@ -1663,7 +1686,6 @@ def preview_coupon(service_id):
                         'discount': 0, 'total': round(base_total, 2), 'message': 'أدخل كود الخصم للتحقق منه.'})
     coupon = Coupon.query.filter_by(code=code).first()
     if (not coupon or not coupon.is_active
-            or (user.is_trusted_merchant and coupon.owner_id is not None)
             or (coupon.max_uses and coupon.used_count >= coupon.max_uses)
             or (coupon.expires_at and coupon.expires_at <= datetime.utcnow())):
         return jsonify({'valid': False, 'message': 'كود الخصم غير صالح أو متوقف أو انتهت صلاحيته.'})
@@ -1727,14 +1749,13 @@ def place_order(service_id):
         total = max(0.0, float(total or 0) * (1.0 - campaign_pct / 100.0))
     # Merchant accounts receive their preconfigured merchant price automatically; campaign discounts are applied above.
     # Coupon codes do not stack with a live campaign discount.
-    coupon_code = '' if campaign_pct else (request.form.get('coupon_code') or '').strip().upper()
+    coupon_code = '' if user.is_trusted_merchant or campaign_pct else (request.form.get('coupon_code') or '').strip().upper()
     applied_coupon = None
     discount = 0.0
     if coupon_code:
         candidate_coupon = Coupon.query.filter_by(code=coupon_code, is_active=True).first()
         coupon_invalid = (
             not candidate_coupon
-            or (user.is_trusted_merchant and candidate_coupon.owner_id is not None)
             or (candidate_coupon.max_uses and candidate_coupon.used_count >= candidate_coupon.max_uses)
             or (candidate_coupon.expires_at and candidate_coupon.expires_at <= datetime.utcnow())
         )
@@ -2324,55 +2345,6 @@ def create_coupon():
         except ValueError: flash('تاريخ انتهاء الكوبون غير صحيح.', 'error'); return redirect(url_for('admin'))
     db.session.add(Coupon(code=code, discount_percent=percent, discount_fixed=fixed, max_uses=max_uses, expires_at=expires))
     db.session.commit(); flash('تم إنشاء كوبون الخصم.', 'success'); return redirect(url_for('admin'))
-
-
-
-@app.route('/merchant/coupons/create', methods=['POST'])
-@login_required
-def merchant_create_coupon():
-    user = current_user()
-    if not (user.is_trusted_merchant or user.role == 'merchant'):
-        abort(403)
-    code = (request.form.get('code') or '').strip().upper()
-    try:
-        percent = max(0, min(100, float(request.form.get('discount_percent') or 0)))
-        fixed = max(0, float(request.form.get('discount_fixed') or 0))
-        max_uses = max(0, int(request.form.get('max_uses') or 0))
-    except (TypeError, ValueError):
-        flash('تحقق من قيم الكوبون.', 'error')
-        return redirect(url_for('profile'))
-    if not re.fullmatch(r'[A-Z0-9_-]{3,40}', code) or (percent <= 0 and fixed <= 0):
-        flash('أدخل كوداً من 3 إلى 40 حرفاً/رقماً وخصماً صحيحاً.', 'error')
-        return redirect(url_for('profile'))
-    if Coupon.query.filter_by(code=code).first():
-        flash('هذا الكود مستخدم مسبقاً، اختر كوداً آخر.', 'error')
-        return redirect(url_for('profile'))
-    expires = None
-    expiry = (request.form.get('expires_at') or '').strip()
-    if expiry:
-        try:
-            expires = datetime.strptime(expiry, '%Y-%m-%d') + timedelta(days=1)
-        except ValueError:
-            flash('تاريخ انتهاء الكوبون غير صحيح.', 'error')
-            return redirect(url_for('profile'))
-    db.session.add(Coupon(owner_id=user.id, code=code, discount_percent=percent,
-                          discount_fixed=fixed, max_uses=max_uses, expires_at=expires))
-    db.session.commit()
-    flash('تم إنشاء كود الخصم الخاص بمتجرك بنجاح.', 'success')
-    return redirect(url_for('profile'))
-
-
-@app.route('/merchant/coupons/<int:coupon_id>/toggle', methods=['POST'])
-@login_required
-def merchant_toggle_coupon(coupon_id):
-    user = current_user()
-    if not (user.is_trusted_merchant or user.role == 'merchant'):
-        abort(403)
-    coupon = Coupon.query.filter_by(id=coupon_id, owner_id=user.id).first_or_404()
-    coupon.is_active = not coupon.is_active
-    db.session.commit()
-    flash('تم تحديث حالة كود الخصم.', 'success')
-    return redirect(url_for('profile'))
 
 @app.route('/admin/coupons/<int:coupon_id>/toggle', methods=['POST'])
 @admin_required
@@ -3621,20 +3593,6 @@ def import_backup():
 
 with app.app_context():
     db.create_all()
-    # Safe additive migration: identify merchant-owned coupons without changing existing global coupons.
-    try:
-        from sqlalchemy import inspect, text
-        coupon_columns = {col['name'] for col in inspect(db.engine).get_columns('coupon')}
-        if 'owner_id' not in coupon_columns:
-            with db.engine.begin() as conn:
-                conn.execute(text('ALTER TABLE coupon ADD COLUMN owner_id INTEGER REFERENCES user(id)'))
-            try:
-                with db.engine.begin() as conn:
-                    conn.execute(text('CREATE INDEX IF NOT EXISTS ix_coupon_owner_id ON coupon (owner_id)'))
-            except Exception:
-                app.logger.exception('Could not create coupon owner index')
-    except Exception:
-        app.logger.exception('Coupon ownership migration failed')
     # Prevent concurrent requests from redeeming the same coupon twice per account.
     # Existing historical data is preserved; if duplicates already exist, log and continue.
     try:

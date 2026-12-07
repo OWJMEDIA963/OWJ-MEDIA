@@ -3,14 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>YNOVA STORE</title>
-    <meta name="description" content="YNOVA STORE - متجر رقمي لشراء الخدمات الرقمية وشحن الألعاب وحسابات التواصل الاجتماعي مع دعم فني ومتابعة الطلبات.">
-    <meta name="robots" content="index,follow,max-image-preview:large">
-    <link rel="canonical" href="{{ request.url_root.rstrip('/') }}{{ request.path }}">
+    {% set seo_home = request.endpoint == 'index' %}
+    <title>{% block title %}YNOVA STORE | ينوفا ستور{% endblock %}</title>
+    <meta name="description" content="{% if seo_home %}YNOVA STORE (ينوفا ستور) - متجر سوريا للخدمات الرقمية وشحن الألعاب والتطبيقات، بما فيها شحن ببجي وفري فاير والبطاقات والأكواد الرقمية.{% else %}YNOVA STORE - ينوفا ستور، متجر للخدمات الرقمية وشحن الألعاب والتطبيقات في سوريا.{% endif %}">
+    <meta name="keywords" content="YNOVA STORE, YNOVA, YNOVASTORE, Y NOVA, ينوفا, ينوفا ستور, يانوفا ستور, متجر ينوفا, ينوفا سوريا, YNOVA Syria, شحن ألعاب سوريا, شحن تطبيقات, شحن فري فاير, فري فاير, شحن ببجي, ببجي, شدات ببجي, شحن جواهر, بطاقات ألعاب, أكواد ألعاب, خدمات رقمية سوريا">
+    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+    <link rel="canonical" href="{{ (config.get('SITE_URL') or 'https://yn963.xyz').rstrip('/') }}{{ request.path }}">
+    <link rel="icon" type="image/svg+xml" href="/assets/asset_nova-mark.svg">
+    <link rel="apple-touch-icon" href="/assets/asset_nova-mark.svg">
     <meta property="og:type" content="website"><meta property="og:site_name" content="YNOVA STORE">
-    <meta property="og:title" content="YNOVA STORE | المتجر الرقمي">
-    <meta property="og:description" content="خدمات رقمية وشحن ألعاب وحسابات تواصل اجتماعي ودعم فني.">
-    <meta property="og:url" content="{{ request.url }}">
+    <meta property="og:title" content="YNOVA STORE | ينوفا ستور - شحن ألعاب وخدمات رقمية">
+    <meta property="og:description" content="متجر ينوفا سوريا للخدمات الرقمية وشحن الألعاب والتطبيقات، شحن ببجي وفري فاير والمزيد.">
+    <meta property="og:url" content="{{ (config.get('SITE_URL') or 'https://yn963.xyz').rstrip('/') }}{{ request.path }}">
+    <meta property="og:image" content="{{ (config.get('SITE_URL') or 'https://yn963.xyz').rstrip('/') }}/assets/asset_yn-store-banner.webp">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="YNOVA STORE | ينوفا ستور">
+    <meta name="twitter:description" content="شحن ألعاب وتطبيقات وخدمات رقمية في سوريا.">
+    <meta name="twitter:image" content="{{ (config.get('SITE_URL') or 'https://yn963.xyz').rstrip('/') }}/assets/asset_yn-store-banner.webp">
+    {% if seo_home %}
+    <script type="application/ld+json">
+    {{ {'@context':'https://schema.org','@type':'OnlineStore','name':'YNOVA STORE','alternateName':['YNOVA','YNOVASTORE','ينوفا ستور','ينوفا سوريا','يانوفا ستور'],'url':'https://yn963.xyz/','logo':'https://yn963.xyz/assets/asset_nova-mark.svg','image':'https://yn963.xyz/assets/asset_yn-store-banner.webp','description':'متجر ينوفا سوريا للخدمات الرقمية وشحن الألعاب والتطبيقات، بما فيها ببجي وفري فاير.','areaServed':{'@type':'Country','name':'Syria'},'availableLanguage':['Arabic']}|tojson }}
+    </script>
+    {% endif %}
     <meta name="theme-color" content="#0b0f19">
     <script>
       (function(){
@@ -473,7 +487,8 @@ body.light-theme a:focus-visible,body.light-theme button:focus-visible,body.ligh
                 <button onclick="toggleSidebar()" class="text-gray-300 p-2 bg-gray-800 rounded-xl">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
-                <a href="/" class="text-sm font-black text-white flex items-center gap-1.5">
+                <a href="/" class="text-sm font-black text-white flex items-center gap-1.5" aria-label="YNOVA STORE - ينوفا ستور">
+                    <img src="/assets/asset_nova-mark.svg" alt="شعار YNOVA STORE" width="27" height="27" class="w-7 h-7 rounded-full object-contain" fetchpriority="high">
                     <span>YNOVA STORE</span>
                     {% if current_user and current_user.is_verified %}
                     <svg class="w-4 h-4 text-cyan-400" fill="currentColor" viewBox="0 0 20 20"><path d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.25a.75.75 0 00-1.14-.976l-3.36 3.92-1.74-1.74a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.12-.08l4-4.5z"/></svg>

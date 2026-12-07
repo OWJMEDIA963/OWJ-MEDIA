@@ -3,6 +3,6 @@ Allow: /
 Disallow: /admin
 Disallow: /profile
 Disallow: /notifications
-Disallow: /support
+Disallow: /support/
 Disallow: /api/
-Sitemap: https://YOUR-DOMAIN-HERE/sitemap.xml
+Sitemap: https://yn963.xyz/sitemap.xml

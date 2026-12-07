@@ -69,6 +69,10 @@
  </section>
  <section><div class="mb-4 flex items-center justify-between"><h2 class="text-base font-black text-white">الأقسام الرئيسية</h2><span class="text-xs text-gray-500">{{ categories|length }} أقسام</span></div><div class="owj-category-grid">{% for cat in categories %}<a href="/category/{{ cat.id }}" class="owj-category-card transition duration-200 hover:opacity-95"><span class="owj-category-image-wrap">{% if cat.image_url %}<img src="{{ cat.image_url }}" alt="{{ cat.name }}" loading="lazy" class="owj-category-image">{% else %}<span class="owj-category-image owj-category-placeholder">{{ cat.name[:1] }}</span>{% endif %}</span><h3 class="owj-category-name">{{ cat.name }}</h3></a>{% else %}<p class="col-span-full rounded-2xl border border-gray-800 bg-gray-900 p-5 text-center text-sm text-gray-400">ستظهر الأقسام هنا بعد إضافتها من لوحة الإدارة.</p>{% endfor %}</div></section>
 
+  <section class="rounded-2xl border border-slate-800 bg-slate-900/50 p-4" aria-label="خدمات ينوفا ستور">
+   <h2 class="text-sm font-black text-white">YNOVA STORE - ينوفا ستور سوريا</h2>
+   <p class="mt-2 text-xs leading-7 text-slate-300">متجر ينوفا للخدمات الرقمية وشحن الألعاب والتطبيقات. تصفح خدمات شحن ببجي وفري فاير والبطاقات والأكواد الرقمية، وتابع طلباتك من مكان واحد.</p>
+  </section>
 </div>
 <script>
 (() => {

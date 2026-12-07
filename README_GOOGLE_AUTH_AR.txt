@@ -25,7 +25,7 @@
 - لا يلزم إضافة FIREBASE_SERVICE_ACCOUNT_JSON أو GOOGLE_APPLICATION_CREDENTIALS؛ يتحقق الخادم من توقيع الرمز باستخدام شهادات Google العامة المنشورة.
 - لا يلزم وضع أي مفتاح خاص أو Service Account داخل المشروع أو Render.
 - إعداد Firebase Web Config داخل ملف الواجهة يتضمن apiKey العام الخاص بتطبيق الويب. هذا المفتاح ليس مفتاح Service Account ولا يمنح صلاحيات إدارية، ويستخدمه Firebase SDK لتهيئة التطبيق في المتصفح.
-- أبقِ النطاق yn963.xyz ضمن Authorized domains، وتأكد من تفعيل Google Provider في Firebase Authentication.
+- أبقِ النطاق ynovastore.com ضمن Authorized domains، وتأكد من تفعيل Google Provider في Firebase Authentication.
 - لا تغيّر SECRET_KEY الحالي أو DATABASE_URL أو الدومين.
 - تأكد أن Render يثبت requirements.txt عند النشر. لا توجد حاجة إلى تعديل إعدادات Render السرية لهذه الإضافة.
 

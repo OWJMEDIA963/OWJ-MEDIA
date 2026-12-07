@@ -5,4 +5,4 @@ Disallow: /profile
 Disallow: /notifications
 Disallow: /support/
 Disallow: /api/
-Sitemap: https://yn963.xyz/sitemap.xml
+Sitemap: https://ynovastore.com/sitemap.xml

@@ -29,7 +29,8 @@ from cryptography.fernet import Fernet, InvalidToken
 
 app = Flask(__name__, template_folder='.', static_folder='static')
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'owj-media-change-this-to-a-long-random-secret-before-production')
-app.config['SITE_URL'] = os.environ.get('SITE_URL', 'https://yn963.xyz').strip().rstrip('/')
+# Primary public domain used for canonical URLs, robots.txt, and sitemap.
+app.config['SITE_URL'] = 'https://ynovastore.com'
 # Keep users signed in across browser restarts for 30 days. The SECRET_KEY must
 # remain unchanged in Render Environment or existing login cookies will be invalidated.
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
@@ -839,7 +840,7 @@ def delete_digital_account(product_id):
 def robots_txt():
     """Allow search engines to crawl public store pages; keep private areas out."""
     from flask import Response
-    site = os.environ.get('SITE_URL', 'https://yn963.xyz').strip().rstrip('/')
+    site = app.config['SITE_URL']
     body = (
         "User-agent: *\n"
         "Allow: /\n"
@@ -857,7 +858,7 @@ def sitemap_xml():
     """Build a sitemap from public pages and currently available store items."""
     from flask import Response
     from xml.sax.saxutils import escape
-    site = os.environ.get('SITE_URL', 'https://yn963.xyz').strip().rstrip('/')
+    site = app.config['SITE_URL']
     paths = ['/', '/about', '/accounts', '/agents']
     # Public category pages (including subcategories) and available product pages.
     paths.extend(f'/category/{category.id}' for category in Category.query.order_by(Category.id.asc()).all())

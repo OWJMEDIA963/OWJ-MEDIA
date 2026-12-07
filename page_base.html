@@ -9,8 +9,8 @@
     <meta name="keywords" content="YNOVA STORE, YNOVA, YNOVASTORE, Y NOVA, ينوفا, ينوفا ستور, يانوفا ستور, متجر ينوفا, ينوفا سوريا, YNOVA Syria, شحن ألعاب سوريا, شحن تطبيقات, شحن فري فاير, فري فاير, شحن ببجي, ببجي, شدات ببجي, شحن جواهر, بطاقات ألعاب, أكواد ألعاب, خدمات رقمية سوريا">
     <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
     <link rel="canonical" href="{{ (config.get('SITE_URL') or 'https://ynovastore.com').rstrip('/') }}{{ request.path }}">
-    <link rel="icon" type="image/png" sizes="128x128" href="/assets/asset_ynova-icon.png">
-    <link rel="apple-touch-icon" href="/assets/asset_ynova-icon.png">
+    <link rel="icon" type="image/svg+xml" href="/assets/asset_ynova-mark.svg">
+    <meta name="theme-color" content="#071426">
     <meta property="og:type" content="website"><meta property="og:site_name" content="YNOVA STORE">
     <meta property="og:title" content="YNOVA STORE | ينوفا ستور - شحن ألعاب وخدمات رقمية">
     <meta property="og:description" content="متجر ينوفا سوريا للخدمات الرقمية وشحن الألعاب والتطبيقات، شحن ببجي وفري فاير والمزيد.">
@@ -22,7 +22,7 @@
     <meta name="twitter:image" content="{{ (config.get('SITE_URL') or 'https://ynovastore.com').rstrip('/') }}/assets/asset_yn-store-banner.webp">
     {% if seo_home %}
     <script type="application/ld+json">
-    {{ {'@context':'https://schema.org','@type':'OnlineStore','name':'YNOVA STORE','alternateName':['YNOVA','YNOVASTORE','ينوفا ستور','ينوفا سوريا','يانوفا ستور'],'url':'https://ynovastore.com/','logo':'https://ynovastore.com/assets/asset_ynova-logo.webp','image':'https://ynovastore.com/assets/asset_yn-store-banner.webp','description':'متجر ينوفا سوريا للخدمات الرقمية وشحن الألعاب والتطبيقات، بما فيها ببجي وفري فاير.','areaServed':{'@type':'Country','name':'Syria'},'availableLanguage':['Arabic']}|tojson }}
+    {{ {'@context':'https://schema.org','@type':'OnlineStore','name':'YNOVA STORE','alternateName':['YNOVA','YNOVASTORE','ينوفا ستور','ينوفا سوريا','يانوفا ستور'],'url':'https://ynovastore.com/','logo':'https://ynovastore.com/assets/asset_ynova-mark.svg','image':'https://ynovastore.com/assets/asset_yn-store-banner.webp','description':'متجر ينوفا سوريا للخدمات الرقمية وشحن الألعاب والتطبيقات، بما فيها ببجي وفري فاير.','areaServed':{'@type':'Country','name':'Syria'},'availableLanguage':['Arabic']}|tojson }}
     </script>
     {% endif %}
     <meta name="theme-color" content="#0b0f19">
@@ -412,7 +412,13 @@ body.light-theme a:focus-visible,body.light-theme button:focus-visible,body.ligh
 </head>
 <body class="min-h-screen flex flex-col justify-between pb-28 {% if active_store_campaign and active_store_campaign.layout_style == 'full' %}yn-campaign-full{% endif %}" {% if active_store_campaign %}style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }}"{% endif %}>
 <script>document.body.classList.toggle('light-theme', document.documentElement.dataset.initialTheme === 'light');</script>
-<div id="novaLoading" aria-live="polite"><div class="nova-loader"><img src="{{ '/assets/asset_ynova-logo.webp' }}" alt="NOVA"><div class="nova-spin"></div><div class="text-white text-sm font-black">YNOVA STORE</div><div class="text-slate-400 text-xs mt-2">جاري إتمام العملية...</div></div></div>
+<div id="novaLoading" aria-live="polite"><div class="nova-loader"><svg class="w-16 h-16 mx-auto" viewBox="0 0 120 120" role="img" aria-label="شعار YNOVA" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1" y="1" width="118" height="118" rx="25" fill="#050b1c"/>
+      <path d="M8 12H55L78 35L63 50L49 35H24Z" fill="#087cff"/>
+      <path d="M24 32H52L75 56L104 12H118L88 48H104L73 80V116H56V80Z" fill="#f5f7ff"/>
+      <path d="M76 77L101 49H117L88 82V99L76 111Z" fill="#075bff"/>
+      <path d="M8 12H55L78 35" fill="none" stroke="#36c9ff" stroke-width="1.6" opacity=".8"/>
+    </svg><div class="nova-spin"></div><div class="text-white text-sm font-black">YNOVA STORE</div><div class="text-slate-400 text-xs mt-2">جاري إتمام العملية...</div></div></div>
 
 
     <div id="sidebarOverlay" onclick="toggleSidebar()"></div>
@@ -422,7 +428,13 @@ body.light-theme a:focus-visible,body.light-theme button:focus-visible,body.ligh
         <div>
             <div class="flex items-center justify-between mb-8 pb-4 border-b border-gray-800">
                 <div class="flex items-center gap-3">
-                    <div class="w-12 h-12 rounded-2xl overflow-hidden border border-blue-400/20 bg-[#03071b]"><img src="/assets/asset_ynova-logo.webp" alt="شعار YNOVA" width="48" height="48" class="w-full h-full object-cover" loading="lazy"></div>
+                    <div class="w-12 h-12 rounded-2xl overflow-hidden border border-blue-400/20 bg-[#03071b]"><svg class="w-full h-full" viewBox="0 0 120 120" role="img" aria-label="شعار YNOVA" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1" y="1" width="118" height="118" rx="25" fill="#050b1c"/>
+      <path d="M8 12H55L78 35L63 50L49 35H24Z" fill="#087cff"/>
+      <path d="M24 32H52L75 56L104 12H118L88 48H104L73 80V116H56V80Z" fill="#f5f7ff"/>
+      <path d="M76 77L101 49H117L88 82V99L76 111Z" fill="#075bff"/>
+      <path d="M8 12H55L78 35" fill="none" stroke="#36c9ff" stroke-width="1.6" opacity=".8"/>
+    </svg></div>
                     <div>
                         <h3 class="text-sm font-black text-white">YNOVA STORE</h3>
                         <p class="text-[11px] text-gray-400">الخدمات الرقمية</p>
@@ -488,7 +500,13 @@ body.light-theme a:focus-visible,body.light-theme button:focus-visible,body.ligh
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
                 <a href="/" class="text-sm font-black text-white flex items-center gap-1.5" aria-label="YNOVA STORE - ينوفا ستور">
-                    <img src="/assets/asset_ynova-logo.webp" alt="شعار YNOVA STORE" width="34" height="34" class="w-8 h-8 rounded-xl object-cover" fetchpriority="high">
+                    <svg class="w-8 h-8 rounded-xl shrink-0" viewBox="0 0 120 120" role="img" aria-label="شعار YNOVA STORE" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1" y="1" width="118" height="118" rx="25" fill="#050b1c"/>
+      <path d="M8 12H55L78 35L63 50L49 35H24Z" fill="#087cff"/>
+      <path d="M24 32H52L75 56L104 12H118L88 48H104L73 80V116H56V80Z" fill="#f5f7ff"/>
+      <path d="M76 77L101 49H117L88 82V99L76 111Z" fill="#075bff"/>
+      <path d="M8 12H55L78 35" fill="none" stroke="#36c9ff" stroke-width="1.6" opacity=".8"/>
+    </svg>
                     <span>YNOVA STORE</span>
                     {% if current_user and current_user.is_verified %}
                     <svg class="w-4 h-4 text-cyan-400" fill="currentColor" viewBox="0 0 20 20"><path d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.25a.75.75 0 00-1.14-.976l-3.36 3.92-1.74-1.74a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.12-.08l4-4.5z"/></svg>
@@ -599,7 +617,13 @@ body.light-theme a:focus-visible,body.light-theme button:focus-visible,body.ligh
 </button>
 <section id="owjBotWindow" dir="rtl" role="dialog" aria-label="مساعد YNOVA STORE" aria-modal="false" class="fixed bottom-40 left-4 z-50 w-[calc(100vw-2rem)] max-w-sm hidden overflow-hidden rounded-3xl">
  <header class="owj-bot-head flex items-center justify-between p-4">
-  <div class="flex items-center gap-3"><div class="w-11 h-11 rounded-2xl overflow-hidden border border-white/20 bg-[#03071b]"><img src="/assets/asset_ynova-logo.webp" alt="YNOVA" width="44" height="44" class="w-full h-full object-cover" loading="lazy"></div><div><h2 class="text-sm font-black text-white">مساعد YNOVA STORE</h2><p class="text-[10px] text-violet-200 flex items-center gap-1"><span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span> جاهز لمساعدتك</p></div></div>
+  <div class="flex items-center gap-3"><div class="w-11 h-11 rounded-2xl overflow-hidden border border-white/20 bg-[#03071b]"><svg class="w-full h-full" viewBox="0 0 120 120" role="img" aria-label="شعار YNOVA" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1" y="1" width="118" height="118" rx="25" fill="#050b1c"/>
+      <path d="M8 12H55L78 35L63 50L49 35H24Z" fill="#087cff"/>
+      <path d="M24 32H52L75 56L104 12H118L88 48H104L73 80V116H56V80Z" fill="#f5f7ff"/>
+      <path d="M76 77L101 49H117L88 82V99L76 111Z" fill="#075bff"/>
+      <path d="M8 12H55L78 35" fill="none" stroke="#36c9ff" stroke-width="1.6" opacity=".8"/>
+    </svg></div><div><h2 class="text-sm font-black text-white">مساعد YNOVA STORE</h2><p class="text-[10px] text-violet-200 flex items-center gap-1"><span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span> جاهز لمساعدتك</p></div></div>
   <button id="owjBotClose" type="button" aria-label="إغلاق المحادثة" class="w-9 h-9 rounded-xl bg-white/10 text-white hover:bg-white/20 text-xl">×</button>
  </header>
  <div class="px-4 py-2 bg-[#1c1938] text-[10px] text-violet-200 border-b border-violet-400/10">اسأل عن الخدمات أو الطلبات أو شحن المحفظة</div>

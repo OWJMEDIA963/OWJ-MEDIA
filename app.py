@@ -45,7 +45,7 @@ app.config['MAX_CONTENT_LENGTH'] = 512 * 1024 * 1024
 
 # Flat GitHub upload layout: serve only the bundled public image assets from the project root.
 from flask import send_from_directory
-_FLAT_PUBLIC_ASSETS = {'asset_nova-symbol.svg','asset_nova-mark.svg','asset_yn-store-banner.png','asset_yn-store-banner.webp'}
+_FLAT_PUBLIC_ASSETS = {'asset_nova-symbol.svg','asset_nova-mark.svg','asset_yn-store-banner.png','asset_yn-store-banner.webp','asset_ynova-logo.webp','asset_ynova-icon.png'}
 @app.route('/assets/<path:filename>')
 def flat_public_asset(filename):
     if filename not in _FLAT_PUBLIC_ASSETS:

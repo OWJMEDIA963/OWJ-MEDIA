@@ -17,14 +17,15 @@
     <meta property="og:title" content="YNOVA STORE | ينوفا ستور - شحن ألعاب وخدمات رقمية">
     <meta property="og:description" content="متجر ينوفا سوريا للخدمات الرقمية وشحن الألعاب والتطبيقات، شحن ببجي وفري فاير والمزيد.">
     <meta property="og:url" content="{{ (config.get('SITE_URL') or 'https://ynovastore.com').rstrip('/') }}{{ request.path }}">
-    <meta property="og:image" content="{{ (config.get('SITE_URL') or 'https://ynovastore.com').rstrip('/') }}/assets/asset_yn-store-banner.webp">
+    <meta property="og:image" content="{{ (config.get('SITE_URL') or 'https://ynovastore.com').rstrip('/') }}/assets/asset_yn-store-banner.webp?v=20261208-09">
+    <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/webp">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="YNOVA STORE | ينوفا ستور">
     <meta name="twitter:description" content="شحن ألعاب وتطبيقات وخدمات رقمية في سوريا.">
-    <meta name="twitter:image" content="{{ (config.get('SITE_URL') or 'https://ynovastore.com').rstrip('/') }}/assets/asset_yn-store-banner.webp">
+    <meta name="twitter:image" content="{{ (config.get('SITE_URL') or 'https://ynovastore.com').rstrip('/') }}/assets/asset_yn-store-banner.webp?v=20261208-09">
     {% if seo_home %}
     <script type="application/ld+json">
-    {{ {'@context':'https://schema.org','@type':'OnlineStore','name':'YNOVA STORE','alternateName':['YNOVA','YNOVASTORE','ينوفا ستور','ينوفا سوريا','يانوفا ستور'],'url':'https://ynovastore.com/','logo':'https://ynovastore.com/assets/asset_ynova-logo.png','image':'https://ynovastore.com/assets/asset_yn-store-banner.webp','description':'متجر ينوفا سوريا للخدمات الرقمية وشحن الألعاب والتطبيقات، بما فيها ببجي وفري فاير.','areaServed':{'@type':'Country','name':'Syria'},'availableLanguage':['Arabic']}|tojson }}
+    {{ {'@context':'https://schema.org','@type':'OnlineStore','name':'YNOVA STORE','alternateName':['YNOVA','YNOVASTORE','ينوفا ستور','ينوفا سوريا','يانوفا ستور'],'url':'https://ynovastore.com/','logo':'https://ynovastore.com/assets/asset_ynova-logo.png','image':'https://ynovastore.com/assets/asset_yn-store-banner.webp?v=20261208-09','description':'متجر ينوفا سوريا للخدمات الرقمية وشحن الألعاب والتطبيقات، بما فيها ببجي وفري فاير.','areaServed':{'@type':'Country','name':'Syria'},'availableLanguage':['Arabic']}|tojson }}
     </script>
     {% endif %}
     <meta name="theme-color" content="#0b0f19">

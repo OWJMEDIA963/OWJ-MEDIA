@@ -17,6 +17,8 @@ import hashlib
 import requests
 import secrets
 import re
+import ipaddress
+import socket
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from urllib.parse import urlparse
@@ -498,6 +500,18 @@ def get_site_setting(key, default=''):
         return row.value if row and row.value is not None else default
     except Exception:
         return default
+
+
+class AIAssistantConfig(db.Model):
+    __tablename__ = 'ai_assistant_config'
+    id = db.Column(db.Integer, primary_key=True)
+    provider = db.Column(db.String(30), nullable=False, default='openai')  # openai or gemini
+    api_url = db.Column(db.String(500), nullable=False, default='https://api.openai.com/v1/chat/completions')
+    model = db.Column(db.String(160), nullable=False, default='gpt-4o-mini')
+    encrypted_api_key = db.Column(db.Text, nullable=False, default='')
+    instructions = db.Column(db.Text, nullable=False, default='')
+    is_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
 class SocialRewardRequest(db.Model):
@@ -1926,6 +1940,149 @@ def admin_social_links():
 def about():
     links = SocialLink.query.all()
     return render_template('page_about.html', social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links})
+def get_ai_assistant_config():
+    return AIAssistantConfig.query.order_by(AIAssistantConfig.id.asc()).first()
+
+
+def _validate_ai_endpoint(provider, endpoint):
+    endpoint = (endpoint or '').strip()
+    if provider == 'gemini':
+        return 'https://generativelanguage.googleapis.com'  # Gemini endpoint is fixed; model is selected separately.
+    if not endpoint:
+        endpoint = 'https://api.openai.com/v1/chat/completions'
+    parsed = urlparse(endpoint)
+    if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError('رابط API يجب أن يكون HTTPS صالحاً، دون بيانات دخول أو معاملات في الرابط.')
+    host = parsed.hostname.lower().rstrip('.')
+    if host in {'localhost', 'localhost.localdomain'} or host.endswith('.localhost') or host.endswith('.local'):
+        raise ValueError('لا يمكن استخدام عنوان محلي لخدمة API.')
+    try:
+        addresses = {item[4][0] for item in socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM)}
+        if not addresses or any(not ipaddress.ip_address(addr).is_global for addr in addresses):
+            raise ValueError('عنوان API يجب أن يشير إلى خادم عام على الإنترنت.')
+    except socket.gaierror as exc:
+        raise ValueError('تعذر التحقق من اسم خادم API.') from exc
+    return endpoint.rstrip('/')
+
+
+def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False):
+    api_key = reveal_api_key(config.encrypted_api_key)
+    if not api_key:
+        raise ValueError('لم يتم حفظ مفتاح API بعد.')
+    model = (config.model or '').strip()
+    if not model:
+        raise ValueError('حدد اسم النموذج أولاً.')
+    instructions = (system_prompt if system_prompt is not None else config.instructions) or 'أنت NOVA، مساعد متجر YNOVA STORE. أجب بالعربية بوضوح واختصار، ولا تخمّن معلومات الطلبات أو الرصيد.'
+    if test_mode:
+        user_message = 'أجب بكلمة واحدة فقط: OK'
+    if config.provider == 'gemini':
+        endpoint = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+        response = requests.post(endpoint, params={'key': api_key}, json={
+            'systemInstruction': {'parts': [{'text': instructions[:12000]}]},
+            'contents': [{'role': 'user', 'parts': [{'text': user_message[:4000]}]}],
+            'generationConfig': {'temperature': 0.4, 'maxOutputTokens': 900}
+        }, timeout=(8, 30))
+        payload = response.json() if response.content else {}
+        if not response.ok:
+            error = (payload.get('error') or {}).get('message') if isinstance(payload, dict) else ''
+            raise ValueError(f'Gemini API رفض الطلب ({response.status_code}): {str(error or "تحقق من المفتاح واسم النموذج")[:300]}')
+        candidates = payload.get('candidates') or []
+        parts = (((candidates[0] or {}).get('content') or {}).get('parts') or []) if candidates else []
+        answer = '\n'.join(str(part.get('text') or '') for part in parts if isinstance(part, dict)).strip()
+    else:
+        endpoint = _validate_ai_endpoint('openai', config.api_url)
+        if not endpoint.endswith('/chat/completions'):
+            endpoint = endpoint.rstrip('/') + '/chat/completions'
+        response = requests.post(endpoint, headers={
+            'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json', 'Accept': 'application/json'
+        }, json={
+            'model': model,
+            'messages': [
+                {'role': 'system', 'content': instructions[:12000]},
+                {'role': 'user', 'content': user_message[:4000]}
+            ],
+            'temperature': 0.4,
+            'max_tokens': 900
+        }, timeout=(8, 30))
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {}
+        if not response.ok:
+            err = payload.get('error', {}) if isinstance(payload, dict) else {}
+            detail = err.get('message') if isinstance(err, dict) else str(err)
+            raise ValueError(f'خدمة API رفضت الطلب ({response.status_code}): {str(detail or "تحقق من المفتاح والرابط واسم النموذج")[:300]}')
+        choices = payload.get('choices') or []
+        answer = ''
+        if choices:
+            content = ((choices[0] or {}).get('message') or {}).get('content', '')
+            if isinstance(content, list):
+                answer = '\n'.join(str(x.get('text') or '') for x in content if isinstance(x, dict))
+            else:
+                answer = str(content or '')
+        answer = answer.strip()
+    if not answer:
+        raise ValueError('وصل رد من API لكن لم يتضمن نصاً قابلاً للعرض.')
+    return answer[:6000]
+
+
+@app.route('/admin/ai-assistant/save', methods=['POST'])
+@admin_required
+def admin_ai_assistant_save():
+    try:
+        provider = (request.form.get('provider') or 'openai').strip().lower()
+        if provider not in ('openai', 'gemini'):
+            raise ValueError('نوع المزوّد غير مدعوم.')
+        model = (request.form.get('model') or '').strip()[:160]
+        if not model:
+            raise ValueError('اكتب اسم النموذج.')
+        api_url = _validate_ai_endpoint(provider, request.form.get('api_url', ''))
+        if provider == 'gemini':
+            api_url = 'https://generativelanguage.googleapis.com'
+        instructions = (request.form.get('instructions') or '').strip()
+        if len(instructions) > 12000:
+            raise ValueError('التعليمات طويلة جداً؛ الحد الأقصى 12000 حرف.')
+        config = get_ai_assistant_config()
+        if not config:
+            config = AIAssistantConfig()
+            db.session.add(config)
+        config.provider = provider
+        config.model = model
+        config.api_url = api_url
+        config.instructions = instructions
+        new_key = (request.form.get('api_key') or '').strip()
+        if new_key:
+            if len(new_key) > 1000:
+                raise ValueError('مفتاح API أطول من الحد المسموح.')
+            config.encrypted_api_key = protect_api_key(new_key)
+        if request.form.get('clear_api_key') == '1':
+            config.encrypted_api_key = ''
+            config.is_enabled = False
+        config.is_enabled = bool(config.encrypted_api_key) and request.form.get('is_enabled') == '1'
+        db.session.commit()
+        flash('تم حفظ إعدادات المساعد الذكي. المفتاح محفوظ بشكل مشفّر ولا يظهر كاملاً في اللوحة.', 'success')
+    except Exception as exc:
+        db.session.rollback()
+        flash('تعذر حفظ إعدادات المساعد: ' + str(exc), 'error')
+    return redirect(url_for('admin') + '#ai-assistant-center')
+
+
+@app.route('/admin/ai-assistant/test', methods=['POST'])
+@admin_required
+def admin_ai_assistant_test():
+    config = get_ai_assistant_config()
+    if not config or not config.encrypted_api_key:
+        flash('أدخل مفتاح API واحفظ الإعدادات أولاً ثم اختبر الاتصال.', 'error')
+    else:
+        try:
+            answer = _call_ai_provider(config, 'اختبار اتصال سريع', test_mode=True)
+            flash('نجح الاتصال بالمزوّد ' + ('Gemini' if config.provider == 'gemini' else 'OpenAI-compatible') + ' · النموذج: ' + config.model + ' · الرد: ' + answer[:80], 'success')
+        except Exception as exc:
+            app.logger.warning('AI provider test failed; provider details suppressed to protect credentials.')
+            flash('فشل اختبار API: ' + str(exc)[:350], 'error')
+    return redirect(url_for('admin') + '#ai-assistant-center')
+
+
 @app.route('/ai_bot')
 @login_required
 def ai_bot(): return render_template('page_ai_bot.html', user_name=current_user().full_name or current_user().username)
@@ -1940,6 +2097,33 @@ def ai_chat():
     message = str(data.get('message', '')).strip()[:1000]
     if not message:
         return jsonify(reply='اكتب سؤالك أولاً.'), 400
+
+    # When an API is configured and enabled, NOVA uses it. Store-specific facts
+    # are supplied only for the signed-in customer; the old local assistant remains fallback.
+    ai_config = get_ai_assistant_config()
+    if ai_config and ai_config.is_enabled and ai_config.encrypted_api_key:
+        try:
+            normalized_message = message.lower().replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي')
+            context_parts = ['معلومات المتجر: YNOVA STORE متجر خدمات رقمية وشحن ألعاب وحسابات.']
+            if any(term in normalized_message for term in ['رصيد', 'محفظ', 'كم معي', 'كم عندي']):
+                context_parts.append(f'الرصيد الحالي لهذا المستخدم المسجل فقط: ${format_money(user.balance_usd)}.')
+            if any(term in normalized_message for term in ['طلباتي', 'طلب', 'حالة الطلب', 'وين طلبي', 'طلبي', 'تاخر']):
+                recent_orders = Order.query.filter_by(user_id=user.id).order_by(Order.id.desc()).limit(5).all()
+                order_context = '\n'.join(f'#{o.id}: {o.service_name} — {o.status}' for o in recent_orders) or 'لا توجد طلبات سابقة.'
+                context_parts.append('أحدث طلبات هذا المستخدم المسجل فقط:\n' + order_context)
+            if any(term in normalized_message for term in ['سعر', 'اسعار', 'خدمات', 'منتجات', 'متابع', 'لايك', 'مشاهد', 'انست', 'تيك', 'يوتيوب', 'تلغرام', 'فيس', 'العاب', 'ببجي', 'فري فاير']):
+                services = Service.query.filter_by(is_available=True).order_by(Service.sort_order.asc(), Service.id.desc()).limit(15).all()
+                service_context = '\n'.join(f'{x.name}: ${format_money(x.price)}' for x in services) or 'لا توجد خدمات متاحة حالياً.'
+                context_parts.append('عينة الخدمات المتاحة وأسعارها:\n' + service_context)
+            context_parts.append('قنوات الدعم: مؤسس الموقع 963952169815؛ الشحن 963984727823؛ الطلبات 963951287267.')
+            context_parts.append('لا تطلب كلمات المرور أو مفاتيح API من العملاء، ولا تدّع تنفيذ إجراء أو تغيير رصيد أو حالة طلب.')
+            store_context = '\n'.join(context_parts)
+            prompt = (ai_config.instructions or 'أنت NOVA، مساعد YNOVA STORE. أجب بالعربية بوضوح واختصار، واستند إلى بيانات المتجر المقدمة فقط.') + '\n\n' + store_context
+            reply = _call_ai_provider(ai_config, message, system_prompt=prompt)
+            return jsonify(reply=reply)
+        except Exception:
+            app.logger.warning('Configured AI assistant request failed; provider details suppressed to protect credentials.')
+            return jsonify(reply='المساعد الذكي غير قادر على الاتصال بالخدمة حالياً. جرّب بعد قليل أو تواصل مع الدعم.'), 502
 
     # Normalize common Arabic spelling variants to improve keyword matching.
     m = message.lower().replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي')
@@ -2411,7 +2595,7 @@ def admin():
     all_categories = Category.query.all()
     ordered_categories = sorted(all_categories, key=lambda item: (0 if item.parent_id is None else item.parent_id, item.sort_order or 0, item.id))
     links = SocialLink.query.all()
-    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all())
+    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), ai_config=get_ai_assistant_config())
 
 
 @app.route('/admin/orders/status')

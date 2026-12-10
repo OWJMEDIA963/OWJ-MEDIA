@@ -321,6 +321,20 @@ class Coupon(db.Model):
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+class CouponMerchantAccess(db.Model):
+    __tablename__ = 'coupon_merchant_access'
+    id = db.Column(db.Integer, primary_key=True)
+    coupon_id = db.Column(db.Integer, db.ForeignKey('coupon.id'), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    __table_args__ = (db.UniqueConstraint('coupon_id', 'user_id', name='uq_coupon_merchant_access'),)
+
+class CouponServiceAccess(db.Model):
+    __tablename__ = 'coupon_service_access'
+    id = db.Column(db.Integer, primary_key=True)
+    coupon_id = db.Column(db.Integer, db.ForeignKey('coupon.id'), nullable=False, index=True)
+    service_id = db.Column(db.Integer, db.ForeignKey('service.id'), nullable=False, index=True)
+    __table_args__ = (db.UniqueConstraint('coupon_id', 'service_id', name='uq_coupon_service_access'),)
+
 class CouponUse(db.Model):
     __table_args__ = (db.UniqueConstraint('coupon_id', 'user_id', name='uq_coupon_use_per_user'),)
     id = db.Column(db.Integer, primary_key=True)
@@ -1689,18 +1703,6 @@ def preview_coupon(service_id):
     campaign_pct = campaign_discount_for(user, service)
     if campaign_pct:
         base_total = max(0.0, base_total * (1.0 - campaign_pct / 100.0))
-    if user.is_trusted_merchant:
-        automatic_discount = max(0.0, public_total - base_total)
-        return jsonify({'valid': True, 'has_coupon': False, 'merchant': True,
-                        'base': round(public_total, 2), 'discount': round(automatic_discount, 2),
-                        'total': round(base_total, 2),
-                        'message': 'تم تطبيق سعر التاجر وخصم المناسبة تلقائياً.' if campaign_pct else 'تم تطبيق سعر التاجر والخصم تلقائياً على هذا المنتج.'})
-    if campaign_pct:
-        return jsonify({'valid': True, 'has_coupon': False, 'campaign': True,
-                        'base': round(base_total / (1.0 - campaign_pct / 100.0), 2),
-                        'discount': round((base_total / (1.0 - campaign_pct / 100.0)) - base_total, 2),
-                        'total': round(base_total, 2),
-                        'message': f'تم تطبيق خصم المناسبة {campaign_pct:g}% تلقائياً.'})
     if not code:
         return jsonify({'valid': True, 'has_coupon': False, 'base': round(base_total, 2),
                         'discount': 0, 'total': round(base_total, 2), 'message': 'أدخل كود الخصم للتحقق منه.'})
@@ -1709,7 +1711,16 @@ def preview_coupon(service_id):
             or (coupon.max_uses and coupon.used_count >= coupon.max_uses)
             or (coupon.expires_at and coupon.expires_at <= datetime.utcnow())):
         return jsonify({'valid': False, 'message': 'كود الخصم غير صالح أو متوقف أو انتهت صلاحيته.'})
-    # Each account may redeem a given coupon only once, regardless of product.
+    merchant_access = CouponMerchantAccess.query.filter_by(coupon_id=coupon.id).all()
+    service_access = CouponServiceAccess.query.filter_by(coupon_id=coupon.id).all()
+    merchant_only = bool(merchant_access)
+    if merchant_only:
+        if not user.is_trusted_merchant or not any(x.user_id == user.id for x in merchant_access):
+            return jsonify({'valid': False, 'message': 'هذا الكوبون مخصص لتاجر محدد ولا يمكن استخدامه بهذا الحساب.'})
+        if not any(x.service_id == service.id for x in service_access):
+            return jsonify({'valid': False, 'message': 'هذا الكوبون غير مخصص لهذا المنتج.'})
+    elif user.is_trusted_merchant:
+        return jsonify({'valid': False, 'message': 'حساب التاجر يمكنه استخدام كوبونات التجار المخصصة له فقط.'})
     previous_use = CouponUse.query.filter_by(coupon_id=coupon.id, user_id=user.id).first()
     if previous_use:
         return jsonify({'valid': False, 'message': 'استخدمت هذا الكود مسبقاً في حسابك. يمكن استخدامه مرة واحدة فقط.'})
@@ -1768,8 +1779,8 @@ def place_order(service_id):
     if campaign_pct:
         total = max(0.0, float(total or 0) * (1.0 - campaign_pct / 100.0))
     # Merchant accounts receive their preconfigured merchant price automatically; campaign discounts are applied above.
-    # Coupon codes do not stack with a live campaign discount.
-    coupon_code = '' if user.is_trusted_merchant or campaign_pct else (request.form.get('coupon_code') or '').strip().upper()
+    # Merchant coupons are an additional discount on the calculated merchant price.
+    coupon_code = (request.form.get('coupon_code') or '').strip().upper()
     applied_coupon = None
     discount = 0.0
     if coupon_code:
@@ -1779,8 +1790,16 @@ def place_order(service_id):
             or (candidate_coupon.max_uses and candidate_coupon.used_count >= candidate_coupon.max_uses)
             or (candidate_coupon.expires_at and candidate_coupon.expires_at <= datetime.utcnow())
         )
-        # Re-check on the server. Invalid, expired, exhausted, or already-used
-        # codes are ignored: the order proceeds at the ordinary base price.
+        # Re-check audience and selected products on the server at checkout.
+        if not coupon_invalid:
+            merchant_access = CouponMerchantAccess.query.filter_by(coupon_id=candidate_coupon.id).all()
+            service_access = CouponServiceAccess.query.filter_by(coupon_id=candidate_coupon.id).all()
+            if merchant_access:
+                coupon_invalid = (not user.is_trusted_merchant
+                    or not any(x.user_id == user.id for x in merchant_access)
+                    or not any(x.service_id == service.id for x in service_access))
+            elif user.is_trusted_merchant:
+                coupon_invalid = True
         if not coupon_invalid and CouponUse.query.filter_by(coupon_id=candidate_coupon.id, user_id=user.id).first():
             coupon_invalid = True
         if coupon_invalid:
@@ -2533,8 +2552,24 @@ def create_coupon():
     if expiry:
         try: expires = datetime.strptime(expiry, '%Y-%m-%d') + timedelta(days=1)
         except ValueError: flash('تاريخ انتهاء الكوبون غير صحيح.', 'error'); return redirect(url_for('admin'))
-    db.session.add(Coupon(code=code, discount_percent=percent, discount_fixed=fixed, max_uses=max_uses, expires_at=expires))
-    db.session.commit(); flash('تم إنشاء كوبون الخصم.', 'success'); return redirect(url_for('admin'))
+    coupon = Coupon(code=code, discount_percent=percent, discount_fixed=fixed, max_uses=max_uses, expires_at=expires)
+    db.session.add(coupon); db.session.flush()
+    merchant_phone = (request.form.get('merchant_phone') or '').strip()
+    selected_services = request.form.getlist('service_ids')
+    if merchant_phone:
+        digits = re.sub(r'\D', '', merchant_phone)
+        merchants = User.query.filter(User.is_trusted_merchant.is_(True)).all()
+        matched = [u for u in merchants if re.sub(r'\D', '', u.phone or '') == digits]
+        if not matched:
+            db.session.rollback(); flash('لم يتم العثور على تاجر معتمد بهذا الرقم.', 'error'); return redirect(url_for('admin') + '#coupon-center')
+        for merchant in matched:
+            db.session.add(CouponMerchantAccess(coupon_id=coupon.id, user_id=merchant.id))
+        valid_ids = {int(x) for x in selected_services if str(x).isdigit()}
+        if not valid_ids:
+            db.session.rollback(); flash('حدد المنتجات التي يسمح لهذا التاجر باستخدام الكوبون عليها.', 'error'); return redirect(url_for('admin') + '#coupon-center')
+        for sid in valid_ids:
+            if Service.query.get(sid): db.session.add(CouponServiceAccess(coupon_id=coupon.id, service_id=sid))
+    db.session.commit(); flash('تم إنشاء كوبون الخصم.' + (' الخاص بالتاجر والمنتجات المحددة.' if merchant_phone else ''), 'success'); return redirect(url_for('admin') + '#coupon-center')
 
 @app.route('/admin/coupons/<int:coupon_id>/toggle', methods=['POST'])
 @admin_required
@@ -2595,7 +2630,7 @@ def admin():
     all_categories = Category.query.all()
     ordered_categories = sorted(all_categories, key=lambda item: (0 if item.parent_id is None else item.parent_id, item.sort_order or 0, item.id))
     links = SocialLink.query.all()
-    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), ai_config=get_ai_assistant_config())
+    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config())
 
 
 @app.route('/admin/orders/status')

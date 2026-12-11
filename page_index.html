@@ -91,13 +91,7 @@ body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!import
 
  <section class="space-y-3" aria-label="البحث عن خدمة">
   <div><h2 class="text-base font-black text-white">ابحث عن خدمة</h2><p class="mt-1 text-xs text-gray-400">اكتب اسم الخدمة أو القسم للوصول إليها بسرعة.</p></div>
-  <div class="relative">
-   <svg class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-cyan-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-4-4"/></svg>
-   <input id="owjServiceSearch" type="search" autocomplete="off" placeholder="ابحث عن خدمة أو قسم..." class="w-full rounded-2xl border border-gray-800 bg-gray-900 py-3.5 pr-12 pl-4 text-sm text-white placeholder:text-gray-500 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/15" aria-label="ابحث عن خدمة أو قسم">
-   <button id="owjClearSearch" type="button" class="hidden absolute left-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-bold text-gray-400 hover:text-white">مسح</button>
-  </div>
-  <div class="mt-2 flex justify-end"><button type="button" id="ynFiltersToggle" aria-expanded="false" aria-controls="ynSearchControls" class="inline-flex items-center gap-2 rounded-xl border border-blue-400/40 bg-blue-500/10 px-4 py-2.5 text-xs font-black text-blue-600 dark:text-blue-200"><span aria-hidden="true">☷</span> الفلاتر</button></div>
-  <div id="ynSearchControls" hidden class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
+  <div id="ynSearchControls" hidden class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
    <select id="ynSearchCategory" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><option value="">كل الأقسام</option>{% for cat in categories %}<option value="{{ cat.id }}">{{ cat.name }}</option>{% endfor %}</select>
    <select id="ynSearchSort" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><option value="relevance">الأكثر صلة</option><option value="price_asc">السعر: الأقل</option><option value="price_desc">السعر: الأعلى</option></select>
    <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><input id="ynSearchAvailable" type="checkbox" class="accent-blue-600"> المتوفر فقط</label>
@@ -105,6 +99,12 @@ body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!import
    <input id="ynSearchMin" type="number" min="0" step="0.01" placeholder="أقل سعر $" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
    <input id="ynSearchMax" type="number" min="0" step="0.01" placeholder="أعلى سعر $" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
   </div>
+  <div class="relative">
+   <svg class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-cyan-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-4-4"/></svg>
+   <input id="owjServiceSearch" type="search" autocomplete="off" placeholder="اضغط هنا للبحث عن خدمة أو قسم..." class="w-full rounded-2xl border border-gray-800 bg-gray-900 py-3.5 pr-12 pl-4 text-sm text-white placeholder:text-gray-500 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/15" aria-label="ابحث عن خدمة أو قسم">
+   <button id="owjClearSearch" type="button" class="hidden absolute left-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-bold text-gray-400 hover:text-white">مسح</button>
+  </div>
+
   {% if popular_services %}<section class="yn-popular-section space-y-1 mt-2" id="ynSearchPopular" aria-label="المنتجات الأكثر طلباً" hidden><div class="flex items-center justify-between"><h2 class="text-xs font-black text-slate-800 dark:text-white">الأكثر طلباً</h2><span class="text-[9px] text-slate-500">اختيارات المتجر</span></div><div class="yn-popular-track" id="ynPopularTrack">{% for item in popular_services %}<a href="/product/{{ item.id }}" class="yn-popular-card"><span class="yn-popular-img">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.name }}" loading="lazy" decoding="async">{% else %}<b>Y</b>{% endif %}</span><span class="yn-popular-info"><strong>{{ item.name }}</strong><small>${{ (item.merchant_price if current_user and current_user.is_trusted_merchant and item.merchant_price else ((item.price_per_1000 or item.price) if item.service_type not in ['manual','smm_fixed','digital_no_fields'] else item.price))|money }}</small></span></a>{% endfor %}</div></section>{% endif %}
   <div id="ynRecentSearches" class="hidden flex flex-wrap items-center gap-2"><span class="text-[10px] font-bold text-slate-500">عمليات البحث الأخيرة</span><button id="ynClearRecent" type="button" class="text-[10px] font-bold text-rose-600">مسح السجل</button></div>
   <div id="owjSearchResults" class="hidden space-y-2" aria-live="polite"></div>
@@ -112,11 +112,11 @@ body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!import
  <section id="ynMainCategories"><div class="mb-4 flex items-center justify-between"><h2 class="text-base font-black text-white">الأقسام الرئيسية</h2><span class="text-xs text-gray-500">{{ categories|length }} أقسام</span></div><div class="owj-category-grid">{% for cat in categories %}<a href="/category/{{ cat.id }}" class="owj-category-card transition duration-200 hover:opacity-95"><span class="owj-category-image-wrap">{% if cat.image_url %}<img src="{{ cat.image_url }}" alt="{{ cat.name }}" loading="lazy" class="owj-category-image">{% else %}<span class="owj-category-image owj-category-placeholder">{{ cat.name[:1] }}</span>{% endif %}</span><h3 class="owj-category-name">{{ cat.name }}</h3></a>{% else %}<p class="col-span-full rounded-2xl border border-gray-800 bg-gray-900 p-5 text-center text-sm text-gray-400">ستظهر الأقسام هنا بعد إضافتها من لوحة الإدارة.</p>{% endfor %}</div></section>
 
   {% macro product_strip(items, heading, subtitle) %}
-  {% if items %}<section class="space-y-3"><div><h2 class="text-base font-black text-slate-800">{{ heading }}</h2><p class="mt-1 text-xs text-slate-500">{{ subtitle }}</p></div><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-   {% for item in items %}<a href="/product/{{ item.id }}" class="rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+  {% if items %}<section class="space-y-3"><div><h2 class="yn-offers-heading text-base font-black text-slate-800">{{ heading }}</h2><p class="mt-1 text-xs text-slate-500">{{ subtitle }}</p></div><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+   {% for item in items %}<a href="/product/{{ item.id }}" class="yn-product-card rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
     <div class="aspect-square overflow-hidden rounded-xl bg-slate-100">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.name }}" loading="lazy" decoding="async" class="h-full w-full object-cover">{% else %}<div class="flex h-full items-center justify-center text-2xl font-black text-blue-500">Y</div>{% endif %}</div>
     <h3 class="mt-2 line-clamp-2 min-h-10 text-xs font-black text-slate-800">{{ item.name }}</h3><div class="mt-1 flex items-center justify-between gap-1"><span class="text-xs font-black text-blue-700">${{ (item.merchant_price if current_user and current_user.is_trusted_merchant and item.merchant_price else ((item.price_per_1000 or item.price) if item.service_type not in ['manual','smm_fixed','digital_no_fields'] else item.price))|money }}{% if item.service_type not in ['manual','smm_fixed','digital_no_fields'] %}<small class="text-[9px] text-slate-500">/1000</small>{% endif %}</span>{% if item.discount_active and item.discount_percent %}<span class="rounded-full bg-rose-50 px-1.5 py-0.5 text-[9px] font-black text-rose-600">-{{ item.discount_percent|int }}%</span>{% endif %}</div>
-    <span class="mt-2 block rounded-lg bg-blue-600 py-2 text-center text-[10px] font-black text-white">اطلب الآن</span></a>{% endfor %}
+    <span class="yn-product-buy mt-2 block rounded-lg bg-blue-600 py-2 text-center text-[10px] font-black text-white">اطلب الآن</span></a>{% endfor %}
   </div></section>{% endif %}
   {% endmacro %}
   {{ product_strip(offer_services, 'عروض وخصومات نشطة', 'منتجات عليها خصومات مفعّلة حالياً.') }}
@@ -128,14 +128,14 @@ body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!import
 </div>
 <script>
 (() => {
- const input=document.getElementById('owjServiceSearch'), results=document.getElementById('owjSearchResults'), clear=document.getElementById('owjClearSearch'), controls=document.getElementById('ynSearchControls'), categories=document.getElementById('ynMainCategories'), popular=document.getElementById('ynSearchPopular'), filtersToggle=document.getElementById('ynFiltersToggle');
+ const input=document.getElementById('owjServiceSearch'), results=document.getElementById('owjSearchResults'), clear=document.getElementById('owjClearSearch'), controls=document.getElementById('ynSearchControls'), categories=document.getElementById('ynMainCategories'), popular=document.getElementById('ynSearchPopular');
  const category=document.getElementById('ynSearchCategory'), sort=document.getElementById('ynSearchSort'), available=document.getElementById('ynSearchAvailable'), offers=document.getElementById('ynSearchOffers'), minPrice=document.getElementById('ynSearchMin'), maxPrice=document.getElementById('ynSearchMax'), recent=document.getElementById('ynRecentSearches'), clearRecent=document.getElementById('ynClearRecent');
  if(!input||!results||!clear)return;
  const popularTrack=document.getElementById('ynPopularTrack');if(popularTrack&&popularTrack.children.length>1){popularTrack.innerHTML+=popularTrack.innerHTML;}
- if(filtersToggle&&controls){filtersToggle.addEventListener('click',()=>{const willOpen=controls.hidden;controls.hidden=!willOpen;filtersToggle.setAttribute('aria-expanded',String(willOpen));});}
  let timer=null, controller=null, searchOpen=false;
- function setSearchOpen(open){searchOpen=!!open;if(popular)popular.hidden=!searchOpen;if(!searchOpen){results.classList.add('hidden');}}
+ function setSearchOpen(open){searchOpen=!!open;if(popular)popular.hidden=!searchOpen;if(controls)controls.hidden=!searchOpen;if(!searchOpen){results.classList.add('hidden');}}
  input.addEventListener('focus',()=>setSearchOpen(true));
+ input.addEventListener('click',()=>setSearchOpen(true));
  const norm=v=>String(v||'').toLocaleLowerCase('ar').normalize('NFD').replace(/[\u064B-\u065F\u0670ـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').trim();
  const readRecent=()=>{try{return JSON.parse(localStorage.getItem('ynova-recent-searches')||'[]').filter(x=>typeof x==='string').slice(0,6)}catch(_){return[]}};
  function showRecent(){const values=readRecent();recent.classList.toggle('hidden',!!input.value.trim()||!values.length);recent.querySelectorAll('[data-recent-chip]').forEach(node=>node.remove());values.forEach(value=>{const b=document.createElement('button');b.type='button';b.className='rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700';b.dataset.recentChip='1';b.textContent=value;b.addEventListener('click',()=>{input.value=value;remember(value);search()});recent.appendChild(b)});}
@@ -153,7 +153,7 @@ body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!import
   const params=new URLSearchParams({q});if(category.value)params.set('category',category.value);if(sort.value)params.set('sort',sort.value);if(available.checked)params.set('available','1');if(offers.checked)params.set('offers','1');if(minPrice.value.trim())params.set('min_price',minPrice.value);if(maxPrice.value.trim())params.set('max_price',maxPrice.value);
   try{const response=await fetch('/api/search/services?'+params.toString(),{signal:controller.signal,headers:{'Accept':'application/json'},credentials:'same-origin'});if(!response.ok)throw new Error('search failed');const data=await response.json();render(data.results||[])}catch(error){if(error.name!=='AbortError'){results.textContent='تعذر إتمام البحث حالياً. حاول مرة أخرى.'}}
  }
- input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(search,220)});[category,sort,available,offers,minPrice,maxPrice].forEach(el=>el.addEventListener('change',search));if(clearRecent)clearRecent.addEventListener('click',()=>{try{localStorage.removeItem('ynova-recent-searches')}catch(_){}showRecent()});clear.addEventListener('click',()=>{input.value='';searchOpen=false;setSearchOpen(false);showRecent();input.blur()});input.addEventListener('keydown',e=>{if(e.key==='Enter'){remember(input.value.trim());search()}if(e.key==='Escape'){input.value='';setSearchOpen(false);showRecent();input.blur()}});showRecent();setSearchOpen(false);input.addEventListener('blur',()=>{window.setTimeout(()=>{if(!input.value.trim())setSearchOpen(false)},140)});
+ input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(search,220)});[category,sort,available,offers,minPrice,maxPrice].forEach(el=>el.addEventListener('change',search));if(clearRecent)clearRecent.addEventListener('click',()=>{try{localStorage.removeItem('ynova-recent-searches')}catch(_){}showRecent()});clear.addEventListener('click',()=>{input.value='';searchOpen=false;setSearchOpen(false);showRecent();input.blur()});input.addEventListener('keydown',e=>{if(e.key==='Enter'){remember(input.value.trim());search()}if(e.key==='Escape'){input.value='';setSearchOpen(false);showRecent();input.blur()}});showRecent();setSearchOpen(false);// Filters remain visible while used; Clear or Escape closes search.
 })();
 </script>
 
@@ -180,7 +180,6 @@ body.light-theme main section[aria-label="خدمات ينوفا ستور"] p{col
 {% endblock %}
 <style id="ynova-filter-drawer-and-category-size">
 #ynSearchControls[hidden]{display:none!important}
-#ynFiltersToggle{min-height:40px}
 .owj-category-grid{gap:clamp(11px,2.5vw,19px)!important}
 .owj-category-image-wrap{aspect-ratio:1.08/1!important}
 .owj-category-card{border-radius:18px!important}
@@ -188,4 +187,19 @@ body.light-theme main section[aria-label="خدمات ينوفا ستور"] p{col
 @media(max-width:639px){.owj-category-grid{gap:12px!important}.owj-category-image-wrap{aspect-ratio:1.08/1!important}.owj-category-name{font-size:clamp(13px,3.7vw,16px)!important}}
 body.light-theme #ynSearchControls{background:#fff!important;border-color:#dce6f3!important}
 body:not(.light-theme) #ynSearchControls{background:#101d31!important;border-color:#293e60!important}
+</style>
+
+<style id="ynova-premium-home-refresh-2026">
+.owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:clamp(10px,2.6vw,18px)!important}
+@media(min-width:1024px){.owj-category-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+.owj-category-card{border-radius:18px!important;border:1px solid rgba(126,166,220,.34)!important;background:linear-gradient(150deg,#172a45 0%,#0b1729 100%)!important;box-shadow:0 9px 22px rgba(0,0,0,.26)!important}
+.owj-category-image-wrap{aspect-ratio:1/1.06!important}.owj-category-name{font-size:clamp(12px,3.55vw,16px)!important;padding:13px 6px 10px!important;line-height:1.42!important}
+.yn-product-card{border:1px solid #2b4568!important;border-radius:18px!important;background:linear-gradient(155deg,#142741,#0c192c)!important;box-shadow:0 9px 22px rgba(0,0,0,.20)!important;overflow:hidden;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.yn-product-card:hover{transform:translateY(-3px);border-color:#6b91c5!important;box-shadow:0 14px 28px rgba(0,0,0,.28)!important}.yn-product-card .yn-product-buy{background:linear-gradient(110deg,#245b91,#168f9a)!important;border-radius:11px!important;padding:9px 5px!important}
+.yn-offers-heading{display:flex;align-items:center;gap:8px}.yn-offers-heading:before{content:'✦';color:#f3c76a;font-size:18px}
+#ynSearchControls{box-shadow:0 12px 28px rgba(0,0,0,.14)}#owjServiceSearch{min-height:54px!important;border-radius:17px!important}.owj-search-result{border-radius:16px!important;padding:13px!important;box-shadow:0 5px 14px rgba(0,0,0,.09)}
+@media(max-width:639px){.owj-category-grid{gap:10px!important}.owj-category-card{border-radius:16px!important}.owj-category-image-wrap{aspect-ratio:1/1.08!important}.owj-category-name{font-size:clamp(12px,3.6vw,15px)!important;padding:12px 5px 9px!important}}
+body.light-theme .owj-category-card,body.light-theme .yn-product-card{background:linear-gradient(150deg,#fff,#f3f7fd)!important;border-color:#d9e4f2!important;box-shadow:0 8px 20px rgba(30,60,100,.08)!important}
+body.light-theme .yn-product-card .yn-product-buy{color:#fff!important}
+@media(max-width:639px){ #ynMobileNav a{min-height:52px!important}#ynMobileNav a span{font-size:10.5px!important}#ynMobileNav{padding-left:12px!important;padding-right:12px!important}}
 </style>

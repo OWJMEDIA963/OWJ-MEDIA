@@ -4,8 +4,8 @@
 <div class="mx-auto max-w-3xl space-y-4 px-4 py-6">
   <div class="rounded-3xl border border-cyan-500/20 bg-gray-900 p-5">
     <h1 class="text-lg font-black text-white">الإشعارات</h1>
-    <p class="mt-2 text-xs leading-6 text-gray-400">{% if is_admin %}فعّل إشعارات الهاتف لتصلك تنبيهات فورية عند وصول طلب يدوي أو تلقائي، طلب شحن رصيد، تسجيل حساب جديد، طلب توثيق، أو رسالة دعم — حتى عندما لا تكون الصفحة مفتوحة.{% else %}ستظهر هنا تحديثات الدعم وشحن المحفظة. فعّل إشعارات الهاتف لتصلك حتى عندما لا تكون الصفحة مفتوحة.{% endif %}</p>
-    {% if vapid_public_key %}<div class="mt-3 flex flex-wrap gap-2"><button id="enablePush" type="button" class="rounded-xl bg-cyan-500 px-4 py-3 text-xs font-black text-gray-950">تفعيل إشعارات الهاتف</button>{% if is_admin %}<button id="testPush" type="button" class="rounded-xl border border-emerald-500 px-4 py-3 text-xs font-black text-emerald-300">إرسال إشعار تجريبي</button>{% endif %}</div><p id="pushStatus" class="mt-2 text-[11px] text-gray-400"></p>{% endif %}
+    <p class="mt-2 text-xs leading-6 text-gray-400">ستظهر هنا تحديثات حسابك وطلباتك ورسائل الدعم داخل الموقع.</p>
+
   </div>
   {% for item in notifications %}
   <div class="rounded-2xl border {% if item.is_read %}border-gray-800 bg-gray-900{% else %}border-cyan-500/30 bg-cyan-950/30{% endif %} p-4">
@@ -14,45 +14,5 @@
   </div>
   {% else %}<div class="rounded-2xl border border-gray-800 bg-gray-900 p-6 text-center text-xs text-gray-400">ما عندك إشعارات حاليًا.</div>{% endfor %}
 </div>
-{% if vapid_public_key %}
-<script>
-(function(){
- const button=document.getElementById('enablePush'), status=document.getElementById('pushStatus');
- function decodeKey(value){
-   const normalized=String(value||'').trim().replace(/^['"]|['"]$/g,'').replace(/\\s+/g,'').replace(/-/g,'+').replace(/_/g,'/');
-   if(!normalized||!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized))throw new Error('مفتاح VAPID العام ليس Base64/Base64URL صالحاً. راجع Render Environment.');
-   const unpadded=normalized.replace(/=+$/,'');
-   if(unpadded.length%4===1)throw new Error('طول مفتاح VAPID العام غير صالح.');
-   const raw=atob(unpadded+'='.repeat((4-unpadded.length%4)%4));
-   if(raw.length!==65||raw.charCodeAt(0)!==4)throw new Error('مفتاح VAPID العام يجب أن يكون مفتاح P-256 بطول 65 بايت.');
-   return Uint8Array.from(raw,c=>c.charCodeAt(0));
-  }
- button.addEventListener('click',async function(){
-  button.disabled=true; status.textContent='جارٍ تفعيل الإشعارات...';
-  try{
-   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)) throw new Error('المتصفح لا يدعم الإشعارات؛ جرّب Chrome أو Safari حديثًا على HTTPS.');
-   if(!window.isSecureContext) throw new Error('يلزم HTTPS لتفعيل Web Push.');\n    const permission=await Notification.requestPermission(); if(permission!=='granted') throw new Error('لم يتم السماح بالإشعارات من المتصفح.');
-   const registration=await navigator.serviceWorker.register('/sw.js',{scope:'/'}); await navigator.serviceWorker.ready;
-   let subscription=await registration.pushManager.getSubscription();
-   if(!subscription) subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeKey({{ vapid_public_key|tojson }})});
-   const response=await fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({subscription:subscription.toJSON()})});
-   const data=await response.json(); if(!response.ok||!data.ok) throw new Error(data.error||'تعذّر حفظ اشتراك الإشعارات.');
-   status.textContent='تم تفعيل إشعارات الهاتف بنجاح.';
-  }catch(error){status.textContent=error.message||'تعذّر التفعيل. تحقق من إعدادات المتصفح.';}
-  finally{button.disabled=false;}
- });
- const testButton=document.getElementById('testPush');
- if(testButton)testButton.addEventListener('click',async function(){
-  testButton.disabled=true; status.textContent='جارٍ إرسال إشعار الاختبار...';
-  try{
-   const response=await fetch('/api/push/test',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:'{}'});
-   const data=await response.json();
-   if(!response.ok||!data.ok)throw new Error(data.error||'فشل إرسال الإشعار التجريبي.');
-   status.textContent='تم إرسال الاختبار إلى '+data.subscriptions+' اشتراك/اشتراكات. تحقق من الهاتف.';
-  }catch(error){status.textContent=error.message||'تعذر إرسال الاختبار.';}
-  finally{testButton.disabled=false;}
- });
-})();
-</script>
-{% endif %}
+
 {% endblock %}

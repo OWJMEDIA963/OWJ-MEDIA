@@ -616,41 +616,9 @@ def _vapid_configuration():
 
 
 def send_user_notification(user_id, title, message, url='/notifications'):
-    """Persist an in-site notification and deliver Web Push to this user's devices."""
+    """Persist an in-site notification only; phone Web Push is disabled."""
     db.session.add(Notification(user_id=user_id, title=title[:160], message=message[:500], url=url[:500]))
     db.session.flush()
-    config = _vapid_configuration()
-    if not config:
-        app.logger.info("Web Push skipped user_id=%s reason=missing_or_invalid_vapid_config", user_id)
-        return
-    public_key, private_key, subject = config
-    try:
-        from pywebpush import webpush
-    except ImportError:
-        app.logger.error("Web Push unavailable: pywebpush package is not installed")
-        return
-    subscriptions = PushSubscription.query.filter_by(user_id=user_id).all()
-    if not subscriptions:
-        app.logger.info("Web Push no subscriptions user_id=%s", user_id)
-        return
-    payload = json.dumps({"title": title[:160], "body": message[:500], "url": url[:500]}, ensure_ascii=False)
-    for sub in subscriptions:
-        try:
-            webpush(
-                subscription_info={"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                data=payload,
-                vapid_private_key=private_key,
-                vapid_claims={"sub": subject},
-            )
-            app.logger.info("Web Push sent user_id=%s subscription_id=%s", user_id, sub.id)
-        except Exception as exc:
-            response = getattr(exc, "response", None)
-            status = getattr(response, "status_code", None)
-            app.logger.warning("Web Push failed user_id=%s subscription_id=%s status=%s error=%s",
-                               user_id, sub.id, status, str(exc)[:500])
-            if status in (404, 410):
-                db.session.delete(sub)
-                app.logger.info("Web Push expired subscription removed subscription_id=%s", sub.id)
 
 def send_admin_email_notification(title, message, url='/admin'):
     """Send admin event alerts by email when SMTP environment settings are configured."""
@@ -682,7 +650,7 @@ def send_admin_email_notification(title, message, url='/admin'):
 
 
 def notify_admins(title, message, url='/admin'):
-    """Send in-site, phone push, and configured email notifications to administrators."""
+    """Create in-site notifications and send configured email alerts to administrators."""
     for admin_user in User.query.filter_by(role='admin').all():
         send_user_notification(admin_user.id, title, message, url)
     send_admin_email_notification(title, message, url)
@@ -751,7 +719,7 @@ def campaign_price(base, user, service=None):
 def inject_globals():
     user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
     unread_count = Notification.query.filter_by(user_id=user.id, is_read=False).count() if user else 0
-    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'light'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service), 'vapid_public_key': os.environ.get('VAPID_PUBLIC_KEY', '').strip()}
+    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'light'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service)}
 
 def login_required(fn):
     @wraps(fn)
@@ -2645,7 +2613,7 @@ def admin_support_ticket(ticket_id):
 @login_required
 def notifications_page():
     items = Notification.query.filter_by(user_id=current_user().id).order_by(Notification.created_at.desc()).limit(100).all()
-    return render_template('page_notifications.html', notifications=items, vapid_public_key=os.environ.get('VAPID_PUBLIC_KEY', ''), is_admin=(current_user().role == 'admin'))
+    return render_template('page_notifications.html', notifications=items, is_admin=(current_user().role == 'admin'))
 
 
 @app.route('/notifications/read/<int:notification_id>', methods=['POST'])
@@ -2655,24 +2623,6 @@ def notification_read(notification_id):
     item.is_read = True
     db.session.commit()
     return redirect(item.url or url_for('notifications_page'))
-
-
-@app.route('/api/push/subscribe', methods=['POST'])
-@login_required
-def push_subscribe():
-    data = request.get_json(silent=True) or {}
-    sub = data.get('subscription') or {}
-    keys = sub.get('keys') or {}
-    endpoint, p256dh, auth = sub.get('endpoint'), keys.get('p256dh'), keys.get('auth')
-    if not all(isinstance(v, str) and v for v in (endpoint, p256dh, auth)):
-        return jsonify(ok=False, error='بيانات الاشتراك غير مكتملة'), 400
-    existing = PushSubscription.query.filter_by(endpoint=endpoint).first()
-    if existing:
-        existing.user_id, existing.p256dh, existing.auth = current_user().id, p256dh, auth
-    else:
-        db.session.add(PushSubscription(user_id=current_user().id, endpoint=endpoint, p256dh=p256dh, auth=auth))
-    db.session.commit()
-    return jsonify(ok=True)
 
 
 @app.route('/api/push/unsubscribe', methods=['POST'])
@@ -2685,65 +2635,6 @@ def push_unsubscribe():
     PushSubscription.query.filter_by(user_id=current_user().id, endpoint=endpoint).delete(synchronize_session=False)
     db.session.commit()
     return jsonify(ok=True)
-
-
-@app.route('/api/push/test', methods=['POST'])
-@login_required
-@admin_required
-def push_test():
-    config = _vapid_configuration()
-    if not config:
-        return jsonify(ok=False, error='إعداد مفاتيح VAPID غير صالح أو غير مكتمل. راجع Render Logs دون مشاركة المفتاح الخاص.'), 503
-    count = PushSubscription.query.filter_by(user_id=current_user().id).count()
-    if not count:
-        return jsonify(ok=False, error='لا يوجد اشتراك محفوظ لهذا الحساب. فعّل الإشعارات أولاً.'), 404
-    send_user_notification(current_user().id, 'اختبار إشعارات YNOVA STORE',
-                           'إذا ظهر هذا التنبيه فقد وصل إشعار الاختبار إلى هذا الجهاز.',
-                           url_for('notifications_page'))
-    db.session.commit()
-    app.logger.info("Admin Web Push test queued user_id=%s subscriptions=%s", current_user().id, count)
-    return jsonify(ok=True, subscriptions=count)
-
-
-@app.route('/sw.js')
-def service_worker():
-    from flask import Response
-    js = r"""
-'use strict';
-self.addEventListener('install', function(event) { self.skipWaiting(); });
-self.addEventListener('activate', function(event) { event.waitUntil(self.clients.claim()); });
-self.addEventListener('push', function(event) {
-  var payload = {};
-  try { payload = event.data ? event.data.json() : {}; }
-  catch (error) { payload = {body: event.data ? event.data.text() : 'لديك إشعار جديد'}; }
-  var title = payload.title || 'YNOVA STORE';
-  var options = {
-    body: payload.body || 'لديك تحديث جديد',
-    icon: '/assets/asset_ynova-favicon-192.png',
-    badge: '/assets/asset_ynova-favicon-48.png',
-    data: { url: payload.url || '/notifications' },
-    tag: payload.tag || 'ynova-' + Date.now(),
-    renotify: false
-  };
-  event.waitUntil(self.registration.showNotification(title, options));
-});
-self.addEventListener('notificationclick', function(event) {
-  event.notification.close();
-  var target = event.notification.data && event.notification.data.url || '/notifications';
-  event.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(function(windows) {
-    for (var i = 0; i < windows.length; i++) {
-      var client = windows[i];
-      if ('focus' in client) {
-        if ('navigate' in client) client.navigate(target);
-        return client.focus();
-      }
-    }
-    return self.clients.openWindow(target);
-  }));
-});
-"""
-    return Response(js, mimetype='application/javascript',
-                    headers={'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache'})
 
 
 @app.route('/admin/accounts')

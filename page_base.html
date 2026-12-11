@@ -531,20 +531,6 @@ body.light-theme a:focus-visible,body.light-theme button:focus-visible,body.ligh
         </div>
     </header>
 
-    {% if current_user and vapid_public_key %}
-    <section id="ynPushPrompt" class="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-6xl rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-slate-800 shadow-sm" data-vapid-key="{{ vapid_public_key }}">
-      <div class="flex items-center gap-3">
-        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-xl" aria-hidden="true">🔔</span>
-        <div class="min-w-0 flex-1">
-          <p class="text-xs font-black">{% if current_user.role == 'admin' %}فعّل إشعارات الإدارة على هاتفك{% else %}فعّل إشعارات YNOVA STORE{% endif %}</p>
-          <p class="mt-0.5 text-[11px] leading-5 text-slate-600">{% if current_user.role == 'admin' %}لتصلك الطلبات ورسائل العملاء فوراً.{% else %}لتصلك تحديثات طلباتك والعروض مباشرة على هاتفك.{% endif %}</p>
-          <p id="ynPushStatus" class="mt-1 text-[10px] text-slate-500" role="status" aria-live="polite"></p>
-        </div>
-        <button id="ynPushEnable" type="button" class="shrink-0 rounded-xl bg-blue-600 px-3 py-2.5 text-[11px] font-black text-white shadow-sm">تفعيل</button>
-      </div>
-    </section>
-    {% endif %}
-
     {% if active_store_campaign %}
     <section id="ynCampaignBanner" class="yn-campaign-banner yn-campaign-{{ active_store_campaign.layout_style }} yn-animation-{{ active_store_campaign.animation }}" style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }};">
       {% if active_store_campaign.image_url %}<div class="yn-campaign-image" style="background-image:url('{{ active_store_campaign.image_url|e }}')"></div>{% endif %}
@@ -821,51 +807,9 @@ body.light-theme #novaLoading .nova-loader .text-white{color:#182a45!important}
 body.light-theme #novaLoading .nova-loader .text-slate-400{color:#66758b!important}
 @media(max-width:639px){body{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}body.light-theme #ynMobileNav{padding-bottom:calc(8px + env(safe-area-inset-bottom))!important}}
 </style>
-{% if current_user and vapid_public_key %}
 <script>
-(function(){
- const panel=document.getElementById('ynPushPrompt');
- const button=document.getElementById('ynPushEnable');
- const status=document.getElementById('ynPushStatus');
- if(!panel||!button||!status)return;
- const publicKey=panel.dataset.vapidKey||'';
- function decodeKey(value){
-   const normalized=String(value||'').trim().replace(/^['"]|['"]$/g,'').replace(/\s+/g,'').replace(/-/g,'+').replace(/_/g,'/');
-   if(!normalized||!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized))throw new Error('مفتاح VAPID العام ليس Base64/Base64URL صالحاً. راجع Render Environment.');
-   const unpadded=normalized.replace(/=+$/,'');
-   if(unpadded.length%4===1)throw new Error('طول مفتاح VAPID العام غير صالح.');
-   const raw=atob(unpadded+'='.repeat((4-unpadded.length%4)%4));
-   if(raw.length!==65||raw.charCodeAt(0)!==4)throw new Error('مفتاح VAPID العام يجب أن يكون مفتاح P-256 بطول 65 بايت.');
-   return Uint8Array.from(raw,c=>c.charCodeAt(0));
-  }
- async function syncState(){
-  try{
-   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return;
-   const reg=await navigator.serviceWorker.getRegistration('/');
-   const sub=reg&&await reg.pushManager.getSubscription();
-   if(sub){button.textContent='مفعّلة ✓';button.disabled=true;button.classList.remove('bg-blue-600');button.classList.add('bg-emerald-600');status.textContent='الإشعارات مفعّلة على هذا الجهاز.';}
-   else if(Notification.permission==='denied'){button.textContent='الإذن محظور';button.disabled=true;status.textContent='يمكن تغيير الإذن من إعدادات الموقع في المتصفح.';}
-  }catch(e){}
- }
- button.addEventListener('click',async function(){
-  button.disabled=true;status.textContent='جارٍ طلب السماح من المتصفح...';
-  try{
-   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw new Error('هذا المتصفح لا يدعم إشعارات المواقع. افتح الموقع عبر Chrome محدّث على Android.');
-   if(!window.isSecureContext)throw new Error('يلزم فتح الموقع عبر اتصال HTTPS آمن.');
-   const permission=await Notification.requestPermission();
-   if(permission!=='granted')throw new Error('لم يتم السماح بالإشعارات. يمكنك المحاولة لاحقاً من إعدادات الموقع.');
-   const registration=await navigator.serviceWorker.register('/sw.js',{scope:'/'});
-   await navigator.serviceWorker.ready;
-   let subscription=await registration.pushManager.getSubscription();
-   if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeKey(publicKey)});
-   const response=await fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({subscription:subscription.toJSON()})});
-   const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'تعذّر حفظ اشتراك الإشعارات.');
-   button.textContent='مفعّلة ✓';button.classList.remove('bg-blue-600');button.classList.add('bg-emerald-600');status.textContent='تم التفعيل بنجاح! ستصلك إشعارات YNOVA STORE على هذا الجهاز.';
-  }catch(error){status.textContent=error.message||'تعذّر التفعيل. حاول مرة أخرى.';button.disabled=false;}
- });
- syncState();
-})();
+/* Phone Web Push is disabled. Clean up old subscriptions and unregister its worker. */
+(function(){if(!('serviceWorker' in navigator))return;window.addEventListener('load',async function(){try{const regs=await navigator.serviceWorker.getRegistrations();for(const reg of regs){try{const worker=reg.active||reg.waiting||reg.installing;if(!worker||worker.scriptURL.indexOf('/sw.js')===-1)continue;const sub=reg.pushManager?await reg.pushManager.getSubscription():null;if(sub){try{await fetch('/api/push/unsubscribe',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({endpoint:sub.endpoint})})}catch(_){}try{await sub.unsubscribe()}catch(_){}}if(reg.active&&reg.active.scriptURL.indexOf('/sw.js')!==-1)await reg.unregister()}catch(_){}}}catch(_){}},{once:true})})();
 </script>
-{% endif %}
 </body>
 </html>

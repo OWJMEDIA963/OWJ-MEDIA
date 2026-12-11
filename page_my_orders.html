@@ -30,6 +30,29 @@
 .order-review button{justify-self:start;background:#1764df;color:#fff;border-radius:11px;padding:10px 16px;font-size:11px;font-weight:900}
 .orders-empty{background:#fff;border:1px dashed #cbd9eb;border-radius:20px;padding:34px 18px;text-align:center;color:#64748b}
 @media(min-width:640px){.orders-page{padding:30px 20px 40px}.order-card{padding:19px 20px}.order-name{font-size:16px}}
+
+/* Night-mode adaptation: keep the order page consistent with the dark storefront. */
+body:not(.light-theme) .orders-page{color:#e7eef9}
+body:not(.light-theme) .orders-heading h1{color:#f1f6ff}
+body:not(.light-theme) .orders-heading p{color:#9aabc2}
+body:not(.light-theme) .order-card{background:#101d31;border-color:#263b59;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+body:not(.light-theme) .order-name{color:#edf4ff}
+body:not(.light-theme) .order-id,body:not(.light-theme) .order-meta{color:#9aabc2}
+body:not(.light-theme) .order-meta strong{color:#dce9fb}
+body:not(.light-theme) .order-divider{background:#263b59}
+body:not(.light-theme) .order-delivery{background:#142743;border-color:#31547e}
+body:not(.light-theme) .order-delivery-title{color:#9bc7ff}
+body:not(.light-theme) .order-delivery-data{background:#0b1526;border-color:#2a4263;color:#e5efff}
+body:not(.light-theme) .order-secret-hint{color:#a7bad4}
+body:not(.light-theme) .order-note{background:#351b29;border-color:#713247;color:#ffc5d0}
+body:not(.light-theme) .order-pending-delivery{background:#332a18;border-color:#6c5428;color:#f5d99b}
+body:not(.light-theme) .order-review{border-color:#263b59}
+body:not(.light-theme) .order-review label{color:#b6c6dc}
+body:not(.light-theme) .order-review select,body:not(.light-theme) .order-review input{background:#0b1526;border-color:#344b6b;color:#e7eef9}
+body:not(.light-theme) .orders-empty{background:#101d31;border-color:#344b6b;color:#b5c4d8}
+body:not(.light-theme) .orders-empty .font-black{color:#edf4ff}
+body:not(.light-theme) .orders-heading a{background:#172b48;border-color:#35547c;color:#a9ceff}
+
 </style>
 <div class="orders-page">
   <div class="orders-heading">

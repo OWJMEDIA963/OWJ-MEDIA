@@ -291,6 +291,7 @@ class Service(db.Model):
     start_time = db.Column(db.String(180), default='')
     is_available = db.Column(db.Boolean, default=True)
     sort_order = db.Column(db.Integer, default=0, nullable=False)
+    show_in_popular = db.Column(db.Boolean, default=False, nullable=False)
     category = db.relationship('Category', backref=db.backref('services', lazy=True))
 
 class SMMProvider(db.Model):
@@ -928,12 +929,10 @@ def sitemap_xml():
 @app.route('/')
 def index():
     categories = Category.query.filter_by(parent_id=None).order_by(Category.sort_order.asc(), Category.id.asc()).all()
-    popular_services = (Service.query.outerjoin(Order, Order.service_id == Service.id)
-                        .filter(Service.is_available.is_(True)).group_by(Service.id).having(db.func.count(Order.id) > 0)
-                        .order_by(db.func.count(Order.id).desc(), Service.id.desc()).limit(6).all())
-    new_services = Service.query.filter_by(is_available=True).order_by(Service.id.desc()).limit(6).all()
+    popular_services = (Service.query.filter_by(is_available=True, show_in_popular=True)
+                        .order_by(Service.sort_order.asc(), Service.id.desc()).limit(12).all())
     offer_services = Service.query.filter_by(is_available=True, discount_active=True).filter(Service.discount_percent > 0).order_by(Service.discount_percent.desc(), Service.id.desc()).limit(6).all()
-    return render_template('page_index.html', categories=categories, services=[], popular_services=popular_services, new_services=new_services, offer_services=offer_services)
+    return render_template('page_index.html', categories=categories, services=[], popular_services=popular_services, offer_services=offer_services)
 
 @app.route('/api/search/services')
 def search_services_api():
@@ -3604,7 +3603,7 @@ def add_service():
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
-    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
+    service=Service(name=name, category_id=cat.id, show_in_popular=(request.form.get('show_in_popular') == '1'), price=price, price_per_1000=price, merchant_price=merchant_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
         db.session.add(service)
         db.session.commit()
@@ -3653,6 +3652,7 @@ def update_service(service_id):
         flash('اختر مزوّد API وأدخل رقم الخدمة للتلقائي SMM.', 'error')
         return redirect(url_for('admin'))
     service.name = name
+    service.show_in_popular = request.form.get('show_in_popular') == '1'
     service.category_id = category.id
     service.price = price
     service.price_per_1000 = price
@@ -4028,6 +4028,16 @@ def import_backup():
 
 with app.app_context():
     db.create_all()
+    # Safe additive migration: manually curated homepage 'most requested' products.
+    try:
+        from sqlalchemy import inspect
+        service_columns = {column['name'] for column in inspect(db.engine).get_columns('service')}
+        if 'show_in_popular' not in service_columns:
+            db.session.execute(db.text('ALTER TABLE service ADD COLUMN show_in_popular BOOLEAN NOT NULL DEFAULT FALSE'))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('Could not add the optional homepage popular-product flag')
     # One-time brand refresh: make the new blue-and-silver light appearance the site default.
     # Existing user data and account preferences are untouched; administrators can still change the default later.
     try:

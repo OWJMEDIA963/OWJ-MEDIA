@@ -61,6 +61,28 @@
 .nova-market-intro{background:#070d1b!important}
 @media(min-width:1024px){.owj-category-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:18px!important}.owj-category-image-wrap{aspect-ratio:1/1!important}}
 
+
+/* YNOVA requested homepage refinements */
+#ynSearchControls[hidden],#ynMainCategories[hidden]{display:none!important}
+.owj-category-grid{gap:clamp(10px,2.2vw,18px)!important}
+.owj-category-card{border-radius:17px!important}
+.owj-category-image-wrap{aspect-ratio:1.08/1!important}
+.owj-category-name{font-size:clamp(12px,3.2vw,16px)!important;padding:12px 7px 7px!important}
+@media(max-width:639px){.owj-category-grid{gap:11px!important}.owj-category-card{min-height:0!important;border-radius:17px!important}.owj-category-image-wrap{aspect-ratio:1/1!important}.owj-category-name{font-size:clamp(12px,3.35vw,15px)!important;padding:12px 6px 9px!important;line-height:1.4!important}}
+.yn-popular-section{min-width:0;padding:3px 0}
+.yn-popular-track{display:flex;gap:9px;overflow:hidden;direction:rtl;white-space:nowrap;animation:ynPopularMove 28s linear infinite;will-change:transform;padding:2px 1px 7px}
+.yn-popular-track:hover,.yn-popular-track:focus-within{animation-play-state:paused}
+.yn-popular-card{display:flex;align-items:center;gap:8px;flex:0 0 172px;min-width:0;padding:7px;border:1px solid #dce6f3;border-radius:13px;background:#fff;box-shadow:0 3px 10px rgba(20,50,90,.06);text-decoration:none}
+.yn-popular-img{width:43px;height:43px;flex:0 0 43px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;background:#edf3fb;color:#2873d8;font-weight:900}
+.yn-popular-img img{width:100%;height:100%;object-fit:cover}.yn-popular-info{display:flex;flex-direction:column;gap:4px;min-width:0;white-space:normal}.yn-popular-info strong{font-size:10px;line-height:1.35;color:#203451;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.yn-popular-info small{font-size:10px;font-weight:900;color:#1764df}
+@keyframes ynPopularMove{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.yn-popular-track{animation:none;overflow-x:auto}}
+body:not(.light-theme) .yn-popular-card{background:#101d31;border-color:#293e60}.dark .yn-popular-info strong{color:#edf4ff}
+body.light-theme .yn-popular-card{background:#fff;border-color:#dce6f3}body.light-theme .yn-popular-info strong{color:#203451}
+body:not(.light-theme) .yn-popular-section h2{color:#f1f6ff!important}
+body:not(.light-theme) #ynSearchControls select,body:not(.light-theme) #ynSearchControls input:not([type="checkbox"]){background:#101d31!important;border-color:#2a4263!important;color:#e5efff!important}
+body:not(.light-theme) #ynSearchControls label{background:#101d31!important;border-color:#2a4263!important;color:#dce9fb!important}
+body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!important}
 </style>
 <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4 sm:space-y-6">
  <section class="mb-5 overflow-hidden rounded-3xl border border-blue-400/15 bg-gradient-to-l from-slate-950 via-blue-950/40 to-slate-900 p-5 md:p-7">
@@ -74,7 +96,7 @@
    <input id="owjServiceSearch" type="search" autocomplete="off" placeholder="ابحث عن خدمة أو قسم..." class="w-full rounded-2xl border border-gray-800 bg-gray-900 py-3.5 pr-12 pl-4 text-sm text-white placeholder:text-gray-500 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/15" aria-label="ابحث عن خدمة أو قسم">
    <button id="owjClearSearch" type="button" class="hidden absolute left-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-bold text-gray-400 hover:text-white">مسح</button>
   </div>
-  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+  <div id="ynSearchControls" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2" hidden>
    <select id="ynSearchCategory" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><option value="">كل الأقسام</option>{% for cat in categories %}<option value="{{ cat.id }}">{{ cat.name }}</option>{% endfor %}</select>
    <select id="ynSearchSort" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><option value="relevance">الأكثر صلة</option><option value="price_asc">السعر: الأقل</option><option value="price_desc">السعر: الأعلى</option></select>
    <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><input id="ynSearchAvailable" type="checkbox" class="accent-blue-600"> المتوفر فقط</label>
@@ -85,7 +107,7 @@
   <div id="ynRecentSearches" class="hidden flex flex-wrap items-center gap-2"><span class="text-[10px] font-bold text-slate-500">عمليات البحث الأخيرة</span><button id="ynClearRecent" type="button" class="text-[10px] font-bold text-rose-600">مسح السجل</button></div>
   <div id="owjSearchResults" class="hidden space-y-2" aria-live="polite"></div>
  </section>
- <section><div class="mb-4 flex items-center justify-between"><h2 class="text-base font-black text-white">الأقسام الرئيسية</h2><span class="text-xs text-gray-500">{{ categories|length }} أقسام</span></div><div class="owj-category-grid">{% for cat in categories %}<a href="/category/{{ cat.id }}" class="owj-category-card transition duration-200 hover:opacity-95"><span class="owj-category-image-wrap">{% if cat.image_url %}<img src="{{ cat.image_url }}" alt="{{ cat.name }}" loading="lazy" class="owj-category-image">{% else %}<span class="owj-category-image owj-category-placeholder">{{ cat.name[:1] }}</span>{% endif %}</span><h3 class="owj-category-name">{{ cat.name }}</h3></a>{% else %}<p class="col-span-full rounded-2xl border border-gray-800 bg-gray-900 p-5 text-center text-sm text-gray-400">ستظهر الأقسام هنا بعد إضافتها من لوحة الإدارة.</p>{% endfor %}</div></section>
+ <section id="ynMainCategories" hidden><div class="mb-4 flex items-center justify-between"><h2 class="text-base font-black text-white">الأقسام الرئيسية</h2><span class="text-xs text-gray-500">{{ categories|length }} أقسام</span></div><div class="owj-category-grid">{% for cat in categories %}<a href="/category/{{ cat.id }}" class="owj-category-card transition duration-200 hover:opacity-95"><span class="owj-category-image-wrap">{% if cat.image_url %}<img src="{{ cat.image_url }}" alt="{{ cat.name }}" loading="lazy" class="owj-category-image">{% else %}<span class="owj-category-image owj-category-placeholder">{{ cat.name[:1] }}</span>{% endif %}</span><h3 class="owj-category-name">{{ cat.name }}</h3></a>{% else %}<p class="col-span-full rounded-2xl border border-gray-800 bg-gray-900 p-5 text-center text-sm text-gray-400">ستظهر الأقسام هنا بعد إضافتها من لوحة الإدارة.</p>{% endfor %}</div></section>
 
   {% macro product_strip(items, heading, subtitle) %}
   {% if items %}<section class="space-y-3"><div><h2 class="text-base font-black text-slate-800">{{ heading }}</h2><p class="mt-1 text-xs text-slate-500">{{ subtitle }}</p></div><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -95,8 +117,7 @@
     <span class="mt-2 block rounded-lg bg-blue-600 py-2 text-center text-[10px] font-black text-white">اطلب الآن</span></a>{% endfor %}
   </div></section>{% endif %}
   {% endmacro %}
-  {{ product_strip(popular_services, 'الأكثر مبيعاً', 'الخدمات التي يطلبها العملاء باستمرار.') }}
-  {{ product_strip(new_services, 'وصل حديثاً', 'أحدث الخدمات المضافة إلى المتجر.') }}
+  {% if popular_services %}<section class="yn-popular-section space-y-2" aria-label="الأكثر طلباً"><div class="flex items-center justify-between"><h2 class="text-sm font-black text-slate-800 dark:text-white">الأكثر طلباً</h2><span class="text-[10px] text-slate-500">اختيارات المتجر</span></div><div class="yn-popular-track" id="ynPopularTrack">{% for item in popular_services %}<a href="/product/{{ item.id }}" class="yn-popular-card"><span class="yn-popular-img">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.name }}" loading="lazy" decoding="async">{% else %}<b>Y</b>{% endif %}</span><span class="yn-popular-info"><strong>{{ item.name }}</strong><small>${{ (item.merchant_price if current_user and current_user.is_trusted_merchant and item.merchant_price else ((item.price_per_1000 or item.price) if item.service_type not in ['manual','smm_fixed','digital_no_fields'] else item.price))|money }}</small></span></a>{% endfor %}</div></section>{% endif %}
   {{ product_strip(offer_services, 'عروض وخصومات نشطة', 'منتجات عليها خصومات مفعّلة حالياً.') }}
 
   <section class="rounded-2xl border border-slate-800 bg-slate-900/50 p-4" aria-label="خدمات ينوفا ستور">
@@ -106,10 +127,13 @@
 </div>
 <script>
 (() => {
- const input=document.getElementById('owjServiceSearch'), results=document.getElementById('owjSearchResults'), clear=document.getElementById('owjClearSearch');
+ const input=document.getElementById('owjServiceSearch'), results=document.getElementById('owjSearchResults'), clear=document.getElementById('owjClearSearch'), controls=document.getElementById('ynSearchControls'), categories=document.getElementById('ynMainCategories');
  const category=document.getElementById('ynSearchCategory'), sort=document.getElementById('ynSearchSort'), available=document.getElementById('ynSearchAvailable'), offers=document.getElementById('ynSearchOffers'), minPrice=document.getElementById('ynSearchMin'), maxPrice=document.getElementById('ynSearchMax'), recent=document.getElementById('ynRecentSearches'), clearRecent=document.getElementById('ynClearRecent');
  if(!input||!results||!clear)return;
- let timer=null, controller=null;
+ const popularTrack=document.getElementById('ynPopularTrack');if(popularTrack&&popularTrack.children.length>1){popularTrack.innerHTML+=popularTrack.innerHTML;}
+ let timer=null, controller=null, searchOpen=false;
+ function setSearchOpen(open){searchOpen=!!open;[controls,categories].forEach(el=>{if(el)el.hidden=!searchOpen;});if(!searchOpen){results.classList.add('hidden');if(controls)controls.hidden=true;if(categories)categories.hidden=true;}}
+ input.addEventListener('focus',()=>setSearchOpen(true));
  const norm=v=>String(v||'').toLocaleLowerCase('ar').normalize('NFD').replace(/[\u064B-\u065F\u0670ـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').trim();
  const readRecent=()=>{try{return JSON.parse(localStorage.getItem('ynova-recent-searches')||'[]').filter(x=>typeof x==='string').slice(0,6)}catch(_){return[]}};
  function showRecent(){const values=readRecent();recent.classList.toggle('hidden',!!input.value.trim()||!values.length);recent.querySelectorAll('[data-recent-chip]').forEach(node=>node.remove());values.forEach(value=>{const b=document.createElement('button');b.type='button';b.className='rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700';b.dataset.recentChip='1';b.textContent=value;b.addEventListener('click',()=>{input.value=value;remember(value);search()});recent.appendChild(b)});}
@@ -123,11 +147,11 @@
    const status=document.createElement('div');status.className='mt-1 text-[10px] '+(item.available?'text-emerald-600':'text-rose-600');status.textContent=item.available?'متوفر':'غير متوفر';side.appendChild(status);a.appendChild(side);results.appendChild(a);
   });
  }
- async function search(){const q=input.value.trim();clear.classList.toggle('hidden',!q);showRecent();if(!q){results.classList.add('hidden');return}if(controller)controller.abort();controller=new AbortController();results.classList.remove('hidden');results.innerHTML='<div class="rounded-xl bg-white p-4 text-center text-xs text-slate-500">جارٍ البحث...</div>';
+ async function search(){const q=input.value.trim();clear.classList.toggle('hidden',!q);showRecent();if(q)setSearchOpen(true);if(!q){results.classList.add('hidden');if(!searchOpen||document.activeElement!==input)setSearchOpen(false);return}if(controller)controller.abort();controller=new AbortController();results.classList.remove('hidden');results.innerHTML='<div class="rounded-xl bg-white p-4 text-center text-xs text-slate-500">جارٍ البحث...</div>';
   const params=new URLSearchParams({q});if(category.value)params.set('category',category.value);if(sort.value)params.set('sort',sort.value);if(available.checked)params.set('available','1');if(offers.checked)params.set('offers','1');if(minPrice.value.trim())params.set('min_price',minPrice.value);if(maxPrice.value.trim())params.set('max_price',maxPrice.value);
   try{const response=await fetch('/api/search/services?'+params.toString(),{signal:controller.signal,headers:{'Accept':'application/json'},credentials:'same-origin'});if(!response.ok)throw new Error('search failed');const data=await response.json();render(data.results||[])}catch(error){if(error.name!=='AbortError'){results.textContent='تعذر إتمام البحث حالياً. حاول مرة أخرى.'}}
  }
- input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(search,220)});[category,sort,available,offers,minPrice,maxPrice].forEach(el=>el.addEventListener('change',search));if(clearRecent)clearRecent.addEventListener('click',()=>{try{localStorage.removeItem('ynova-recent-searches')}catch(_){}showRecent()});clear.addEventListener('click',()=>{input.value='';search();input.focus()});input.addEventListener('keydown',e=>{if(e.key==='Enter'){remember(input.value.trim());search()}if(e.key==='Escape'){input.value='';search()}});showRecent();
+ input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(search,220)});[category,sort,available,offers,minPrice,maxPrice].forEach(el=>el.addEventListener('change',search));if(clearRecent)clearRecent.addEventListener('click',()=>{try{localStorage.removeItem('ynova-recent-searches')}catch(_){}showRecent()});clear.addEventListener('click',()=>{input.value='';searchOpen=false;setSearchOpen(false);showRecent();input.blur()});input.addEventListener('keydown',e=>{if(e.key==='Enter'){remember(input.value.trim());search()}if(e.key==='Escape'){input.value='';setSearchOpen(false);showRecent();input.blur()}});showRecent();setSearchOpen(false);input.addEventListener('blur',()=>{window.setTimeout(()=>{if(!input.value.trim())setSearchOpen(false)},140)});
 })();
 </script>
 

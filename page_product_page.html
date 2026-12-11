@@ -25,6 +25,20 @@
 .product-extra{margin:0 14px 14px;border:1px solid rgba(56,189,248,.17);border-radius:12px;padding:10px 12px;font-size:11px;color:#c4d6e8;line-height:1.8}
 .product-extra summary{font-weight:800;cursor:pointer;color:#8bdcf2}
 @media(max-width:420px){.product-page{padding:8px 9px 22px}.product-hero{grid-template-columns:86px minmax(0,1fr);gap:10px;padding:11px}.product-image{width:86px;border-radius:11px}.product-name{font-size:16px}.product-price{font-size:17px}.product-description{padding:0 11px 10px;font-size:11px}.product-meta{padding:9px 11px}.product-form{padding:11px;gap:10px}.product-field{padding:10px}.product-input{min-height:43px}.product-price-box{padding:10px}.product-total strong{font-size:20px}}
+/* YNOVA Luxury Dark product detail polish */
+.product-page{max-width:820px;padding-top:14px}
+.product-panel{background:linear-gradient(155deg,#17243a 0%,#0b1425 72%,#09111f 100%);border-color:rgba(112,157,207,.24);box-shadow:0 16px 42px rgba(0,0,0,.28)}
+.product-hero{background:linear-gradient(110deg,rgba(37,72,111,.18),transparent)}
+.product-image{background:#0a1526;border:1px solid rgba(112,157,207,.2);padding:8px}
+.product-price{color:#8be0ec}.product-field{background:rgba(5,14,27,.62);border-color:rgba(112,157,207,.2)}
+.product-input{background:#081323;border-color:#2a405d;color:#f4f7fb}
+.product-input:focus{border-color:#64cce5;box-shadow:0 0 0 3px rgba(100,204,229,.12)}
+.product-price-box{background:rgba(5,14,27,.72);border-color:rgba(112,157,207,.25)}
+.product-total strong{color:#8be0ec}
+.product-submit{background:linear-gradient(110deg,#53c9df,#8be0ec);color:#071827;box-shadow:0 8px 20px rgba(45,166,197,.16)}
+.product-extra{background:rgba(5,14,27,.45);border-color:rgba(112,157,207,.2)}
+.product-extra summary{color:#8bd9ec}.product-extra[open] summary{margin-bottom:6px}
+
 </style>
 <div class="product-page" dir="rtl">
   <a class="product-back" href="{{ url_for('category_services', category_id=service.category_id) }}">← العودة إلى المنتجات</a>

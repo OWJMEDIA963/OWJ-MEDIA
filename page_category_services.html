@@ -31,6 +31,18 @@
  #serviceDetailsModal>div{max-height:88dvh!important;overflow-y:auto!important;border-radius:24px!important}
 }
 @media(min-width:640px){.yn-order-sheet{width:min(100%,310px)!important;max-width:310px!important;max-height:82vh!important;overflow-y:auto!important;padding:11px!important;gap:8px!important} #orderForm{gap:7px!important} #orderForm input{min-height:33px!important;height:33px!important;padding:6px 9px!important} #orderForm .rounded-2xl.border.border-cyan-400\/20{padding:9px!important;gap:6px!important} #modalTotal{font-size:21px!important} #orderForm button{min-height:34px!important;padding:8px!important}}
+/* YNOVA Luxury Dark product grid */
+.owj-products-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:clamp(7px,1.5vw,13px)!important}
+.owj-service-card{background:linear-gradient(160deg,#17243a 0%,#0b1425 100%)!important;border:1px solid rgba(105,150,205,.25)!important;border-radius:13px!important;box-shadow:0 8px 20px rgba(0,0,0,.24)!important}
+.owj-service-media{aspect-ratio:1/1!important;background:radial-gradient(ellipse at center,#1a2e49 0%,#091322 80%)!important;border-bottom:1px solid rgba(105,150,205,.16)!important}
+.owj-service-background{object-fit:contain!important;padding:7px!important}.owj-service-content{background:transparent!important}
+.owj-service-content h3{color:#f3f6fb!important}
+.owj-service-price-strip{background:linear-gradient(180deg,#10213a,#0b1729)!important;border-color:rgba(91,160,205,.35)!important;color:#d5e9f6!important}
+.owj-price-value{color:#8be0ec!important}
+.owj-service-card .js-open-order{background:linear-gradient(110deg,#38bde0,#62d5e8)!important;color:#061827!important;border-color:rgba(139,224,236,.8)!important}
+@media(min-width:1024px){.owj-products-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:18px!important;grid-auto-rows:1fr!important}.owj-service-media{aspect-ratio:1/1!important}.owj-service-card{border-radius:16px!important}.owj-service-content{padding:11px 10px 8px!important}.owj-service-content h3{font-size:14px!important}.owj-service-card>div:last-child{padding:0 10px 10px!important}}
+@media(min-width:1440px){.owj-products-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:20px!important}}
+
 </style>
 
 
@@ -233,6 +245,18 @@ body.light-theme .owj-service-card img{background:#f3f8fc!important}
   .owj-products-grid { grid-template-columns:repeat(auto-fill,minmax(240px,280px))!important; }
   .owj-subcategory-grid { grid-template-columns:repeat(auto-fill,minmax(220px,260px))!important; }
 }
+</style>
+<style id="ynova-luxury-dark-grid-final">
+.owj-products-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:clamp(7px,1.5vw,13px)!important}
+.owj-service-card{background:linear-gradient(160deg,#17243a 0%,#0b1425 100%)!important;border:1px solid rgba(105,150,205,.25)!important;border-radius:13px!important;box-shadow:0 8px 20px rgba(0,0,0,.24)!important}
+.owj-service-media{aspect-ratio:1/1!important;background:radial-gradient(ellipse at center,#1a2e49 0%,#091322 80%)!important;border-bottom:1px solid rgba(105,150,205,.16)!important}
+.owj-service-background{object-fit:contain!important;padding:7px!important}.owj-service-content{background:transparent!important}
+.owj-service-content h3{color:#f3f6fb!important}
+.owj-service-price-strip{background:linear-gradient(180deg,#10213a,#0b1729)!important;border-color:rgba(91,160,205,.35)!important;color:#d5e9f6!important}
+.owj-price-value{color:#8be0ec!important}
+.owj-service-card .js-open-order{background:linear-gradient(110deg,#38bde0,#62d5e8)!important;color:#061827!important;border-color:rgba(139,224,236,.8)!important}
+@media(min-width:1024px){.owj-products-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:18px!important;grid-auto-rows:1fr!important}.owj-service-media{aspect-ratio:1/1!important}.owj-service-card{border-radius:16px!important}.owj-service-content{padding:11px 10px 8px!important}.owj-service-content h3{font-size:14px!important}.owj-service-card>div:last-child{padding:0 10px 10px!important}}
+@media(min-width:1440px){.owj-products-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:20px!important}}
 </style>
 <div class="max-w-7xl mx-auto px-3 sm:px-5 py-5 sm:py-7 space-y-6">
     <div class="bg-gray-900 border border-gray-800 rounded-2xl py-3 px-4 text-center shadow">

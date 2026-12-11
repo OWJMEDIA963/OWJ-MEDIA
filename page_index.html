@@ -96,7 +96,8 @@ body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!import
    <input id="owjServiceSearch" type="search" autocomplete="off" placeholder="ابحث عن خدمة أو قسم..." class="w-full rounded-2xl border border-gray-800 bg-gray-900 py-3.5 pr-12 pl-4 text-sm text-white placeholder:text-gray-500 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/15" aria-label="ابحث عن خدمة أو قسم">
    <button id="owjClearSearch" type="button" class="hidden absolute left-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-bold text-gray-400 hover:text-white">مسح</button>
   </div>
-  <div id="ynSearchControls" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+  <div class="mt-2 flex justify-end"><button type="button" id="ynFiltersToggle" aria-expanded="false" aria-controls="ynSearchControls" class="inline-flex items-center gap-2 rounded-xl border border-blue-400/40 bg-blue-500/10 px-4 py-2.5 text-xs font-black text-blue-600 dark:text-blue-200"><span aria-hidden="true">☷</span> الفلاتر</button></div>
+  <div id="ynSearchControls" hidden class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
    <select id="ynSearchCategory" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><option value="">كل الأقسام</option>{% for cat in categories %}<option value="{{ cat.id }}">{{ cat.name }}</option>{% endfor %}</select>
    <select id="ynSearchSort" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><option value="relevance">الأكثر صلة</option><option value="price_asc">السعر: الأقل</option><option value="price_desc">السعر: الأعلى</option></select>
    <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><input id="ynSearchAvailable" type="checkbox" class="accent-blue-600"> المتوفر فقط</label>
@@ -127,10 +128,11 @@ body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!import
 </div>
 <script>
 (() => {
- const input=document.getElementById('owjServiceSearch'), results=document.getElementById('owjSearchResults'), clear=document.getElementById('owjClearSearch'), controls=document.getElementById('ynSearchControls'), categories=document.getElementById('ynMainCategories'), popular=document.getElementById('ynSearchPopular');
+ const input=document.getElementById('owjServiceSearch'), results=document.getElementById('owjSearchResults'), clear=document.getElementById('owjClearSearch'), controls=document.getElementById('ynSearchControls'), categories=document.getElementById('ynMainCategories'), popular=document.getElementById('ynSearchPopular'), filtersToggle=document.getElementById('ynFiltersToggle');
  const category=document.getElementById('ynSearchCategory'), sort=document.getElementById('ynSearchSort'), available=document.getElementById('ynSearchAvailable'), offers=document.getElementById('ynSearchOffers'), minPrice=document.getElementById('ynSearchMin'), maxPrice=document.getElementById('ynSearchMax'), recent=document.getElementById('ynRecentSearches'), clearRecent=document.getElementById('ynClearRecent');
  if(!input||!results||!clear)return;
  const popularTrack=document.getElementById('ynPopularTrack');if(popularTrack&&popularTrack.children.length>1){popularTrack.innerHTML+=popularTrack.innerHTML;}
+ if(filtersToggle&&controls){filtersToggle.addEventListener('click',()=>{const willOpen=controls.hidden;controls.hidden=!willOpen;filtersToggle.setAttribute('aria-expanded',String(willOpen));});}
  let timer=null, controller=null, searchOpen=false;
  function setSearchOpen(open){searchOpen=!!open;if(popular)popular.hidden=!searchOpen;if(!searchOpen){results.classList.add('hidden');}}
  input.addEventListener('focus',()=>setSearchOpen(true));
@@ -176,3 +178,14 @@ body.light-theme main section[aria-label="خدمات ينوفا ستور"] p{col
 </style>
 
 {% endblock %}
+<style id="ynova-filter-drawer-and-category-size">
+#ynSearchControls[hidden]{display:none!important}
+#ynFiltersToggle{min-height:40px}
+.owj-category-grid{gap:clamp(11px,2.5vw,19px)!important}
+.owj-category-image-wrap{aspect-ratio:1.08/1!important}
+.owj-category-card{border-radius:18px!important}
+.owj-category-name{font-size:clamp(13px,3.5vw,16px)!important;padding:13px 7px 9px!important}
+@media(max-width:639px){.owj-category-grid{gap:12px!important}.owj-category-image-wrap{aspect-ratio:1.08/1!important}.owj-category-name{font-size:clamp(13px,3.7vw,16px)!important}}
+body.light-theme #ynSearchControls{background:#fff!important;border-color:#dce6f3!important}
+body:not(.light-theme) #ynSearchControls{background:#101d31!important;border-color:#293e60!important}
+</style>

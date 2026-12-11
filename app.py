@@ -1938,57 +1938,63 @@ def place_order(service_id):
     if user.balance_usd < total:
         flash('رصيدك غير كافٍ. يرجى شحن المحفظة أولاً.', 'error'); return redirect(url_for('deposit'))
     provider_order_id = ''
+    provider = None
+    api_result = None
+    api_delivery_error = ''
     if service.service_type in ('smm', 'smm_fixed'):
         if service.service_type == 'smm_fixed':
             quantity = 1
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
-            flash('هذه الخدمة التلقائية غير مربوطة بمزوّد API بشكل صحيح. تواصل مع الإدارة.', 'error')
-            return redirect(url_for('product_page', service_id=service.id))
-        try:
-            # SMM providers commonly expect application/x-www-form-urlencoded.
-            # requests encodes the data dict accordingly; do not send JSON and form data together.
-            if provider.api_protocol == 'serva':
-                serva_payload = {'action': 'add', 'service': str(service.api_service_id),
-                    'idempotency_key': f'ynova-order-{user.id}-{uuid.uuid4()}'}
-                if link:
-                    serva_payload['link'] = link
-                api_result = serva_api_request(provider, serva_payload, timeout=40)
-                remote_id = api_result.get('order') if isinstance(api_result, dict) else None
-                if isinstance(api_result, dict) and api_result.get('test'):
-                    raise ValueError('تم استخدام مفتاح التجربة؛ لا يمكن اعتماد طلب حقيقي.')
-            elif provider.api_protocol == 'alwan_store':
-                alwan_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
-                if link:
-                    alwan_payload['playerId'] = link
-                api_result = alwan_store_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params/',
-                    alwan_payload, timeout=35)
-                body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
-                remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
-                if isinstance(body, dict) and str(body.get('status', '')).lower() == 'reject':
-                    raise ValueError('علوان ستور رفض الطلب.')
-            elif provider.api_protocol == 'syria_market':
-                api_result = syria_market_request(provider, 'POST', 'orders', {
-                    'product_id': str(service.api_service_id), 'qty': int(quantity),
-                    'params': {'playerId': link}
-                }, timeout=35)
-                body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
-                remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
-            else:
-                response = requests.post(provider.api_url, data={
-                    'key': reveal_api_key(provider.api_key), 'action': 'add',
-                    'service': str(service.api_service_id), 'link': link, 'quantity': str(quantity)},
-                    headers={'Content-Type': 'application/x-www-form-urlencoded'}, timeout=30)
-                response.raise_for_status(); api_result = response.json()
-                if not isinstance(api_result, dict) or api_result.get('error'):
-                    raise ValueError(str(api_result.get('error') or 'استجابة غير متوقعة من مزوّد الخدمة.'))
-                remote_id = api_result.get('order')
-            if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
-            provider_order_id = str(remote_id)
-        except Exception as exc:
-            app.logger.warning('SMM provider order failed: %s', exc)
-            flash('الخدمة غير متاحة حاليا، حاول بعد 5 دقائق.', 'error')
-            return redirect(url_for('product_page', service_id=service.id))
+            api_delivery_error = 'خدمة API غير مربوطة بمزوّد أو رقم خدمة صحيح؛ تحتاج متابعة يدوية من الإدارة.'
+        else:
+          try:
+              # SMM providers commonly expect application/x-www-form-urlencoded.
+              # requests encodes the data dict accordingly; do not send JSON and form data together.
+              if provider.api_protocol == 'serva':
+                  serva_payload = {'action': 'add', 'service': str(service.api_service_id),
+                      'idempotency_key': f'ynova-order-{user.id}-{uuid.uuid4()}'}
+                  if link:
+                      serva_payload['link'] = link
+                  api_result = serva_api_request(provider, serva_payload, timeout=40)
+                  remote_id = api_result.get('order') if isinstance(api_result, dict) else None
+                  if isinstance(api_result, dict) and api_result.get('test'):
+                      raise ValueError('تم استخدام مفتاح التجربة؛ لا يمكن اعتماد طلب حقيقي.')
+              elif provider.api_protocol == 'alwan_store':
+                  alwan_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
+                  if link:
+                      alwan_payload['playerId'] = link
+                  api_result = alwan_store_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params/',
+                      alwan_payload, timeout=35)
+                  body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
+                  remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
+                  if isinstance(body, dict) and str(body.get('status', '')).lower() == 'reject':
+                      raise ValueError('علوان ستور رفض الطلب.')
+              elif provider.api_protocol == 'syria_market':
+                  api_result = syria_market_request(provider, 'POST', 'orders', {
+                      'product_id': str(service.api_service_id), 'qty': int(quantity),
+                      'params': {'playerId': link}
+                  }, timeout=35)
+                  body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
+                  remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
+              else:
+                  response = requests.post(provider.api_url, data={
+                      'key': reveal_api_key(provider.api_key), 'action': 'add',
+                      'service': str(service.api_service_id), 'link': link, 'quantity': str(quantity)},
+                      headers={'Content-Type': 'application/x-www-form-urlencoded'}, timeout=30)
+                  response.raise_for_status(); api_result = response.json()
+                  if not isinstance(api_result, dict) or api_result.get('error'):
+                      raise ValueError(str(api_result.get('error') or 'استجابة غير متوقعة من مزوّد الخدمة.'))
+                  remote_id = api_result.get('order')
+              if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
+              provider_order_id = str(remote_id)
+          except Exception as exc:
+              # Preserve the paid order for admin follow-up instead of losing checkout
+              # when a provider is temporarily unavailable. Admin can fulfil manually.
+              app.logger.warning('SMM provider order failed for service_id=%s user_id=%s: %s', service.id, user.id, exc)
+              api_delivery_error = 'تعذّر الاتصال بمزوّد API عند إنشاء الطلب؛ يحتاج متابعة يدوية من الإدارة.'
+              provider_order_id = ''
+              api_result = None
     user.balance_usd -= total
     initial_delivery = ''
     if service.service_type in ('smm', 'smm_fixed') and provider and isinstance(api_result, dict):
@@ -1999,7 +2005,7 @@ def place_order(service_id):
             replay = body.get('replay_api') if isinstance(body, dict) else None
             if replay:
                 initial_delivery = json.dumps(replay, ensure_ascii=False, indent=2)[:10000]
-    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'), provider_order_id=provider_order_id, delivery_details=initial_delivery)
+    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') and provider_order_id else 'قيد المراجعة'), provider_order_id=provider_order_id, delivery_details=initial_delivery, status_note=api_delivery_error)
     db.session.add(order); db.session.flush()
     if applied_coupon:
         applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
@@ -2011,8 +2017,11 @@ def place_order(service_id):
         app.logger.warning('Order commit failed, possibly duplicate coupon redemption: %s', commit_error)
         flash('لم يكتمل الطلب بسبب استخدام الكود في طلب آخر أو تعارض متزامن. حدّث الصفحة وتحقق من طلباتك.', 'error')
         return redirect(url_for('my_orders'))
-    order_kind = 'تلقائي عبر API' if service.service_type in ('smm', 'smm_fixed') else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة')
-    notify_admins(f'طلب جديد {order_kind} #{order.id}', f'المستخدم {user.username} (#{user.id}) أرسل طلب {service.name} بقيمة ${format_money(total)}. الحالة: {order.status}.', url_for('admin'))
+    order_kind = ('تلقائي عبر API' if provider_order_id else ('API يحتاج تدخلاً يدوياً' if api_delivery_error else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة')))
+    admin_message = f'المستخدم {user.username} (#{user.id}) أرسل طلب {service.name} بقيمة ${format_money(total)}. الحالة: {order.status}.'
+    if api_delivery_error:
+        admin_message += ' تعذّر اتصال API؛ يرجى فتح الطلب وإضافة بيانات التسليم أو إعادة معالجته.'
+    notify_admins(f'طلب جديد {order_kind} #{order.id}', admin_message, url_for('admin') + '#admin-orders')
     db.session.commit()
     flash('تم إرسال طلبك بنجاح.', 'success'); return redirect(url_for('my_orders'))
 
@@ -3067,6 +3076,17 @@ def update_order_status(order_id):
     if delivery_details:
         order.delivery_details = delivery_details
     previous = order.status
+    if action == 'save_delivery':
+        if not delivery_details:
+            flash('أدخل بيانات التسليم أولاً قبل الحفظ.', 'error')
+            return redirect(url_for('admin') + '#admin-orders')
+        order.delivery_details = delivery_details
+        order.status_note = 'تم حفظ بيانات التسليم من لوحة الإدارة.'
+        send_user_notification(order.user_id, f'بيانات التسليم جاهزة للطلب #{order.id}',
+            f'أصبحت بيانات تسليم طلب {order.service_name} متاحة الآن في صفحة طلباتي.', url_for('my_orders'))
+        db.session.commit()
+        flash('تم حفظ بيانات التسليم وإشعار العميل. يمكنك إكمال الطلب لاحقاً.', 'success')
+        return redirect(url_for('admin') + '#admin-orders')
     if action == 'complete':
         order.status = 'مكتمل'
         order.admin_status_override = True

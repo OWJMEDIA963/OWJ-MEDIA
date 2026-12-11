@@ -24,10 +24,11 @@
     <nav aria-label="اختصارات لوحة الإدارة" class="rounded-2xl border border-gray-800 bg-gray-900 p-3">
       <p class="mb-2 text-xs font-black text-cyan-300">وصول سريع — اختر المهمة مباشرة</p>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <a href="#admin-orders" class="col-span-2 sm:col-span-3 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3 py-3.5 text-center text-sm font-black text-emerald-200 hover:border-emerald-300">📋 الطلبات — متابعة الطلبات والتسليم</a>
         <a href="#add-main-category" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-emerald-400">＋ قسم رئيسي</a>
         <a href="#add-sub-category" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-cyan-400">＋ قسم فرعي</a>
         <a href="#add-product" class="rounded-xl border border-sky-500/40 bg-sky-950/40 px-3 py-3 text-center text-xs font-bold text-sky-200 hover:border-sky-300">＋ منتج / خدمة + ربط API</a>
-        <a href="#partners-center" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-amber-400">🤝 الشركاء المميزون</a>
+        <a href="#partners-center" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-amber-400">🤝 عملاؤنا المميزون</a>
         <a href="#product-order" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-violet-400">ترتيب المنتجات</a>
         <a href="#social-accounts" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-pink-400">روابط حساباتنا</a>
         <a href="/admin/accounts" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-violet-400">إدارة الحسابات</a>
@@ -80,7 +81,7 @@
   </section>
   <section id="partners-center" class="rounded-2xl border border-amber-400/25 bg-gray-900 p-4 space-y-3">
   <div>
-    <h2 class="text-sm font-black text-amber-300">🤝 شركاؤنا المميزون</h2>
+    <h2 class="text-sm font-black text-amber-300">🤝 عملاؤنا المميزون</h2>
     <p class="mt-1 text-xs leading-5 text-gray-400">أضف شعار العميل أو التاجر ورقم التواصل. عند ضغط الزائر على الشعار ينتقل مباشرة إلى وسيلة التواصل المحددة.</p>
   </div>
   <form method="post" action="/admin/partners/create" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-gray-800 bg-gray-950 p-3">
@@ -287,7 +288,7 @@
     </section>
 
     <!-- جميع الطلبات: السعر المعتمد من الموقع، مزامنة API، وتحكم الإدارة -->
-    <div class="bg-gray-900 border border-gray-800 rounded-3xl p-6 shadow-xl space-y-4">
+    <div id="admin-orders" class="scroll-mt-24 bg-gray-900 border border-gray-800 rounded-3xl p-6 shadow-xl space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-black text-white">جميع الطلبات — يدوي وتلقائي عبر API</h2>
             <span class="rounded-lg bg-cyan-500/10 px-3 py-1 text-[10px] font-bold text-cyan-300">{{ orders|length }} طلب</span>
@@ -303,7 +304,7 @@
                             <p>العميل: {{ ord.user.username if ord.user else 'حساب غير متاح' }} {% if ord.user %}(#{{ ord.user_id }}){% endif %}</p>
                             <p class="break-all">المطلوب/الرابط: {% if ord.link.startswith('http://') or ord.link.startswith('https://') %}<a href="{{ ord.link }}" target="_blank" rel="noopener" class="text-cyan-400 underline">{{ ord.link }}</a>{% else %}{{ ord.link }}{% endif %}</p>
                             <p>الكمية: {{ ord.quantity }} · <strong class="text-white">سعر الموقع: ${{ ord.total_price|money }}</strong></p>
-                            {% if ord.provider_order_id %}<p class="text-[10px] text-gray-500">رقم طلب المزوّد: <span dir="ltr">{{ ord.provider_order_id }}</span> · تلقائي عبر API</p>{% else %}<p class="text-[10px] text-gray-500">طلب يدوي أو غير مرتبط برقم طلب لدى المزوّد</p>{% endif %}
+                            {% if ord.provider_order_id %}<p class="text-[10px] text-gray-500">رقم طلب المزوّد: <span dir="ltr">{{ ord.provider_order_id }}</span> · تلقائي عبر API</p>{% else %}<p class="text-[10px] text-amber-300">طلب يدوي أو تعذّر ربطه بالمزوّد — يمكنك إدخال بيانات التسليم يدوياً</p>{% endif %}
                             <p>الحالة: <span id="admin-order-status-{{ ord.id }}" class="inline-block rounded-lg px-2 py-1 text-[10px] {% if ord.status == 'مكتمل' %}bg-emerald-500/15 text-emerald-300{% elif ord.status in ('فشل الطلب', 'مرفوض') %}bg-rose-500/15 text-rose-300{% elif ord.status == 'تم استرداد المبلغ' %}bg-violet-500/15 text-violet-300{% else %}bg-amber-500/15 text-amber-300{% endif %}">{{ ord.status }}</span>{% if ord.refunded %}<span class="mr-1 text-[10px] text-violet-300">· المبلغ مسترد</span>{% endif %}</p>
                             {% if ord.status_note %}<p class="rounded-lg border border-gray-800 bg-gray-900 p-2 text-[11px] text-gray-400">ملاحظة: {{ ord.status_note }}</p>{% endif %}
                         </div>
@@ -311,7 +312,8 @@
                             <form action="{{ url_for('update_order_status', order_id=ord.id) }}" method="POST" class="space-y-2">
                                 <textarea name="delivery_details" rows="3" maxlength="10000" placeholder="بيانات التسليم للزبون (تعمل للطلبات اليدوية والتلقائية)" class="w-full rounded-lg border border-emerald-700/50 bg-gray-950 px-3 py-2 text-[11px] text-white">{{ ord.delivery_details or '' }}</textarea>
                                 <input name="reason" maxlength="1000" placeholder="سبب الرفض أو ملاحظة (مطلوب للرفض)" class="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-[11px] text-white">
-                                <div class="grid grid-cols-3 gap-1.5">
+                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                                    <button name="action" value="save_delivery" type="submit" class="rounded-lg bg-sky-600 px-2 py-2 text-[10px] font-black text-white">حفظ التسليم</button>
                                     <button name="action" value="complete" type="submit" class="rounded-lg bg-emerald-600 px-2 py-2 text-[10px] font-black text-white" onclick="return confirm('تعيين الطلب كمكتمل؟')">مكتمل</button>
                                     <button name="action" value="reject" type="submit" class="rounded-lg bg-rose-600 px-2 py-2 text-[10px] font-black text-white" onclick="return confirm('رفض الطلب وإعادة المبلغ مرة واحدة؟')">رفض + رد</button>
                                     <button name="action" value="refund" type="submit" class="rounded-lg bg-violet-600 px-2 py-2 text-[10px] font-black text-white" onclick="return confirm('استرداد مبلغ الطلب إلى محفظة العميل؟')">استرداد</button>

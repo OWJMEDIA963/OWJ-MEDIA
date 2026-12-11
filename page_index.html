@@ -63,7 +63,7 @@
 
 
 /* YNOVA requested homepage refinements */
-#ynSearchControls[hidden],#ynMainCategories[hidden]{display:none!important}
+#ynSearchPopular[hidden]{display:none!important}
 .owj-category-grid{gap:clamp(10px,2.2vw,18px)!important}
 .owj-category-card{border-radius:17px!important}
 .owj-category-image-wrap{aspect-ratio:1.08/1!important}
@@ -96,7 +96,7 @@ body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!import
    <input id="owjServiceSearch" type="search" autocomplete="off" placeholder="ابحث عن خدمة أو قسم..." class="w-full rounded-2xl border border-gray-800 bg-gray-900 py-3.5 pr-12 pl-4 text-sm text-white placeholder:text-gray-500 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/15" aria-label="ابحث عن خدمة أو قسم">
    <button id="owjClearSearch" type="button" class="hidden absolute left-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-bold text-gray-400 hover:text-white">مسح</button>
   </div>
-  <div id="ynSearchControls" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2" hidden>
+  <div id="ynSearchControls" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
    <select id="ynSearchCategory" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><option value="">كل الأقسام</option>{% for cat in categories %}<option value="{{ cat.id }}">{{ cat.name }}</option>{% endfor %}</select>
    <select id="ynSearchSort" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><option value="relevance">الأكثر صلة</option><option value="price_asc">السعر: الأقل</option><option value="price_desc">السعر: الأعلى</option></select>
    <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><input id="ynSearchAvailable" type="checkbox" class="accent-blue-600"> المتوفر فقط</label>
@@ -104,10 +104,11 @@ body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!import
    <input id="ynSearchMin" type="number" min="0" step="0.01" placeholder="أقل سعر $" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
    <input id="ynSearchMax" type="number" min="0" step="0.01" placeholder="أعلى سعر $" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
   </div>
+  {% if popular_services %}<section class="yn-popular-section space-y-1 mt-2" id="ynSearchPopular" aria-label="المنتجات الأكثر طلباً" hidden><div class="flex items-center justify-between"><h2 class="text-xs font-black text-slate-800 dark:text-white">الأكثر طلباً</h2><span class="text-[9px] text-slate-500">اختيارات المتجر</span></div><div class="yn-popular-track" id="ynPopularTrack">{% for item in popular_services %}<a href="/product/{{ item.id }}" class="yn-popular-card"><span class="yn-popular-img">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.name }}" loading="lazy" decoding="async">{% else %}<b>Y</b>{% endif %}</span><span class="yn-popular-info"><strong>{{ item.name }}</strong><small>${{ (item.merchant_price if current_user and current_user.is_trusted_merchant and item.merchant_price else ((item.price_per_1000 or item.price) if item.service_type not in ['manual','smm_fixed','digital_no_fields'] else item.price))|money }}</small></span></a>{% endfor %}</div></section>{% endif %}
   <div id="ynRecentSearches" class="hidden flex flex-wrap items-center gap-2"><span class="text-[10px] font-bold text-slate-500">عمليات البحث الأخيرة</span><button id="ynClearRecent" type="button" class="text-[10px] font-bold text-rose-600">مسح السجل</button></div>
   <div id="owjSearchResults" class="hidden space-y-2" aria-live="polite"></div>
  </section>
- <section id="ynMainCategories" hidden><div class="mb-4 flex items-center justify-between"><h2 class="text-base font-black text-white">الأقسام الرئيسية</h2><span class="text-xs text-gray-500">{{ categories|length }} أقسام</span></div><div class="owj-category-grid">{% for cat in categories %}<a href="/category/{{ cat.id }}" class="owj-category-card transition duration-200 hover:opacity-95"><span class="owj-category-image-wrap">{% if cat.image_url %}<img src="{{ cat.image_url }}" alt="{{ cat.name }}" loading="lazy" class="owj-category-image">{% else %}<span class="owj-category-image owj-category-placeholder">{{ cat.name[:1] }}</span>{% endif %}</span><h3 class="owj-category-name">{{ cat.name }}</h3></a>{% else %}<p class="col-span-full rounded-2xl border border-gray-800 bg-gray-900 p-5 text-center text-sm text-gray-400">ستظهر الأقسام هنا بعد إضافتها من لوحة الإدارة.</p>{% endfor %}</div></section>
+ <section id="ynMainCategories"><div class="mb-4 flex items-center justify-between"><h2 class="text-base font-black text-white">الأقسام الرئيسية</h2><span class="text-xs text-gray-500">{{ categories|length }} أقسام</span></div><div class="owj-category-grid">{% for cat in categories %}<a href="/category/{{ cat.id }}" class="owj-category-card transition duration-200 hover:opacity-95"><span class="owj-category-image-wrap">{% if cat.image_url %}<img src="{{ cat.image_url }}" alt="{{ cat.name }}" loading="lazy" class="owj-category-image">{% else %}<span class="owj-category-image owj-category-placeholder">{{ cat.name[:1] }}</span>{% endif %}</span><h3 class="owj-category-name">{{ cat.name }}</h3></a>{% else %}<p class="col-span-full rounded-2xl border border-gray-800 bg-gray-900 p-5 text-center text-sm text-gray-400">ستظهر الأقسام هنا بعد إضافتها من لوحة الإدارة.</p>{% endfor %}</div></section>
 
   {% macro product_strip(items, heading, subtitle) %}
   {% if items %}<section class="space-y-3"><div><h2 class="text-base font-black text-slate-800">{{ heading }}</h2><p class="mt-1 text-xs text-slate-500">{{ subtitle }}</p></div><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -117,7 +118,6 @@ body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!import
     <span class="mt-2 block rounded-lg bg-blue-600 py-2 text-center text-[10px] font-black text-white">اطلب الآن</span></a>{% endfor %}
   </div></section>{% endif %}
   {% endmacro %}
-  {% if popular_services %}<section class="yn-popular-section space-y-2" aria-label="الأكثر طلباً"><div class="flex items-center justify-between"><h2 class="text-sm font-black text-slate-800 dark:text-white">الأكثر طلباً</h2><span class="text-[10px] text-slate-500">اختيارات المتجر</span></div><div class="yn-popular-track" id="ynPopularTrack">{% for item in popular_services %}<a href="/product/{{ item.id }}" class="yn-popular-card"><span class="yn-popular-img">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.name }}" loading="lazy" decoding="async">{% else %}<b>Y</b>{% endif %}</span><span class="yn-popular-info"><strong>{{ item.name }}</strong><small>${{ (item.merchant_price if current_user and current_user.is_trusted_merchant and item.merchant_price else ((item.price_per_1000 or item.price) if item.service_type not in ['manual','smm_fixed','digital_no_fields'] else item.price))|money }}</small></span></a>{% endfor %}</div></section>{% endif %}
   {{ product_strip(offer_services, 'عروض وخصومات نشطة', 'منتجات عليها خصومات مفعّلة حالياً.') }}
 
   <section class="rounded-2xl border border-slate-800 bg-slate-900/50 p-4" aria-label="خدمات ينوفا ستور">
@@ -127,12 +127,12 @@ body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!import
 </div>
 <script>
 (() => {
- const input=document.getElementById('owjServiceSearch'), results=document.getElementById('owjSearchResults'), clear=document.getElementById('owjClearSearch'), controls=document.getElementById('ynSearchControls'), categories=document.getElementById('ynMainCategories');
+ const input=document.getElementById('owjServiceSearch'), results=document.getElementById('owjSearchResults'), clear=document.getElementById('owjClearSearch'), controls=document.getElementById('ynSearchControls'), categories=document.getElementById('ynMainCategories'), popular=document.getElementById('ynSearchPopular');
  const category=document.getElementById('ynSearchCategory'), sort=document.getElementById('ynSearchSort'), available=document.getElementById('ynSearchAvailable'), offers=document.getElementById('ynSearchOffers'), minPrice=document.getElementById('ynSearchMin'), maxPrice=document.getElementById('ynSearchMax'), recent=document.getElementById('ynRecentSearches'), clearRecent=document.getElementById('ynClearRecent');
  if(!input||!results||!clear)return;
  const popularTrack=document.getElementById('ynPopularTrack');if(popularTrack&&popularTrack.children.length>1){popularTrack.innerHTML+=popularTrack.innerHTML;}
  let timer=null, controller=null, searchOpen=false;
- function setSearchOpen(open){searchOpen=!!open;[controls,categories].forEach(el=>{if(el)el.hidden=!searchOpen;});if(!searchOpen){results.classList.add('hidden');if(controls)controls.hidden=true;if(categories)categories.hidden=true;}}
+ function setSearchOpen(open){searchOpen=!!open;if(popular)popular.hidden=!searchOpen;if(!searchOpen){results.classList.add('hidden');}}
  input.addEventListener('focus',()=>setSearchOpen(true));
  const norm=v=>String(v||'').toLocaleLowerCase('ar').normalize('NFD').replace(/[\u064B-\u065F\u0670ـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').trim();
  const readRecent=()=>{try{return JSON.parse(localStorage.getItem('ynova-recent-searches')||'[]').filter(x=>typeof x==='string').slice(0,6)}catch(_){return[]}};

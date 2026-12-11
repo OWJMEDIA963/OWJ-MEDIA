@@ -17,6 +17,7 @@ import hashlib
 import requests
 import secrets
 import re
+import difflib
 import ipaddress
 import socket
 from datetime import datetime, timedelta, timezone
@@ -28,6 +29,7 @@ from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from cryptography.fernet import Fernet, InvalidToken
+from sqlalchemy import or_, cast, String
 
 app = Flask(__name__, template_folder='.', static_folder='static')
 _configured_secret_key = os.environ.get('SECRET_KEY')
@@ -926,8 +928,88 @@ def sitemap_xml():
 @app.route('/')
 def index():
     categories = Category.query.filter_by(parent_id=None).order_by(Category.sort_order.asc(), Category.id.asc()).all()
-    services = Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all()
-    return render_template('page_index.html', categories=categories, services=services)
+    popular_services = (Service.query.outerjoin(Order, Order.service_id == Service.id)
+                        .filter(Service.is_available.is_(True)).group_by(Service.id).having(db.func.count(Order.id) > 0)
+                        .order_by(db.func.count(Order.id).desc(), Service.id.desc()).limit(6).all())
+    new_services = Service.query.filter_by(is_available=True).order_by(Service.id.desc()).limit(6).all()
+    offer_services = Service.query.filter_by(is_available=True, discount_active=True).filter(Service.discount_percent > 0).order_by(Service.discount_percent.desc(), Service.id.desc()).limit(6).all()
+    return render_template('page_index.html', categories=categories, services=[], popular_services=popular_services, new_services=new_services, offer_services=offer_services)
+
+@app.route('/api/search/services')
+def search_services_api():
+    """Fast, bounded product search using live catalogue and account pricing."""
+    query_text = (request.args.get('q') or '').strip()[:80]
+    category_id = request.args.get('category', type=int)
+    min_price = request.args.get('min_price', type=float)
+    max_price = request.args.get('max_price', type=float)
+    only_available = request.args.get('available') == '1'
+    only_offers = request.args.get('offers') == '1'
+    sort = (request.args.get('sort') or 'relevance').lower()
+    user = current_user()
+
+    base_query = Service.query.join(Category, Service.category_id == Category.id)
+    if category_id:
+        base_query = base_query.filter(Service.category_id == category_id)
+    if only_available:
+        base_query = base_query.filter(Service.is_available.is_(True))
+    if only_offers:
+        base_query = base_query.filter(Service.discount_active.is_(True), Service.discount_percent > 0)
+
+    def normalized(value):
+        value = str(value or '').lower().strip()
+        value = re.sub(r'[\u064b-\u065f\u0670ـ]', '', value)
+        value = value.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي')
+        return re.sub(r'\s+', ' ', value)
+
+    if query_text:
+        q_norm = normalized(query_text)
+        like = f'%{query_text}%'
+        filtered = base_query.filter(or_(Service.name.ilike(like), Category.name.ilike(like),
+                                             cast(Service.id, String) == query_text))
+        rows = filtered.order_by(Service.sort_order.asc(), Service.id.desc()).limit(30).all()
+        if not rows:
+            # Bounded fallback only: typo tolerance without scanning the full catalogue.
+            candidates = base_query.order_by(Service.id.desc()).limit(100).all()
+            ranked = []
+            for item in candidates:
+                category_name = item.category.name if item.category else ''
+                target = normalized(item.name + ' ' + category_name)
+                score = difflib.SequenceMatcher(None, q_norm, target).ratio()
+                if q_norm and (q_norm in target or score >= 0.48):
+                    ranked.append((score, item))
+            ranked.sort(key=lambda pair: pair[0], reverse=True)
+            rows = [item for _, item in ranked[:20]]
+    else:
+        rows = base_query.order_by(Service.sort_order.asc(), Service.id.desc()).limit(20).all()
+
+    output = []
+    for item in rows:
+        is_merchant = bool(user and user.is_trusted_merchant)
+        variable_price = item.service_type not in ('manual', 'smm_fixed', 'digital_no_fields')
+        public_base = (item.price_per_1000 or item.price) if variable_price else item.price
+        base_price = float((item.merchant_price if is_merchant and (item.merchant_price or 0) > 0 else public_base) or 0)
+        product_discount = min(100.0, max(0.0, float(item.discount_percent or 0))) if item.discount_active else 0.0
+        campaign_pct = campaign_discount_for(user, item)
+        effective_price = base_price * (1 - product_discount / 100.0) * (1 - campaign_pct / 100.0)
+        if min_price is not None and effective_price < min_price:
+            continue
+        if max_price is not None and effective_price > max_price:
+            continue
+        output.append({
+            'id': item.id, 'name': item.name, 'category': item.category.name if item.category else '',
+            'category_id': item.category_id, 'price': round(effective_price, 4),
+            'old_price': round(base_price, 4) if effective_price < base_price else None,
+            'discount_percent': round(100 * (1 - effective_price / base_price), 1) if base_price > 0 and effective_price < base_price else 0,
+            'image': item.image_url or '', 'available': bool(item.is_available),
+            'is_merchant_price': bool(is_merchant and (item.merchant_price or 0) > 0),
+            'service_type': item.service_type or 'manual', 'price_unit': 'لكل 1000' if variable_price else ''
+        })
+    if sort == 'price_asc':
+        output.sort(key=lambda item: item['price'])
+    elif sort == 'price_desc':
+        output.sort(key=lambda item: item['price'], reverse=True)
+    return jsonify({'results': output[:20], 'query': query_text, 'count': len(output[:20])})
+
 
 @app.route('/accounts')
 def accounts():

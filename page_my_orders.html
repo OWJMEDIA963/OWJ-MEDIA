@@ -20,7 +20,7 @@
 .order-divider{height:1px;background:#edf1f7;margin:14px 0}
 .order-delivery{background:#f0f7ff;border:1px solid #cfe1fa;border-radius:15px;padding:13px;margin-top:14px}
 .order-delivery-title{display:flex;align-items:center;gap:8px;color:#1456ad;font-size:12px;font-weight:900}
-.order-delivery-data{margin-top:10px;padding:12px;background:#fff;border:1px solid #dce8f7;border-radius:11px;color:#172b49;font:700 13px/1.9 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.order-delivery-data{margin-top:10px;padding:12px;background:#fff;border:1px solid #dce8f7;border-radius:11px;color:#172b49;font:700 13px/1.9 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}.order-delivery summary{cursor:pointer;list-style:none}.order-delivery summary::-webkit-details-marker{display:none}.order-secret-hint{font-size:10px;color:#526783;margin-top:8px}
 .order-copy{margin-top:10px;background:#1764df;color:#fff;border-radius:10px;padding:9px 13px;font-size:11px;font-weight:900}
 .order-note{margin-top:13px;padding:12px;border-radius:13px;background:#fff3f3;border:1px solid #ffd9dd;color:#9f263b;font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
 .order-pending-delivery{margin-top:12px;padding:11px;border-radius:12px;background:#fff8e9;border:1px solid #f5e4bd;color:#805b17;font-size:11px;line-height:1.8}
@@ -40,7 +40,7 @@
   <article class="order-card" data-order-id="{{ ord.id }}">
     <div class="order-top">
       <div class="min-w-0">
-        <h2 class="order-name">{{ ord.service_name }} <span class="order-id">#{{ ord.id }}</span></h2>
+        <div class="flex items-center gap-3">{% if ord.service and ord.service.image_url %}<img src="{{ ord.service.image_url }}" alt="" loading="lazy" class="h-14 w-14 rounded-xl border border-slate-100 bg-slate-50 object-cover">{% endif %}<div><h2 class="order-name">{{ ord.service_name }} <span class="order-id">#{{ ord.id }}</span></h2></div></div>
         <div class="order-meta">
           <span>الكمية: <strong>{{ ord.quantity }}</strong></span>
           <span>الإجمالي: <strong>${{ ord.total_price|money }}</strong></span>
@@ -55,12 +55,12 @@
       <div id="order-note-{{ ord.id }}" class="order-note"><strong>ملاحظة الإدارة</strong><br>{{ ord.status_note }}</div>
     {% endif %}
     {% if ord.delivery_details %}
-      <section class="order-delivery" aria-label="بيانات تسليم الطلب">
-        <div class="order-delivery-title"><span aria-hidden="true">✓</span> بيانات التسليم الخاصة بطلبك</div>
+      <details class="order-delivery" aria-label="بيانات تسليم الطلب">
+        <summary class="order-delivery-title"><span aria-hidden="true">✓</span> بيانات التسليم الخاصة بطلبك <span class="mr-auto text-[10px]">عرض / إخفاء</span></summary>
         <pre id="order-delivery-{{ ord.id }}" class="order-delivery-data">{{ ord.delivery_details }}</pre>
-        <button type="button" class="order-copy" data-copy-order="{{ ord.id }}">نسخ بيانات التسليم</button>
-        <p class="mt-2 text-[10px] leading-5 text-blue-800">هذه البيانات مخصصة لحسابك. احتفظ بها ولا تشاركها مع الآخرين.</p>
-      </section>
+        <button type="button" class="order-copy" data-copy-order="{{ ord.id }}">نسخ جميع بيانات التسليم</button>
+        <p class="order-secret-hint">هذه البيانات مخصصة لحسابك فقط. أغلق البطاقة بعد الانتهاء ولا تشاركها مع الآخرين.</p>
+      </details>
     {% elif ord.service and ord.service.service_type == 'digital_no_fields' and ord.status not in ['مكتمل','فشل الطلب','مرفوض'] %}
       <p class="order-pending-delivery" id="order-delivery-wait-{{ ord.id }}">يجري تجهيز بيانات التسليم. ستظهر هنا تلقائياً عند توفرها.</p>
     {% endif %}
@@ -84,7 +84,7 @@
     const value=node.textContent||'';
     try{await navigator.clipboard.writeText(value);button.textContent='تم النسخ ✓';}
     catch(_){const range=document.createRange();range.selectNodeContents(node);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);button.textContent='حدد النص ثم انسخه';}
-    setTimeout(()=>{button.textContent='نسخ بيانات التسليم';},2200);
+    setTimeout(()=>{button.textContent='نسخ جميع بيانات التسليم';},2200);
   }
   document.addEventListener('click',e=>{const b=e.target.closest('[data-copy-order]');if(b)copyDelivery(b.dataset.copyOrder,b);});
   async function refreshOrderStatuses(){
@@ -94,7 +94,7 @@
       (data.orders||[]).forEach(order=>{
         const badge=document.getElementById('order-status-'+order.id);if(!badge)return;
         if(badge.textContent.trim()!==order.status){badge.textContent=order.status;badge.className='order-status '+(order.status==='مكتمل'?'done':(['فشل الطلب','مرفوض','فشل'].includes(order.status)?'failed':(order.status==='تم استرداد المبلغ'?'refund':'pending')));}
-        if(order.delivery){let panel=document.getElementById('order-delivery-'+order.id);if(!panel){const section=document.createElement('section');section.className='order-delivery';section.setAttribute('aria-label','بيانات تسليم الطلب');const title=document.createElement('div');title.className='order-delivery-title';title.textContent='✓ بيانات التسليم الخاصة بطلبك';panel=document.createElement('pre');panel.id='order-delivery-'+order.id;panel.className='order-delivery-data';const button=document.createElement('button');button.type='button';button.className='order-copy';button.dataset.copyOrder=order.id;button.textContent='نسخ بيانات التسليم';section.append(title,panel,button);badge.closest('article').appendChild(section);}panel.textContent=order.delivery;const waiting=document.getElementById('order-delivery-wait-'+order.id);if(waiting)waiting.remove();}
+        if(order.delivery){let panel=document.getElementById('order-delivery-'+order.id);if(!panel){const section=document.createElement('details');section.className='order-delivery';section.setAttribute('aria-label','بيانات تسليم الطلب');const title=document.createElement('summary');title.className='order-delivery-title';title.textContent='✓ بيانات التسليم الخاصة بطلبك — عرض / إخفاء';panel=document.createElement('pre');panel.id='order-delivery-'+order.id;panel.className='order-delivery-data';const button=document.createElement('button');button.type='button';button.className='order-copy';button.dataset.copyOrder=order.id;button.textContent='نسخ جميع بيانات التسليم';const hint=document.createElement('p');hint.className='order-secret-hint';hint.textContent='هذه البيانات مخصصة لحسابك فقط. احتفظ بها ولا تشاركها.';section.append(title,panel,button,hint);badge.closest('article').appendChild(section);}panel.textContent=order.delivery;const waiting=document.getElementById('order-delivery-wait-'+order.id);if(waiting)waiting.remove();}
         if(order.status_note&&['مرفوض','فشل الطلب','فشل','تم استرداد المبلغ'].includes(order.status)){let note=document.getElementById('order-note-'+order.id);if(!note){note=document.createElement('div');note.id='order-note-'+order.id;note.className='order-note';badge.closest('article').appendChild(note);}note.textContent='ملاحظة الإدارة: '+order.status_note;}
       });
     }catch(_){/* keep the page usable if background refresh is temporarily unavailable */}

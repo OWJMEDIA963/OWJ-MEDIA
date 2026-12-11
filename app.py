@@ -566,29 +566,91 @@ class SocialRewardRequest(db.Model):
     user = db.relationship('User')
 
 
+def _decode_vapid_value(value, expected_length=None):
+    """Decode a Base64/Base64URL VAPID value strictly, accepting optional padding."""
+    if not isinstance(value, str):
+        raise ValueError("VAPID value must be text")
+    cleaned = value.strip().strip('"').strip("'")
+    cleaned = re.sub(r"\\s+", "", cleaned)
+    if not cleaned:
+        raise ValueError("VAPID value is empty")
+    if not re.fullmatch(r"[A-Za-z0-9_+/-]*={0,2}", cleaned):
+        raise ValueError("VAPID value contains invalid Base64 characters")
+    cleaned = cleaned.rstrip("=")
+    cleaned = cleaned.replace("-", "+").replace("_", "/")
+    cleaned += "=" * ((4 - len(cleaned) % 4) % 4)
+    try:
+        decoded = base64.b64decode(cleaned, validate=True)
+    except Exception as exc:
+        raise ValueError("VAPID value is not valid Base64/Base64URL") from exc
+    if expected_length is not None and len(decoded) != expected_length:
+        raise ValueError(f"VAPID value has invalid decoded length ({len(decoded)} bytes)")
+    return decoded
+
+
+def _vapid_configuration():
+    public_key = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
+    private_key = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+    subject = os.environ.get("VAPID_SUBJECT", "mailto:admin@example.com").strip()
+    if not public_key or not private_key:
+        return None
+    try:
+        public_bytes = _decode_vapid_value(public_key, 65)
+        private_bytes = _decode_vapid_value(private_key, 32)
+        from cryptography.hazmat.primitives.asymmetric import ec
+        private_int = int.from_bytes(private_bytes, "big")
+        if not 0 < private_int < 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551:
+            raise ValueError("VAPID private key scalar is out of range")
+        private_obj = ec.derive_private_key(private_int, ec.SECP256R1())
+        numbers = private_obj.public_key().public_numbers()
+        derived_public = b"\\x04" + numbers.x.to_bytes(32, "big") + numbers.y.to_bytes(32, "big")
+        if not secrets.compare_digest(public_bytes, derived_public):
+            raise ValueError("VAPID public/private keys do not match")
+        # pywebpush accepts the Base64URL-encoded 32-byte private scalar.
+        canonical_private = base64.urlsafe_b64encode(private_bytes).rstrip(b"=").decode("ascii")
+        canonical_public = base64.urlsafe_b64encode(public_bytes).rstrip(b"=").decode("ascii")
+        return canonical_public, canonical_private, subject
+    except Exception as exc:
+        app.logger.error("Web Push VAPID configuration invalid: %s", exc)
+        return None
+
+
 def send_user_notification(user_id, title, message, url='/notifications'):
-    # Save an in-site notification; send phone/browser push when VAPID is configured.
+    """Persist an in-site notification and deliver Web Push to this user's devices."""
     db.session.add(Notification(user_id=user_id, title=title[:160], message=message[:500], url=url[:500]))
     db.session.flush()
-    public_key = os.environ.get('VAPID_PUBLIC_KEY', '').strip()
-    private_key = os.environ.get('VAPID_PRIVATE_KEY', '').strip()
-    subject = os.environ.get('VAPID_SUBJECT', 'mailto:admin@example.com').strip()
-    if public_key and private_key:
+    config = _vapid_configuration()
+    if not config:
+        app.logger.info("Web Push skipped user_id=%s reason=missing_or_invalid_vapid_config", user_id)
+        return
+    public_key, private_key, subject = config
+    try:
+        from pywebpush import webpush
+    except ImportError:
+        app.logger.error("Web Push unavailable: pywebpush package is not installed")
+        return
+    subscriptions = PushSubscription.query.filter_by(user_id=user_id).all()
+    if not subscriptions:
+        app.logger.info("Web Push no subscriptions user_id=%s", user_id)
+        return
+    payload = json.dumps({"title": title[:160], "body": message[:500], "url": url[:500]}, ensure_ascii=False)
+    for sub in subscriptions:
         try:
-            from pywebpush import webpush
-            import json
-            for sub in PushSubscription.query.filter_by(user_id=user_id).all():
-                try:
-                    webpush(subscription_info={'endpoint': sub.endpoint, 'keys': {'p256dh': sub.p256dh, 'auth': sub.auth}}, data=json.dumps({'title': title, 'body': message, 'url': url}), vapid_private_key=private_key, vapid_claims={'sub': subject})
-                except Exception as exc:
-                    status = getattr(getattr(exc, 'response', None), 'status_code', None)
-                    if status in (404, 410):
-                        db.session.delete(sub)
-        except ImportError:
-            app.logger.warning('pywebpush is not installed; saved in-app notification only')
-        except Exception:
-            app.logger.exception('Unable to send push notification')
-
+            webpush(
+                subscription_info={"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
+                data=payload,
+                vapid_private_key=private_key,
+                vapid_claims={"sub": subject},
+            )
+            app.logger.info("Web Push sent user_id=%s subscription_id=%s", user_id, sub.id)
+        except Exception as exc:
+            response = getattr(exc, "response", None)
+            status = getattr(response, "status_code", None)
+            app.logger.warning("Web Push failed user_id=%s subscription_id=%s status=%s error=%s",
+                               user_id, sub.id, status, str(exc)[:500])
+            if status in (404, 410):
+                db.session.delete(sub)
+                app.logger.info("Web Push expired subscription removed subscription_id=%s", sub.id)
 
 def send_admin_email_notification(title, message, url='/admin'):
     """Send admin event alerts by email when SMTP environment settings are configured."""
@@ -1581,7 +1643,9 @@ def public_api_create_order():
             if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
             provider_order_id = str(remote_id)
         except Exception as exc:
-            app.logger.warning('API customer provider order failed: %s', exc)
+            app.logger.warning('API customer provider order failed user_id=%s service_id=%s error=%s', user.id, service.id, str(exc)[:500])
+            notify_admins('فشل طلب API', f'فشل إرسال طلب API للمستخدم {user.username} (#{user.id}) للخدمة {service.name}. راجع Render Logs للتفاصيل.', url_for('admin'))
+            db.session.commit()
             return jsonify(success=False, error='provider_rejected', message='المزوّد لم يقبل الطلب. لم يتم خصم رصيدك.'), 502
     # Recheck balance immediately before debit to reduce concurrent overspending.
     db.session.refresh(user)
@@ -1598,6 +1662,12 @@ def public_api_create_order():
     except Exception:
         db.session.rollback()
         app.logger.exception('Could not save API order after provider response')
+        try:
+            notify_admins('تعذر حفظ طلب API', f'استجاب المزوّد لكن تعذر حفظ طلب المستخدم {user.username} (#{user.id}). راجع Render Logs.', url_for('admin'))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            app.logger.exception('Could not persist API failure alert')
         return jsonify(success=False, error='order_save_failed', message='تعذر حفظ الطلب. تواصل مع الدعم قبل إعادة المحاولة.'), 500
     notify_admins(f'طلب API جديد #{order.id}', f'المستخدم {user.username} (#{user.id}) أرسل طلب API للخدمة {service.name} بقيمة ${format_money(total)}.', url_for('admin'))
     db.session.commit()
@@ -2617,11 +2687,63 @@ def push_unsubscribe():
     return jsonify(ok=True)
 
 
+@app.route('/api/push/test', methods=['POST'])
+@login_required
+@admin_required
+def push_test():
+    config = _vapid_configuration()
+    if not config:
+        return jsonify(ok=False, error='إعداد مفاتيح VAPID غير صالح أو غير مكتمل. راجع Render Logs دون مشاركة المفتاح الخاص.'), 503
+    count = PushSubscription.query.filter_by(user_id=current_user().id).count()
+    if not count:
+        return jsonify(ok=False, error='لا يوجد اشتراك محفوظ لهذا الحساب. فعّل الإشعارات أولاً.'), 404
+    send_user_notification(current_user().id, 'اختبار إشعارات YNOVA STORE',
+                           'إذا ظهر هذا التنبيه فقد وصل إشعار الاختبار إلى هذا الجهاز.',
+                           url_for('notifications_page'))
+    db.session.commit()
+    app.logger.info("Admin Web Push test queued user_id=%s subscriptions=%s", current_user().id, count)
+    return jsonify(ok=True, subscriptions=count)
+
+
 @app.route('/sw.js')
 def service_worker():
     from flask import Response
-    js = "self.addEventListener('push', function(event) { let data = {}; try { data = event.data.json(); } catch (e) { data = {title: 'YNOVA STORE', body: event.data ? event.data.text() : 'لديك إشعار جديد'}; } event.waitUntil(self.registration.showNotification(data.title || 'YNOVA STORE', {body: data.body || '', data: {url: data.url || '/notifications'}})); }); self.addEventListener('notificationclick', function(event) { event.notification.close(); const url = event.notification.data && event.notification.data.url ? event.notification.data.url : '/notifications'; event.waitUntil(clients.matchAll({type: 'window', includeUncontrolled: true}).then(function(list) { for (const client of list) { if ('focus' in client) { client.navigate(url); return client.focus(); } } return clients.openWindow(url); })); });"
-    return Response(js, mimetype='application/javascript', headers={'Service-Worker-Allowed': '/'})
+    js = r"""
+'use strict';
+self.addEventListener('install', function(event) { self.skipWaiting(); });
+self.addEventListener('activate', function(event) { event.waitUntil(self.clients.claim()); });
+self.addEventListener('push', function(event) {
+  var payload = {};
+  try { payload = event.data ? event.data.json() : {}; }
+  catch (error) { payload = {body: event.data ? event.data.text() : 'لديك إشعار جديد'}; }
+  var title = payload.title || 'YNOVA STORE';
+  var options = {
+    body: payload.body || 'لديك تحديث جديد',
+    icon: '/assets/asset_ynova-favicon-192.png',
+    badge: '/assets/asset_ynova-favicon-48.png',
+    data: { url: payload.url || '/notifications' },
+    tag: payload.tag || 'ynova-' + Date.now(),
+    renotify: false
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+self.addEventListener('notificationclick', function(event) {
+  event.notification.close();
+  var target = event.notification.data && event.notification.data.url || '/notifications';
+  event.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(function(windows) {
+    for (var i = 0; i < windows.length; i++) {
+      var client = windows[i];
+      if ('focus' in client) {
+        if ('navigate' in client) client.navigate(target);
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow(target);
+  }));
+});
+"""
+    return Response(js, mimetype='application/javascript',
+                    headers={'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache'})
 
 
 @app.route('/admin/accounts')

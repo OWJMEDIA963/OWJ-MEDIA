@@ -829,7 +829,15 @@ body.light-theme #novaLoading .nova-loader .text-slate-400{color:#66758b!importa
  const status=document.getElementById('ynPushStatus');
  if(!panel||!button||!status)return;
  const publicKey=panel.dataset.vapidKey||'';
- function decodeKey(value){const padding='='.repeat((4-value.length%4)%4);const raw=atob((value+padding).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0));}
+ function decodeKey(value){
+   const normalized=String(value||'').trim().replace(/^['"]|['"]$/g,'').replace(/\\s+/g,'').replace(/-/g,'+').replace(/_/g,'/');
+   if(!normalized||!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized))throw new Error('مفتاح VAPID العام ليس Base64/Base64URL صالحاً. راجع Render Environment.');
+   const unpadded=normalized.replace(/=+$/,'');
+   if(unpadded.length%4===1)throw new Error('طول مفتاح VAPID العام غير صالح.');
+   const raw=atob(unpadded+'='.repeat((4-unpadded.length%4)%4));
+   if(raw.length!==65||raw.charCodeAt(0)!==4)throw new Error('مفتاح VAPID العام يجب أن يكون مفتاح P-256 بطول 65 بايت.');
+   return Uint8Array.from(raw,c=>c.charCodeAt(0));
+  }
  async function syncState(){
   try{
    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return;

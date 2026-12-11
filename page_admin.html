@@ -1,5 +1,23 @@
 {% extends "page_base.html" %}
-{% block title %}لوحة التحكم الإدارية{% endblock %}
+{% block title %}لوحة التحكم الإدارية<script>
+(function(){
+  const type=document.getElementById('addProductServiceType');
+  const fields=document.getElementById('addProductApiFields');
+  const provider=document.getElementById('addProductApiProvider');
+  const serviceId=document.getElementById('addProductApiServiceId');
+  if(!type || !fields) return;
+  function syncApiFields(){
+    const active=['smm','smm_fixed'].includes(type.value);
+    fields.classList.toggle('hidden',!active);
+    fields.classList.toggle('grid',active);
+    if(provider) provider.required=active;
+    if(serviceId) serviceId.required=active;
+  }
+  type.addEventListener('change',syncApiFields);
+  syncApiFields();
+})();
+</script>
+{% endblock %}
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-6 space-y-6">
     <!-- Quick navigation added without changing the existing dashboard theme or removing sections -->

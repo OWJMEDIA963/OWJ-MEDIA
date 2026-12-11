@@ -571,7 +571,7 @@ def _decode_vapid_value(value, expected_length=None):
     if not isinstance(value, str):
         raise ValueError("VAPID value must be text")
     cleaned = value.strip().strip('"').strip("'")
-    cleaned = re.sub(r"\\s+", "", cleaned)
+    cleaned = re.sub(r"\s+", "", cleaned)
     if not cleaned:
         raise ValueError("VAPID value is empty")
     if not re.fullmatch(r"[A-Za-z0-9_+/-]*={0,2}", cleaned):
@@ -603,7 +603,7 @@ def _vapid_configuration():
             raise ValueError("VAPID private key scalar is out of range")
         private_obj = ec.derive_private_key(private_int, ec.SECP256R1())
         numbers = private_obj.public_key().public_numbers()
-        derived_public = b"\\x04" + numbers.x.to_bytes(32, "big") + numbers.y.to_bytes(32, "big")
+        derived_public = b"\x04" + numbers.x.to_bytes(32, "big") + numbers.y.to_bytes(32, "big")
         if not secrets.compare_digest(public_bytes, derived_public):
             raise ValueError("VAPID public/private keys do not match")
         # pywebpush accepts the Base64URL-encoded 32-byte private scalar.

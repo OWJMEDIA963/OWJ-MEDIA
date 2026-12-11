@@ -689,7 +689,7 @@ def campaign_price(base, user, service=None):
 def inject_globals():
     user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
     unread_count = Notification.query.filter_by(user_id=user.id, is_read=False).count() if user else 0
-    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'light'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service)}
+    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'light'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service), 'vapid_public_key': os.environ.get('VAPID_PUBLIC_KEY', '').strip()}
 
 def login_required(fn):
     @wraps(fn)
@@ -2601,6 +2601,18 @@ def push_subscribe():
         existing.user_id, existing.p256dh, existing.auth = current_user().id, p256dh, auth
     else:
         db.session.add(PushSubscription(user_id=current_user().id, endpoint=endpoint, p256dh=p256dh, auth=auth))
+    db.session.commit()
+    return jsonify(ok=True)
+
+
+@app.route('/api/push/unsubscribe', methods=['POST'])
+@login_required
+def push_unsubscribe():
+    data = request.get_json(silent=True) or {}
+    endpoint = data.get('endpoint')
+    if not isinstance(endpoint, str) or not endpoint:
+        return jsonify(ok=False, error='عنوان الاشتراك غير صالح'), 400
+    PushSubscription.query.filter_by(user_id=current_user().id, endpoint=endpoint).delete(synchronize_session=False)
     db.session.commit()
     return jsonify(ok=True)
 

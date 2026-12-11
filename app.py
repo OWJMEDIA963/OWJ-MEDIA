@@ -414,17 +414,6 @@ class StorePartner(db.Model):
     is_active = db.Column(db.Boolean, default=True, nullable=False)
 
 
-class StorePartner(db.Model):
-    __tablename__ = 'store_partner'
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(160), nullable=False)
-    logo_url = db.Column(db.String(500), default='')
-    phone = db.Column(db.String(60), default='')
-    contact_url = db.Column(db.String(500), default='')
-    description = db.Column(db.String(500), default='')
-    sort_order = db.Column(db.Integer, default=0, nullable=False)
-    is_active = db.Column(db.Boolean, default=True, nullable=False)
-
 class PaymentMethod(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), nullable=False)

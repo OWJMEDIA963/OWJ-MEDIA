@@ -1,5 +1,23 @@
 {% extends "page_base.html" %}
-{% block title %}لوحة التحكم الإدارية{% endblock %}
+{% block title %}لوحة التحكم الإدارية<script>
+(function(){
+  const type=document.getElementById('addProductServiceType');
+  const fields=document.getElementById('addProductApiFields');
+  const provider=document.getElementById('addProductApiProvider');
+  const serviceId=document.getElementById('addProductApiServiceId');
+  if(!type || !fields) return;
+  function syncApiFields(){
+    const active=['smm','smm_fixed'].includes(type.value);
+    fields.classList.toggle('hidden',!active);
+    fields.classList.toggle('grid',active);
+    if(provider) provider.required=active;
+    if(serviceId) serviceId.required=active;
+  }
+  type.addEventListener('change',syncApiFields);
+  syncApiFields();
+})();
+</script>
+{% endblock %}
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-6 space-y-6">
     <!-- Quick navigation added without changing the existing dashboard theme or removing sections -->
@@ -8,8 +26,8 @@
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         <a href="#add-main-category" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-emerald-400">＋ قسم رئيسي</a>
         <a href="#add-sub-category" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-cyan-400">＋ قسم فرعي</a>
-        <a href="#add-product" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-cyan-400">＋ منتج / خدمة</a>
-        <a href="#smm-api-providers" class="rounded-xl border border-sky-500/40 bg-sky-950/40 px-3 py-3 text-center text-xs font-bold text-sky-200 hover:border-sky-300">🔌 مزوّد API</a>
+        <a href="#add-product" class="rounded-xl border border-sky-500/40 bg-sky-950/40 px-3 py-3 text-center text-xs font-bold text-sky-200 hover:border-sky-300">＋ منتج / خدمة + ربط API</a>
+        <a href="#partners-center" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-amber-400">🤝 الشركاء المميزون</a>
         <a href="#product-order" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-violet-400">ترتيب المنتجات</a>
         <a href="#social-accounts" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-pink-400">روابط حساباتنا</a>
         <a href="/admin/accounts" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-violet-400">إدارة الحسابات</a>
@@ -60,7 +78,36 @@
       <a href="#broadcast-center" class="rounded-xl border border-gray-700 bg-gray-950 p-3 text-center text-xs font-bold text-white">🔔 إرسال إشعار عام</a>
     </div>
   </section>
-  <section id="coupon-center" class="rounded-2xl border border-amber-400/20 bg-gray-900 p-4 space-y-3">
+  <section id="partners-center" class="rounded-2xl border border-amber-400/25 bg-gray-900 p-4 space-y-3">
+  <div>
+    <h2 class="text-sm font-black text-amber-300">🤝 شركاؤنا المميزون</h2>
+    <p class="mt-1 text-xs leading-5 text-gray-400">أضف شعار العميل أو التاجر ورقم التواصل. عند ضغط الزائر على الشعار ينتقل مباشرة إلى وسيلة التواصل المحددة.</p>
+  </div>
+  <form method="post" action="/admin/partners/create" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-gray-800 bg-gray-950 p-3">
+    <input name="name" required maxlength="160" placeholder="اسم الشريك / التاجر" class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
+    <input name="phone" required maxlength="60" placeholder="رقم التواصل" class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
+    <input name="contact_url" maxlength="500" placeholder="رابط واتساب أو موقع (اختياري)" class="sm:col-span-2 rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
+    <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" required class="sm:col-span-2 w-full rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-gray-300">
+    <textarea name="description" maxlength="500" rows="2" placeholder="وصف مختصر (اختياري)" class="sm:col-span-2 rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white"></textarea>
+    <button class="sm:col-span-2 rounded-xl bg-amber-400 p-3 text-xs font-black text-gray-950">إضافة الشريك</button>
+  </form>
+  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+    {% for partner in partners %}
+    <div class="rounded-xl border border-gray-800 bg-gray-950 p-3 text-center">
+      <img src="{{ partner.logo_url }}" alt="{{ partner.name }}" class="mx-auto mb-2 h-16 w-16 rounded-xl object-contain">
+      <p class="text-xs font-bold text-white">{{ partner.name }}</p>
+      <p class="mt-1 text-[10px] text-gray-400">{{ partner.phone }}</p>
+      <form method="post" action="/admin/partners/{{ partner.id }}/delete" onsubmit="return confirm('حذف هذا الشريك؟')">
+        <button class="mt-2 rounded-lg border border-red-500/30 px-3 py-1.5 text-[10px] text-red-300">حذف</button>
+      </form>
+    </div>
+    {% else %}
+    <p class="col-span-full rounded-xl border border-gray-800 bg-gray-950 p-4 text-center text-xs text-gray-400">لم تتم إضافة شركاء بعد.</p>
+    {% endfor %}
+  </div>
+</section>
+
+<section id="coupon-center" class="rounded-2xl border border-amber-400/20 bg-gray-900 p-4 space-y-3">
     <h2 class="text-sm font-black text-amber-300">🎟️ إدارة كوبونات الخصم</h2>
     <form method="post" action="/admin/coupons/create" class="grid grid-cols-2 gap-2">
       <input name="code" required maxlength="40" placeholder="الكود مثال WELCOME10" class="col-span-2 rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white">
@@ -69,13 +116,16 @@
       <input name="max_uses" type="number" min="0" placeholder="عدد الاستخدامات (0 بلا حد)" class="rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white">
       <input name="expires_at" type="date" class="rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white">
       <div class="col-span-2 rounded-xl border border-violet-400/30 bg-gray-950 p-3 space-y-2">
-        <label class="block text-xs font-bold text-violet-200">كوبون تاجر محدد (اختياري) — اتركه فارغاً للكوبون العام</label>
-        <input name="merchant_phone" type="tel" placeholder="رقم هاتف التاجر المسجل" class="w-full rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
-        <label class="block text-[11px] text-gray-300">المنتجات المسموح بها لهذا الكوبون (يمكن تحديد أكثر من منتج)</label>
-        <select name="service_ids" multiple size="5" class="w-full rounded-xl border border-gray-700 bg-gray-900 p-2 text-xs text-white">
-          {% for service in services %}<option value="{{ service.id }}">{{ service.name }} — #{{ service.id }}</option>{% endfor %}
+        <label class="block text-xs font-bold text-violet-200">كوبون لتاجر محدد (اختياري) — اختر رقم حسابه الداخلي</label>
+        <select name="merchant_user_id" class="w-full rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
+          <option value="">كوبون عام — متاح حسب شروط الخصم</option>
+          {% for merchant in trusted_merchants %}<option value="{{ merchant.id }}">#{{ merchant.id }} — {{ merchant.username }}{% if merchant.full_name %} ({{ merchant.full_name }}){% endif %}</option>{% endfor %}
         </select>
-        <p class="text-[10px] text-gray-500">عند إدخال رقم تاجر، يجب تحديد منتج واحد على الأقل. الخصم الإضافي يُحسب فوق سعر التاجر.</p>
+        <label class="block text-[11px] text-gray-300">المنتجات المسموح بها لهذا الكوبون (يمكن تحديد أكثر من منتج)</label>
+        <div class="max-h-72 overflow-y-auto space-y-2">
+          {% for service in services %}<label class="grid grid-cols-[auto_1fr_110px] items-center gap-2 rounded-lg bg-gray-900 p-2"><input type="checkbox" name="service_ids" value="{{ service.id }}"><span class="text-[11px] text-white">{{ service.name }} <small class="text-gray-500">#{{ service.id }}</small></span><input name="merchant_final_price_{{ service.id }}" type="number" min="0" step="0.01" placeholder="السعر النهائي $" class="w-full rounded-lg border border-gray-700 bg-gray-950 p-2 text-[10px] text-white"></label>{% endfor %}
+        </div>
+        <p class="text-[10px] text-gray-500">حدد المنتجات واكتب السعر النهائي الذي تريده للتاجر لكل منتج. في منتجات الكمية يكون السعر لكل 1000.</p>
       </div>
       <button class="col-span-2 rounded-xl bg-amber-400 p-3 text-xs font-black text-gray-950">إنشاء الكوبون</button>
     </form>
@@ -516,7 +566,17 @@
             <select name="category_id" required class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white"><option value="">اختر القسم الفرعي للمنتج</option>{% for cat in categories if cat.parent_id %}<option value="{{ cat.id }}">{{ cat.parent.name }} ← {{ cat.name }}</option>{% endfor %}</select>
             <input type="number" step="0.01" min="0" name="price_per_1000" required placeholder="سعر العامة ($)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input type="number" step="0.01" min="0" name="merchant_price" value="0" placeholder="سعر التاجر ($) - صفر = نفس سعر العامة" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
-            <select name="service_type" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">تلقائي API بسعر لكل 1000</option><option value="smm_fixed">منتج رقمي تلقائي / API بسعر ثابت (يمكن دون بيانات من الزبون)</option><option value="digital_no_fields">منتج رقمي بدون حقول (عرض معلومات التسليم)</option></select>
+            <div class="sm:col-span-2 grid grid-cols-2 gap-2 rounded-xl border border-rose-500/30 bg-rose-950/10 p-3"><label class="col-span-2 flex items-center gap-2 text-xs font-bold text-rose-200"><input type="checkbox" name="discount_active" value="1"> تفعيل خصم لهذا المنتج (يشمل التجار والعامة)</label><input type="number" name="discount_percent" min="0" max="100" step="0.1" value="0" placeholder="نسبة الخصم %" class="w-full rounded-lg border border-gray-700 bg-gray-950 p-3 text-xs text-white"><span class="self-center text-[10px] text-gray-400">سيظهر شريط أحمر على المنتج</span></div>
+            <select name="service_type" id="addProductServiceType" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">تلقائي API بسعر لكل 1000</option><option value="smm_fixed">منتج رقمي تلقائي / API بسعر ثابت (يمكن دون بيانات من الزبون)</option><option value="digital_no_fields">منتج رقمي بدون حقول (عرض معلومات التسليم)</option></select>
+            <div id="addProductApiFields" class="sm:col-span-2 hidden grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-sky-500/30 bg-sky-950/10 p-3">
+              <p class="sm:col-span-2 text-xs font-bold text-sky-200">ربط المنتج بمزوّد API</p>
+              <select name="api_provider_id" id="addProductApiProvider" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white">
+                <option value="">اختر مزوّد API</option>
+                {% for provider in smm_providers %}<option value="{{ provider.id }}">{{ provider.name }}</option>{% endfor %}
+              </select>
+              <input name="api_service_id" id="addProductApiServiceId" placeholder="رقم الخدمة لدى المزوّد" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white">
+              <p class="sm:col-span-2 text-[10px] text-gray-400">تظهر هذه الحقول عند اختيار خدمة تلقائية API. يمكنك إضافة مزوّد جديد من قسم مزوّدي API في لوحة الإدارة.</p>
+            </div>
             <input type="number" name="min_quantity" value="1" min="1" required placeholder="الحد الأدنى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input type="number" name="max_quantity" value="10000" min="1" required placeholder="الحد الأقصى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <div class="sm:col-span-2 customer-input-settings rounded-xl border border-gray-800 p-3 space-y-2">
@@ -542,6 +602,7 @@
             <div class="grid grid-cols-3 gap-2">
                 <input id="productApiRate" type="number" step="0.01" min="0.00" name="price_per_1000" placeholder="سعر العامة: ثابت أو لكل 1000 ($)" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-3 py-3 text-xs text-white outline-none">
                 <input type="number" step="0.01" min="0" name="merchant_price" value="0" placeholder="سعر التاجر (0 = نفس سعر العامة)" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-3 py-3 text-xs text-white outline-none">
+                <div class="sm:col-span-2 grid grid-cols-2 gap-2 rounded-xl border border-rose-500/30 bg-rose-950/10 p-3"><label class="col-span-2 flex items-center gap-2 text-xs font-bold text-rose-200"><input type="checkbox" name="discount_active" value="1"> تفعيل خصم لهذا المنتج (يشمل التجار والعامة)</label><input type="number" name="discount_percent" min="0" max="100" step="0.1" value="0" placeholder="نسبة الخصم %" class="w-full rounded-lg border border-gray-700 bg-gray-950 p-3 text-xs text-white"><span class="self-center text-[10px] text-gray-400">سيظهر شريط أحمر على المنتج</span></div>
                 <input id="productApiMin" type="number" name="min_quantity" placeholder="الحد الأدنى" value="10" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-3 py-3 text-xs text-white outline-none">
                 <input id="productApiMax" type="number" name="max_quantity" placeholder="الحد الأقصى" value="10000" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-3 py-3 text-xs text-white outline-none">
             </div>
@@ -623,6 +684,7 @@
                 <div class="grid grid-cols-3 gap-2">
                     <input type="number" step="0.01" min="0" name="price_per_1000" value="{{ s.price_per_1000 if s.service_type in ['smm','manual_quantity'] else s.price }}" required placeholder="سعر العامة" class="min-w-0 w-full bg-gray-900 border border-gray-800 rounded-xl px-2 py-3 text-xs text-white">
                     <input type="number" step="0.01" min="0" name="merchant_price" value="{{ s.merchant_price or 0 }}" placeholder="سعر التاجر" class="min-w-0 w-full bg-gray-900 border border-gray-800 rounded-xl px-2 py-3 text-xs text-white">
+                    <label class="col-span-3 flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-950/10 p-2 text-[11px] text-rose-200"><input type="checkbox" name="discount_active" value="1" {% if s.discount_active %}checked{% endif %}> تفعيل خصم عام وللتجار</label><input type="number" name="discount_percent" min="0" max="100" step="0.1" value="{{ s.discount_percent or 0 }}" placeholder="نسبة الخصم %" class="col-span-3 w-full rounded-lg border border-gray-700 bg-gray-900 p-2 text-xs text-white">
                     <input type="number" min="1" name="min_quantity" value="{{ s.min_quantity or 1 }}" required placeholder="الأدنى" class="min-w-0 w-full bg-gray-900 border border-gray-800 rounded-xl px-2 py-3 text-xs text-white">
                     <input type="number" min="1" name="max_quantity" value="{{ s.max_quantity or 10000 }}" required placeholder="الأقصى" class="min-w-0 w-full bg-gray-900 border border-gray-800 rounded-xl px-2 py-3 text-xs text-white">
                 </div>

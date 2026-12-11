@@ -30,7 +30,10 @@ from werkzeug.utils import secure_filename
 from cryptography.fernet import Fernet, InvalidToken
 
 app = Flask(__name__, template_folder='.', static_folder='static')
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'owj-media-change-this-to-a-long-random-secret-before-production')
+_configured_secret_key = os.environ.get('SECRET_KEY')
+if os.environ.get('RENDER', '').lower() == 'true' and not _configured_secret_key:
+    raise RuntimeError('Set a strong SECRET_KEY environment variable before production deployment.')
+app.config['SECRET_KEY'] = _configured_secret_key or secrets.token_urlsafe(48)
 # Primary public domain used for canonical URLs, robots.txt, and sitemap.
 app.config['SITE_URL'] = 'https://ynovastore.com'
 # Keep users signed in across browser restarts for 30 days. The SECRET_KEY must
@@ -270,6 +273,8 @@ class Service(db.Model):
     price = db.Column(db.Float, default=1.0) # price per 1000 for SMM, fixed price for manual
     price_per_1000 = db.Column(db.Float, default=1.0)
     merchant_price = db.Column(db.Float, default=0.0)  # merchant-specific store price; 0 means use public price
+    discount_percent = db.Column(db.Float, default=0.0)
+    discount_active = db.Column(db.Boolean, default=False)
     min_quantity = db.Column(db.Integer, default=10)
     max_quantity = db.Column(db.Integer, default=10000)
     input_label = db.Column(db.String(180), default='الرابط أو الآيدي')
@@ -333,6 +338,7 @@ class CouponServiceAccess(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     coupon_id = db.Column(db.Integer, db.ForeignKey('coupon.id'), nullable=False, index=True)
     service_id = db.Column(db.Integer, db.ForeignKey('service.id'), nullable=False, index=True)
+    final_price = db.Column(db.Float, nullable=True)  # merchant coupon's manually selected final price
     __table_args__ = (db.UniqueConstraint('coupon_id', 'service_id', name='uq_coupon_service_access'),)
 
 class CouponUse(db.Model):
@@ -394,6 +400,30 @@ class Agent(db.Model):
     city = db.Column(db.String(120), default='')
     phone = db.Column(db.String(60), default='')
     details = db.Column(db.Text, default='')
+
+
+class StorePartner(db.Model):
+    __tablename__ = 'store_partner'
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(160), nullable=False)
+    logo_url = db.Column(db.String(500), default='')
+    phone = db.Column(db.String(60), default='')
+    contact_url = db.Column(db.String(500), default='')
+    description = db.Column(db.String(500), default='')
+    sort_order = db.Column(db.Integer, default=0, nullable=False)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+
+
+class StorePartner(db.Model):
+    __tablename__ = 'store_partner'
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(160), nullable=False)
+    logo_url = db.Column(db.String(500), default='')
+    phone = db.Column(db.String(60), default='')
+    contact_url = db.Column(db.String(500), default='')
+    description = db.Column(db.String(500), default='')
+    sort_order = db.Column(db.Integer, default=0, nullable=False)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
 
 class PaymentMethod(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -892,7 +922,7 @@ def sitemap_xml():
     from flask import Response
     from xml.sax.saxutils import escape
     site = app.config['SITE_URL']
-    paths = ['/', '/about', '/accounts', '/agents']
+    paths = ['/', '/about', '/accounts', '/agents', '/partners']
     # Public category pages (including subcategories) and available product pages.
     paths.extend(f'/category/{category.id}' for category in Category.query.order_by(Category.id.asc()).all())
     paths.extend(f'/product/{service.id}' for service in Service.query.filter_by(is_available=True).order_by(Service.id.asc()).all())
@@ -1439,6 +1469,9 @@ def public_api_create_order():
             return jsonify(success=False, error='quantity_out_of_range', minimum=minimum, maximum=maximum), 400
         rate = service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else (service.price_per_1000 or service.price or 0)
         total = float(rate) * quantity / 1000
+    if service.discount_active:
+        pct = max(0.0, min(100.0, float(service.discount_percent or 0)))
+        total = max(0.0, float(total or 0) * (1.0 - pct / 100.0))
     if total <= 0:
         return jsonify(success=False, error='invalid_service_price'), 409
     # Check balance before contacting a provider; debit only after provider acceptance.
@@ -1703,6 +1736,9 @@ def preview_coupon(service_id):
     campaign_pct = campaign_discount_for(user, service)
     if campaign_pct:
         base_total = max(0.0, base_total * (1.0 - campaign_pct / 100.0))
+    product_pct = min(100.0, max(0.0, float(service.discount_percent or 0))) if service.discount_active else 0.0
+    if product_pct:
+        base_total = max(0.0, base_total * (1.0 - product_pct / 100.0))
     if not code:
         return jsonify({'valid': True, 'has_coupon': False, 'base': round(base_total, 2),
                         'discount': 0, 'total': round(base_total, 2), 'message': 'أدخل كود الخصم للتحقق منه.'})
@@ -1724,6 +1760,14 @@ def preview_coupon(service_id):
     previous_use = CouponUse.query.filter_by(coupon_id=coupon.id, user_id=user.id).first()
     if previous_use:
         return jsonify({'valid': False, 'message': 'استخدمت هذا الكود مسبقاً في حسابك. يمكن استخدامه مرة واحدة فقط.'})
+    merchant_price_row = (CouponServiceAccess.query.filter_by(coupon_id=coupon.id, service_id=service.id).first() if merchant_only else None)
+    if merchant_price_row and merchant_price_row.final_price is not None:
+        if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'):
+            final_total = max(0.0, float(merchant_price_row.final_price))
+        else:
+            final_total = max(0.0, float(merchant_price_row.final_price) * quantity / 1000.0)
+        discount = max(0.0, base_total - final_total)
+        return jsonify({'valid': True, 'has_coupon': True, 'base': round(base_total, 2), 'discount': round(discount, 2), 'total': round(final_total, 2), 'saving_message': f'وفّرت ${discount:.2f} على هذا الطلب.', 'message': 'تم تطبيق سعر التاجر الخاص بهذا المنتج.'})
     discount = min(base_total, base_total * (coupon.discount_percent or 0) / 100 + (coupon.discount_fixed or 0))
     final_total = max(0.0, base_total - discount)
     return jsonify({'valid': True, 'has_coupon': True, 'base': round(base_total, 2),
@@ -1778,6 +1822,9 @@ def place_order(service_id):
     campaign_pct = campaign_discount_for(user, service)
     if campaign_pct:
         total = max(0.0, float(total or 0) * (1.0 - campaign_pct / 100.0))
+    product_pct = min(100.0, max(0.0, float(service.discount_percent or 0))) if service.discount_active else 0.0
+    if product_pct:
+        total = max(0.0, float(total or 0) * (1.0 - product_pct / 100.0))
     # Merchant accounts receive their preconfigured merchant price automatically; campaign discounts are applied above.
     # Merchant coupons are an additional discount on the calculated merchant price.
     coupon_code = (request.form.get('coupon_code') or '').strip().upper()
@@ -1808,8 +1855,16 @@ def place_order(service_id):
             discount = 0.0
         else:
             applied_coupon = candidate_coupon
-            discount = min(total, total * (applied_coupon.discount_percent or 0) / 100 + (applied_coupon.discount_fixed or 0))
-            total = max(0.0, total - discount)
+            merchant_price_row = (CouponServiceAccess.query.filter_by(coupon_id=candidate_coupon.id, service_id=service.id).first() if user.is_trusted_merchant else None)
+            if merchant_price_row and merchant_price_row.final_price is not None:
+                target_total = float(merchant_price_row.final_price or 0)
+                if service.service_type not in ('manual', 'smm_fixed', 'digital_no_fields'):
+                    target_total = target_total * quantity / 1000.0
+                discount = max(0.0, total - target_total)
+                total = max(0.0, target_total)
+            else:
+                discount = min(total, total * (applied_coupon.discount_percent or 0) / 100 + (applied_coupon.discount_fixed or 0))
+                total = max(0.0, total - discount)
     if user.balance_usd < total:
         flash('رصيدك غير كافٍ. يرجى شحن المحفظة أولاً.', 'error'); return redirect(url_for('deposit'))
     provider_order_id = ''
@@ -1936,6 +1991,52 @@ def deposit():
 
 @app.route('/agents')
 def agents(): return render_template('page_agents.html', agents=Agent.query.order_by(Agent.id.desc()).all())
+
+@app.route('/partners')
+def partners():
+    active_partners = StorePartner.query.filter_by(is_active=True).order_by(StorePartner.sort_order.asc(), StorePartner.id.desc()).all()
+    return render_template('page_partners.html', partners=active_partners)
+
+@app.route('/admin/partners/create', methods=['POST'])
+@admin_required
+def create_store_partner():
+    name = (request.form.get('name') or '').strip()
+    phone = (request.form.get('phone') or '').strip()
+    contact_url = (request.form.get('contact_url') or '').strip()
+    description = (request.form.get('description') or '').strip()
+    if not name or not phone:
+        flash('أدخل اسم الشريك ورقم التواصل.', 'error')
+        return redirect(url_for('admin') + '#partners-center')
+    if contact_url and not contact_url.startswith(('https://', 'http://', 'tel:')):
+        flash('رابط التواصل يجب أن يبدأ بـ https:// أو http:// أو tel:.', 'error')
+        return redirect(url_for('admin') + '#partners-center')
+    try:
+        logo_url = save_uploaded_image('logo')
+        if not logo_url:
+            flash('ارفع شعار الشريك قبل الحفظ.', 'error')
+            return redirect(url_for('admin') + '#partners-center')
+    except ValueError as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('admin') + '#partners-center')
+    partner = StorePartner(name=name, logo_url=logo_url, phone=phone,
+                           contact_url=contact_url, description=description)
+    db.session.add(partner)
+    db.session.commit()
+    flash('تمت إضافة الشريك المميز.', 'success')
+    return redirect(url_for('admin') + '#partners-center')
+
+@app.route('/admin/partners/<int:partner_id>/delete', methods=['POST'])
+@admin_required
+def delete_store_partner(partner_id):
+    partner = db.session.get(StorePartner, partner_id)
+    if not partner:
+        flash('الشريك غير موجود.', 'error')
+    else:
+        db.session.delete(partner)
+        db.session.commit()
+        flash('تم حذف الشريك.', 'success')
+    return redirect(url_for('admin') + '#partners-center')
+
 @app.route('/admin/social-links', methods=['POST'])
 @admin_required
 def admin_social_links():
@@ -2540,36 +2641,72 @@ def delete_store_campaign(campaign_id):
 def create_coupon():
     code = (request.form.get('code') or '').strip().upper()
     try:
-        percent = max(0, min(100, float(request.form.get('discount_percent') or 0)))
-        fixed = max(0, float(request.form.get('discount_fixed') or 0))
+        percent = max(0.0, min(100.0, float(request.form.get('discount_percent') or 0)))
+        fixed = max(0.0, float(request.form.get('discount_fixed') or 0))
         max_uses = max(0, int(request.form.get('max_uses') or 0))
-    except ValueError:
-        flash('تحقق من قيم الكوبون.', 'error'); return redirect(url_for('admin'))
-    if not code or (percent <= 0 and fixed <= 0) or Coupon.query.filter_by(code=code).first():
-        flash('أدخل كوداً جديداً وخصماً صحيحاً.', 'error'); return redirect(url_for('admin'))
+    except (TypeError, ValueError):
+        flash('تحقق من قيم الكوبون.', 'error')
+        return redirect(url_for('admin') + '#coupon-center')
+
+    merchant_id_raw = (request.form.get('merchant_user_id') or '').strip()
+    merchant = None
+    if merchant_id_raw:
+        if not merchant_id_raw.isdigit():
+            flash('أدخل رقم حساب التاجر الداخلي بشكل صحيح.', 'error')
+            return redirect(url_for('admin') + '#coupon-center')
+        merchant = User.query.filter_by(id=int(merchant_id_raw), is_trusted_merchant=True).first()
+        if not merchant:
+            flash('لم يتم العثور على تاجر معتمد بهذا الرقم الداخلي.', 'error')
+            return redirect(url_for('admin') + '#coupon-center')
+
+    if not code or ((percent <= 0 and fixed <= 0) and not merchant) or Coupon.query.filter_by(code=code).first():
+        flash('أدخل كوداً جديداً وخصماً صحيحاً، أو حدد تاجر وأسعار المنتجات.', 'error')
+        return redirect(url_for('admin') + '#coupon-center')
+
     expires = None
     expiry = (request.form.get('expires_at') or '').strip()
     if expiry:
-        try: expires = datetime.strptime(expiry, '%Y-%m-%d') + timedelta(days=1)
-        except ValueError: flash('تاريخ انتهاء الكوبون غير صحيح.', 'error'); return redirect(url_for('admin'))
-    coupon = Coupon(code=code, discount_percent=percent, discount_fixed=fixed, max_uses=max_uses, expires_at=expires)
-    db.session.add(coupon); db.session.flush()
-    merchant_phone = (request.form.get('merchant_phone') or '').strip()
-    selected_services = request.form.getlist('service_ids')
-    if merchant_phone:
-        digits = re.sub(r'\D', '', merchant_phone)
-        merchants = User.query.filter(User.is_trusted_merchant.is_(True)).all()
-        matched = [u for u in merchants if re.sub(r'\D', '', u.phone or '') == digits]
-        if not matched:
-            db.session.rollback(); flash('لم يتم العثور على تاجر معتمد بهذا الرقم.', 'error'); return redirect(url_for('admin') + '#coupon-center')
-        for merchant in matched:
-            db.session.add(CouponMerchantAccess(coupon_id=coupon.id, user_id=merchant.id))
-        valid_ids = {int(x) for x in selected_services if str(x).isdigit()}
-        if not valid_ids:
-            db.session.rollback(); flash('حدد المنتجات التي يسمح لهذا التاجر باستخدام الكوبون عليها.', 'error'); return redirect(url_for('admin') + '#coupon-center')
-        for sid in valid_ids:
-            if Service.query.get(sid): db.session.add(CouponServiceAccess(coupon_id=coupon.id, service_id=sid))
-    db.session.commit(); flash('تم إنشاء كوبون الخصم.' + (' الخاص بالتاجر والمنتجات المحددة.' if merchant_phone else ''), 'success'); return redirect(url_for('admin') + '#coupon-center')
+        try:
+            expires = datetime.strptime(expiry, '%Y-%m-%d') + timedelta(days=1)
+        except ValueError:
+            flash('تاريخ انتهاء الكوبون غير صحيح.', 'error')
+            return redirect(url_for('admin') + '#coupon-center')
+
+    selected_ids = {int(x) for x in request.form.getlist('service_ids') if str(x).isdigit()}
+    if merchant and not selected_ids:
+        flash('حدد المنتجات التي يسمح لهذا التاجر باستخدام الكوبون عليها.', 'error')
+        return redirect(url_for('admin') + '#coupon-center')
+
+    service_rows = []
+    if merchant:
+        for service_id in selected_ids:
+            service = db.session.get(Service, service_id)
+            if not service:
+                flash('أحد المنتجات المحددة غير موجود. حدّث الصفحة وحاول مجدداً.', 'error')
+                return redirect(url_for('admin') + '#coupon-center')
+            raw_price = (request.form.get(f'merchant_final_price_{service_id}') or '').strip()
+            try:
+                final_price = float(raw_price)
+            except (TypeError, ValueError):
+                final_price = -1
+            if not math.isfinite(final_price) or final_price < 0:
+                flash(f'أدخل السعر النهائي الصحيح للمنتج: {service.name}.', 'error')
+                return redirect(url_for('admin') + '#coupon-center')
+            service_rows.append((service, final_price))
+
+    coupon = Coupon(code=code, discount_percent=percent, discount_fixed=fixed,
+                    max_uses=max_uses, expires_at=expires)
+    db.session.add(coupon)
+    db.session.flush()
+    if merchant:
+        db.session.add(CouponMerchantAccess(coupon_id=coupon.id, user_id=merchant.id))
+        for service, final_price in service_rows:
+            db.session.add(CouponServiceAccess(coupon_id=coupon.id, service_id=service.id,
+                                               final_price=final_price))
+    db.session.commit()
+    flash('تم إنشاء كوبون الخصم.' + (' الخاص بالتاجر المحدد بالرقم الداخلي والمنتجات المختارة.' if merchant else ''),
+          'success')
+    return redirect(url_for('admin') + '#coupon-center')
 
 @app.route('/admin/coupons/<int:coupon_id>/toggle', methods=['POST'])
 @admin_required
@@ -2602,7 +2739,7 @@ def admin_analytics():
     return render_template('page_admin_analytics.html', total_orders=len(orders), today_orders=len(today_orders), completed_count=len(completed),
         revenue=sum(float(o.total_price or 0) for o in completed), pending_count=sum(1 for o in orders if o.status not in ('مكتمل','مرفوض','تم استرداد المبلغ')),
         users_count=User.query.filter_by(role='user').count(), reviews=ServiceReview.query.order_by(ServiceReview.id.desc()).limit(30).all(),
-        coupons=Coupon.query.order_by(Coupon.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(),
+        coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), partners=StorePartner.query.order_by(StorePartner.sort_order.asc(), StorePartner.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(),
         service_counts= db.session.query(Service.name, db.func.count(Order.id)).outerjoin(Order, Order.service_id == Service.id).group_by(Service.id).order_by(db.func.count(Order.id).desc()).limit(10).all())
 
 @app.route('/admin/site-settings', methods=['POST'])
@@ -2630,7 +2767,7 @@ def admin():
     all_categories = Category.query.all()
     ordered_categories = sorted(all_categories, key=lambda item: (0 if item.parent_id is None else item.parent_id, item.sort_order or 0, item.id))
     links = SocialLink.query.all()
-    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config())
+    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config())
 
 
 @app.route('/admin/orders/status')
@@ -3396,7 +3533,7 @@ def add_service():
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
-    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
+    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
         db.session.add(service)
         db.session.commit()
@@ -3449,6 +3586,8 @@ def update_service(service_id):
     service.price = price
     service.price_per_1000 = price
     service.merchant_price = max(0.0, request.form.get('merchant_price', type=float) or 0.0)
+    service.discount_percent = max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0))
+    service.discount_active = request.form.get('discount_active') == '1'
     service.min_quantity = minimum if typ in ('smm', 'manual_quantity') else 1
     service.max_quantity = maximum if typ in ('smm', 'manual_quantity') else 1
     service.input_label = request.form.get('input_label', '').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''
@@ -3874,7 +4013,14 @@ with app.app_context():
         service_columns = {column['name'] for column in inspect(db.engine).get_columns('service')}
         if 'merchant_price' not in service_columns:
             db.session.execute(db.text('ALTER TABLE service ADD COLUMN merchant_price FLOAT NOT NULL DEFAULT 0'))
-            db.session.commit()
+        if 'discount_percent' not in service_columns:
+            db.session.execute(db.text('ALTER TABLE service ADD COLUMN discount_percent FLOAT NOT NULL DEFAULT 0'))
+        if 'discount_active' not in service_columns:
+            db.session.execute(db.text('ALTER TABLE service ADD COLUMN discount_active BOOLEAN NOT NULL DEFAULT FALSE'))
+        coupon_access_columns = {column['name'] for column in inspect(db.engine).get_columns('coupon_service_access')}
+        if 'final_price' not in coupon_access_columns:
+            db.session.execute(db.text('ALTER TABLE coupon_service_access ADD COLUMN final_price FLOAT'))
+        db.session.commit()
         order_columns = {column['name'] for column in inspect(db.engine).get_columns('order')}
         if 'provider_order_id' not in order_columns:
             db.session.execute(db.text("ALTER TABLE \"order\" ADD COLUMN provider_order_id VARCHAR(120) DEFAULT ''"))
@@ -4030,17 +4176,19 @@ with app.app_context():
         db.session.commit()
     except Exception:
         db.session.rollback()
-    # Ensure the requested administrator credentials are always synchronized.
-    admin_user = User.query.filter_by(username='yosf').first()
+    # Never overwrite an existing administrator password during application startup.
+    # A first-time administrator must be provisioned through environment variables.
+    admin_user = User.query.filter_by(role='admin').order_by(User.id.asc()).first()
     if admin_user is None:
-        admin_user = User.query.filter_by(role='admin').first()
-    if admin_user is None:
-        admin_user = User(username='yosf', full_name='مدير YNOVA STORE', role='admin', balance_usd=0)
+        admin_username = (os.environ.get('YNOVA_ADMIN_USER') or 'admin').strip() or 'admin'
+        admin_password = os.environ.get('YNOVA_ADMIN_PASSWORD') or ''
+        if not admin_password:
+            raise RuntimeError('No administrator exists. Set YNOVA_ADMIN_USER and YNOVA_ADMIN_PASSWORD for first-time setup.')
+        if User.query.filter_by(username=admin_username).first():
+            raise RuntimeError('YNOVA_ADMIN_USER is already used by a non-admin account. Choose another username.')
+        admin_user = User(username=admin_username, full_name='مدير YNOVA STORE', role='admin', balance_usd=0)
+        admin_user.set_password(admin_password)
         db.session.add(admin_user)
-    admin_user.username = 'yosf'
-    admin_user.full_name = admin_user.full_name or 'مدير YNOVA STORE'
-    admin_user.role = 'admin'
-    admin_user.set_password('2008rrnny')
     if Category.query.count() == 0:
         c1=Category(name='خدمات التواصل الاجتماعي'); c2=Category(name='شحن الألعاب'); db.session.add_all([c1,c2]); db.session.flush()
         db.session.add_all([

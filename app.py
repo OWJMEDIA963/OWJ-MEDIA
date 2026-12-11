@@ -455,6 +455,8 @@ class SupportTicket(db.Model):
     status = db.Column(db.String(30), nullable=False, default='مفتوحة')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    ai_enabled = db.Column(db.Boolean, nullable=False, default=True)
+    escalated = db.Column(db.Boolean, nullable=False, default=False)
     user = db.relationship('User', backref=db.backref('support_tickets', lazy=True))
     messages = db.relationship('SupportMessage', backref='ticket', lazy=True, cascade='all, delete-orphan', order_by='SupportMessage.created_at')
 
@@ -465,6 +467,8 @@ class SupportMessage(db.Model):
     sender_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     sender_role = db.Column(db.String(20), nullable=False, default='user')
     content = db.Column(db.Text, nullable=False)
+    attachment_data = db.Column(db.Text, default='')  # base64 image; optional and private to ticket participants
+    attachment_mime = db.Column(db.String(40), default='')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     sender = db.relationship('User')
 
@@ -2164,7 +2168,7 @@ def _validate_ai_endpoint(provider, endpoint):
     return endpoint.rstrip('/')
 
 
-def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False):
+def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False, image_data=None, image_mime=None):
     api_key = reveal_api_key(config.encrypted_api_key)
     if not api_key:
         raise ValueError('لم يتم حفظ مفتاح API بعد.')
@@ -2178,7 +2182,7 @@ def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False)
         endpoint = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
         response = requests.post(endpoint, params={'key': api_key}, json={
             'systemInstruction': {'parts': [{'text': instructions[:12000]}]},
-            'contents': [{'role': 'user', 'parts': [{'text': user_message[:4000]}]}],
+            'contents': [{'role': 'user', 'parts': ([{'text': user_message[:4000]}] + ([{'inline_data': {'mime_type': image_mime or 'image/jpeg', 'data': image_data}}] if image_data else []))}],
             'generationConfig': {'temperature': 0.4, 'maxOutputTokens': 900}
         }, timeout=(8, 30))
         payload = response.json() if response.content else {}
@@ -2198,7 +2202,7 @@ def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False)
             'model': model,
             'messages': [
                 {'role': 'system', 'content': instructions[:12000]},
-                {'role': 'user', 'content': user_message[:4000]}
+                {'role': 'user', 'content': ([{'type':'text','text':user_message[:4000]}] + ([{'type':'image_url','image_url':{'url':f'data:{image_mime or "image/jpeg"};base64,{image_data}'}}] if image_data else []))}
             ],
             'temperature': 0.4,
             'max_tokens': 900
@@ -2412,24 +2416,103 @@ def support_ticket(ticket_id):
         abort(403)
     if request.method == 'POST':
         content = request.form.get('message', '').strip()
-        if not content:
-            flash('اكتب رسالتك أولاً.', 'error')
-        elif len(content) > 5000:
-            flash('الرسالة طويلة جداً؛ الحد الأقصى 5000 حرف.', 'error')
-        else:
-            role = 'admin' if user.role == 'admin' else 'user'
-            db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role=role, content=content))
+        if content:
+            db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role='admin' if user.role == 'admin' else 'user', content=content[:5000]))
             ticket.updated_at = datetime.utcnow()
-            if role == 'user':
-                ticket.status = 'بانتظار الدعم'
-                notify_admins('رسالة دعم جديدة', f'أرسل {user.username} رسالة جديدة في محادثة الدعم #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
-            else:
+            if user.role == 'admin':
+                ticket.ai_enabled = False
+                ticket.escalated = False
                 ticket.status = 'تم الرد'
                 send_user_notification(ticket.user_id, 'تم الرد من الدعم', 'قام فريق YNOVA STORE بالرد على محادثتك.', url_for('support_ticket', ticket_id=ticket.id))
+            else:
+                ticket.status = 'بانتظار NOVA'
+                notify_admins('رسالة دعم جديدة', f'أرسل {user.username} رسالة في محادثة الدعم #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
             db.session.commit()
-            flash('تم إرسال الرد.', 'success')
-            return redirect(url_for('admin_support_ticket' if user.role == 'admin' else 'support_ticket', ticket_id=ticket.id))
+        return redirect(url_for('admin_support_ticket' if user.role == 'admin' else 'support_ticket', ticket_id=ticket.id))
     return render_template('page_support_ticket.html', ticket=ticket, is_admin=(user.role == 'admin'))
+
+
+def _support_image_from_request():
+    image = request.files.get('image')
+    if not image or not image.filename:
+        return '', ''
+    raw = image.read(1024 * 1024 + 1)
+    if not raw or len(raw) > 1024 * 1024:
+        raise ValueError('حجم الصورة يجب ألا يتجاوز 1 ميغابايت.')
+    signatures = [('image/jpeg', raw.startswith(b'\xff\xd8\xff')), ('image/png', raw.startswith(b'\x89PNG\r\n\x1a\n')), ('image/webp', raw.startswith(b'RIFF') and raw[8:12] == b'WEBP')]
+    mime = next((m for m, ok in signatures if ok), '')
+    if not mime:
+        raise ValueError('الصورة غير صالحة. استخدم JPG أو PNG أو WEBP.')
+    return base64.b64encode(raw).decode('ascii'), mime
+
+
+@app.route('/api/support/<int:ticket_id>/send', methods=['POST'])
+@login_required
+def api_support_send(ticket_id):
+    user = current_user()
+    ticket = SupportTicket.query.get_or_404(ticket_id)
+    if ticket.user_id != user.id:
+        abort(403)
+    content = (request.form.get('message') or '').strip()[:5000]
+    try:
+        image_data, image_mime = _support_image_from_request()
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    if not content and not image_data:
+        return jsonify(ok=False, error='اكتب رسالة أو أرفق صورة اختيارياً.'), 400
+    user_message = SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role='user', content=content or 'أرفق العميل صورة للمشكلة.', attachment_data=image_data, attachment_mime=image_mime)
+    db.session.add(user_message)
+    ticket.updated_at = datetime.utcnow()
+    db.session.flush()
+    reply = None
+    if ticket.ai_enabled and not ticket.escalated:
+        config = get_ai_assistant_config()
+        if config and config.is_enabled and config.encrypted_api_key:
+            prompt = ((config.instructions or '') + '\n\nأنت NOVA مساعد دعم YNOVA STORE. أجب بالعربية وباختصار وبأسلوب مهذب. لا تخترع أسعاراً أو حالة طلب أو معلومات حساب. إذا لم تكن متأكداً أو احتجت تدخلاً بشرياً، اكتب الرمز [ESCALATE] في بداية ردك ثم اطلب من العميل الانتظار. الصور المرفقة اختيارية وحاول وصف المشكلة الظاهرة فقط. لا تطلب كلمات المرور أو رموز التحقق.')
+            try:
+                reply = _call_ai_provider(config, content or 'يرجى فحص الصورة المرفقة وتحديد المشكلة إن أمكن.', system_prompt=prompt, image_data=image_data or None, image_mime=image_mime or None)
+            except Exception:
+                app.logger.warning('Support AI request failed for ticket %s; details suppressed.', ticket.id)
+        if not reply:
+            ticket.ai_enabled = False
+            ticket.escalated = True
+            ticket.status = 'بانتظار المشرف'
+            notify_admins('محادثة تحتاج تدخلك', f'تعذر على NOVA الرد على محادثة العميل #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
+            send_user_notification(user.id, 'تم تحويل محادثتك للمشرف', 'تعذر على NOVA إكمال المساعدة. سيتابع فريق الدعم محادثتك.', url_for('support_ticket', ticket_id=ticket.id))
+        elif reply.lstrip().startswith('[ESCALATE]'):
+            reply = reply.replace('[ESCALATE]', '', 1).strip() or 'سأحوّل محادثتك إلى فريق الدعم لمراجعتها.'
+            ticket.ai_enabled = False
+            ticket.escalated = True
+            ticket.status = 'بانتظار المشرف'
+            notify_admins('محادثة محوّلة من NOVA', f'حوّل NOVA محادثة العميل #{ticket.id} إلى المشرف.', url_for('admin_support_ticket', ticket_id=ticket.id))
+            send_user_notification(user.id, 'تم تحويل محادثتك للمشرف', 'تم تحويل المحادثة إلى فريق الدعم.', url_for('support_ticket', ticket_id=ticket.id))
+        else:
+            ticket.status = 'يتولى NOVA المحادثة'
+    else:
+        ticket.status = 'بانتظار الدعم'
+        notify_admins('رسالة في محادثة محوّلة', f'أرسل العميل رسالة جديدة في المحادثة #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
+    if reply:
+        db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role='bot', content=reply[:6000]))
+    ticket.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify(ok=True, reply=reply or ('تم استلام رسالتك، وسيقوم فريق الدعم بمتابعتها.' if ticket.escalated else 'تم استلام رسالتك.'))
+
+
+@app.route('/support/<int:ticket_id>/human', methods=['POST'])
+@login_required
+def support_request_human(ticket_id):
+    user = current_user()
+    ticket = SupportTicket.query.get_or_404(ticket_id)
+    if ticket.user_id != user.id:
+        abort(403)
+    ticket.ai_enabled = False
+    ticket.escalated = True
+    ticket.status = 'بانتظار المشرف'
+    ticket.updated_at = datetime.utcnow()
+    notify_admins('طلب العميل التحدث إلى مشرف', f'طلب العميل {user.username} تدخلاً بشرياً في المحادثة #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
+    send_user_notification(user.id, 'تم تحويل المحادثة للمشرف', 'سيكمل فريق الدعم المحادثة معك هنا.', url_for('support_ticket', ticket_id=ticket.id))
+    db.session.commit()
+    return redirect(url_for('support_ticket', ticket_id=ticket.id))
 
 
 @app.route('/admin/support')
@@ -2455,6 +2538,14 @@ def admin_support_ticket(ticket_id):
             db.session.commit()
             flash('تم إغلاق الشكوى.', 'success')
             return redirect(url_for('admin_support_ticket', ticket_id=ticket.id))
+        if action == 'resume_ai':
+            ticket.ai_enabled = True
+            ticket.escalated = False
+            ticket.status = 'يتولى NOVA المحادثة'
+            ticket.updated_at = datetime.utcnow()
+            db.session.commit()
+            flash('تمت إعادة تفعيل NOVA لهذه المحادثة.', 'success')
+            return redirect(url_for('admin_support_ticket', ticket_id=ticket.id))
         if action == 'reopen':
             ticket.status = 'مفتوحة'
             ticket.updated_at = datetime.utcnow()
@@ -2469,6 +2560,8 @@ def admin_support_ticket(ticket_id):
         else:
             admin_user = current_user()
             db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=admin_user.id, sender_role='admin', content=content))
+            ticket.ai_enabled = False
+            ticket.escalated = False
             ticket.status = 'تم الرد'
             ticket.updated_at = datetime.utcnow()
             send_user_notification(ticket.user_id, 'تم الرد من الدعم', 'قام فريق YNOVA STORE بالرد على محادثتك.', url_for('support_ticket', ticket_id=ticket.id))
@@ -4048,6 +4141,23 @@ def import_backup():
 
 with app.app_context():
     db.create_all()
+    # Safe additive support-AI migration; existing tickets/messages remain untouched.
+    try:
+        from sqlalchemy import inspect
+        ticket_cols = {c['name'] for c in inspect(db.engine).get_columns('support_ticket')}
+        message_cols = {c['name'] for c in inspect(db.engine).get_columns('support_message')}
+        if 'ai_enabled' not in ticket_cols:
+            db.session.execute(db.text('ALTER TABLE support_ticket ADD COLUMN ai_enabled BOOLEAN NOT NULL DEFAULT 1'))
+        if 'escalated' not in ticket_cols:
+            db.session.execute(db.text('ALTER TABLE support_ticket ADD COLUMN escalated BOOLEAN NOT NULL DEFAULT 0'))
+        if 'attachment_data' not in message_cols:
+            db.session.execute(db.text("ALTER TABLE support_message ADD COLUMN attachment_data TEXT DEFAULT ''"))
+        if 'attachment_mime' not in message_cols:
+            db.session.execute(db.text("ALTER TABLE support_message ADD COLUMN attachment_mime VARCHAR(40) DEFAULT ''"))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('Could not apply support AI additive migration')
     # Safe additive migration: manually curated homepage 'most requested' products.
     try:
         from sqlalchemy import inspect

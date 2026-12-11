@@ -682,7 +682,7 @@ def campaign_price(base, user, service=None):
 def inject_globals():
     user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
     unread_count = Notification.query.filter_by(user_id=user.id, is_read=False).count() if user else 0
-    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service)}
+    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'light'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service)}
 
 def login_required(fn):
     @wraps(fn)
@@ -2734,9 +2734,9 @@ def admin_analytics():
 @app.route('/admin/site-settings', methods=['POST'])
 @admin_required
 def update_site_settings():
-    theme = (request.form.get('default_theme') or 'dark').strip().lower()
+    theme = (request.form.get('default_theme') or 'light').strip().lower()
     if theme not in ('dark', 'light'):
-        theme = 'dark'
+        theme = 'light'
     setting = SiteSetting.query.filter_by(key='default_theme').first()
     if setting is None:
         setting = SiteSetting(key='default_theme', value=theme)
@@ -3946,6 +3946,21 @@ def import_backup():
 
 with app.app_context():
     db.create_all()
+    # One-time brand refresh: make the new blue-and-silver light appearance the site default.
+    # Existing user data and account preferences are untouched; administrators can still change the default later.
+    try:
+        migration = SiteSetting.query.filter_by(key='ynova_light_theme_migration_v1').first()
+        if migration is None:
+            theme_setting = SiteSetting.query.filter_by(key='default_theme').first()
+            if theme_setting is None:
+                db.session.add(SiteSetting(key='default_theme', value='light'))
+            else:
+                theme_setting.value = 'light'
+            db.session.add(SiteSetting(key='ynova_light_theme_migration_v1', value='done'))
+            db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('Could not apply the one-time YNOVA light-theme default migration')
     # Prevent concurrent requests from redeeming the same coupon twice per account.
     # Existing historical data is preserved; if duplicates already exist, log and continue.
     try:

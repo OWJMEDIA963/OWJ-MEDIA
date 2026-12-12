@@ -22,7 +22,7 @@
 <div class="max-w-4xl mx-auto px-4 py-6 space-y-6">
     <!-- Quick navigation added without changing the existing dashboard theme or removing sections -->
     <nav aria-label="اختصارات لوحة الإدارة" class="rounded-2xl border border-gray-800 bg-gray-900 p-3">
-      <p class="mb-2 text-xs font-black text-cyan-300">وصول سريع — اختر المهمة مباشرة</p>
+      <p class="mb-2 text-xs font-black text-cyan-300">وصول سريع — اختر المهمة مباشرة</p><a href="/admin/export_backup" class="mb-3 inline-flex w-full items-center justify-center rounded-xl bg-cyan-500 px-4 py-3 text-xs font-black text-gray-950">تنزيل نسخة احتياطية كاملة ZIP</a>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         <a href="#add-main-category" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-emerald-400">＋ قسم رئيسي</a>
         <a href="#add-sub-category" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-cyan-400">＋ قسم فرعي</a>
@@ -34,6 +34,10 @@
       </div>
     </nav>
 
+  <section class="rounded-2xl border border-amber-400/30 bg-gray-900 p-4 space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-sm font-black text-amber-300">وضع الصيانة العام</h2><p class="mt-1 text-xs text-gray-400">عند التفعيل تُحجب صفحات الزوار وتسجيل الدخول والتسجيل والشراء، مع إبقاء جلسات الإدارة الحالية متاحة.</p></div><span class="rounded-full px-3 py-1 text-xs font-black {{ 'bg-amber-500/15 text-amber-300' if global_maintenance else 'bg-emerald-500/15 text-emerald-300' }}">{{ 'الصيانة مفعّلة' if global_maintenance else 'المتجر يعمل' }}</span></div>
+    <form method="post" action="/admin/maintenance/toggle"><button class="rounded-xl px-4 py-3 text-xs font-black text-white {{ 'bg-emerald-600' if global_maintenance else 'bg-amber-600' }}">{{ 'إيقاف وضع الصيانة' if global_maintenance else 'تشغيل وضع الصيانة' }}</button></form>
+  </section>
   <section id="site-appearance" class="rounded-2xl border border-indigo-400/25 bg-gray-900 p-4 space-y-3">
     <h2 class="text-sm font-black text-indigo-300">🎨 المظهر الافتراضي للموقع</h2>
     <p class="text-xs leading-5 text-gray-400">اختَر المظهر الذي يظهر للزوار الجدد. يحتفظ الزائر باختياره الشخصي عند تغييره، ويُطبّق المظهر المختار من دون وميض لون مختلف أثناء التنقل بين الصفحات.</p>
@@ -535,7 +539,7 @@
     </section>
 
     <!-- إنشاء قسم فرعي -->
-    <div id="add-sub-category" class="bg-gray-900 border border-gray-800 rounded-3xl p-6 shadow-xl space-y-4"><h2 class="text-sm font-black text-white">إضافة قسم فرعي</h2><form action="/admin/add_subcategory" method="POST" enctype="multipart/form-data" class="space-y-3"><select name="parent_id" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white"><option value="">اختر القسم الرئيسي</option>{% for cat in categories if not cat.parent_id %}<option value="{{ cat.id }}">{{ cat.name }}</option>{% endfor %}</select><input name="subcategory_name" required placeholder="اسم القسم الفرعي" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white"><label class="block text-[11px] font-bold text-gray-300">صورة القسم الفرعي (اختياري)</label><input type="file" name="subcategory_image_file" accept="image/png,image/jpeg,image/webp,image/gif" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><input type="url" name="subcategory_image_url" placeholder="أو رابط صورة القسم الفرعي" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><button class="w-full rounded-2xl bg-cyan-500 py-3 text-xs font-black text-gray-950">إنشاء القسم الفرعي</button></form></div>
+    <div id="add-sub-category" class="bg-gray-900 border border-gray-800 rounded-3xl p-6 shadow-xl space-y-4"><h2 class="text-sm font-black text-white">إضافة قسم فرعي</h2><form action="/admin/add_subcategory" method="POST" enctype="multipart/form-data" class="space-y-3"><select name="parent_id" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white"><option value="">اختر القسم الرئيسي</option>{% for cat in categories if not cat.parent_id %}<option value="{{ cat.id }}">{{ cat.name }}</option>{% endfor %}</select><input name="subcategory_name" required placeholder="اسم القسم الفرعي" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white"><textarea name="description" rows="3" maxlength="1200" placeholder="وصف القسم الفرعي الذي سيظهر أعلى المنتجات (اختياري)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-xs text-white"></textarea><label class="block text-[11px] font-bold text-gray-300">صورة القسم الفرعي (اختياري)</label><input type="file" name="subcategory_image_file" accept="image/png,image/jpeg,image/webp,image/gif" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><input type="url" name="subcategory_image_url" placeholder="أو رابط صورة القسم الفرعي" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><button class="w-full rounded-2xl bg-cyan-500 py-3 text-xs font-black text-gray-950">إنشاء القسم الفرعي</button></form></div>
 
     <!-- إدارة صور وترتيب الأقسام الرئيسية والفرعية -->
     <section class="bg-gray-900 border border-violet-500/30 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
@@ -587,7 +591,7 @@
             </div>
             <input name="start_time" placeholder="وقت البدء (تحدده أنت من لوحة الإدارة)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input name="image_url" type="url" placeholder="رابط صورة المنتج (اختياري)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
-            <textarea name="description" rows="2" placeholder="وصف المنتج (اختياري)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"></textarea>
+            <textarea name="description" rows="2" placeholder="وصف المنتج (اختياري)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"></textarea><label class="sm:col-span-2 flex items-center gap-2 rounded-xl border border-amber-400/25 bg-amber-950/10 p-3 text-xs font-bold text-amber-200"><input type="checkbox" name="is_featured" value="1"> إظهار ضمن «المنتجات الأكثر طلباً» في الرئيسية</label>
             <button class="sm:col-span-2 rounded-xl bg-cyan-400 py-3 font-black text-gray-950">إضافة المنتج للقسم الفرعي</button>
         </form>
     </section>

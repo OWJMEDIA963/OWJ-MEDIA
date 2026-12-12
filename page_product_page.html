@@ -2,17 +2,17 @@
 {% block title %}{{ service.name }} | NOVA STORE{% endblock %}
 {% block content %}
 <style>
-.product-page{max-width:760px;margin:0 auto;padding:12px 12px 30px;color:#e5edf7}
+.product-page{max-width:700px;margin:0 auto;padding:9px 12px 22px;color:#e5edf7}
 .product-back{display:inline-flex;align-items:center;gap:7px;color:#9eb7ce;font-size:12px;font-weight:800;margin:2px 0 12px}
 .product-panel{background:linear-gradient(160deg,#14243a,#0d1728);border:1px solid rgba(89,174,210,.22);border-radius:20px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.2)}
-.product-hero{display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px;align-items:center;padding:14px}
-.product-image{width:112px;aspect-ratio:1/1;object-fit:contain;background:#f5f7fa;border-radius:14px;padding:6px;box-sizing:border-box}
+.product-hero{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:center;padding:11px}
+.product-image{width:88px;aspect-ratio:1/1;object-fit:contain;background:#f5f7fa;border-radius:14px;padding:6px;box-sizing:border-box}
 .product-image-placeholder{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#dceef2,#f7fafc);color:#0e7490;font-size:32px;font-weight:900}
 .product-name{font-size:clamp(17px,4vw,23px);font-weight:900;line-height:1.45;margin:0 0 7px;overflow-wrap:anywhere}
 .product-price{font-size:19px;color:#5ee6bf;font-weight:900}
 .product-description{padding:0 14px 12px;font-size:12px;line-height:1.8;color:#d0dce9;white-space:pre-line;overflow-wrap:anywhere}
 .product-meta{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid rgba(148,163,184,.13);font-size:11px;color:#b7c7d8}
-.product-form{padding:clamp(14px,3vw,22px);display:flex;flex-direction:column;gap:15px;background:linear-gradient(180deg,rgba(12,27,45,.72),rgba(8,19,33,.35))}.product-field{padding:12px;border:1px solid rgba(125,177,211,.14);border-radius:14px;background:rgba(4,14,27,.42)}.product-field-number{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:7px;margin-left:7px;background:rgba(56,189,248,.13);color:#7dd3fc;font-size:10px}.product-label{font-size:12px;color:#dce9f5;margin-bottom:8px}.product-input{min-height:45px;border-color:#2a435d;border-radius:12px;font-size:13px}.product-submit{min-height:48px;border-radius:14px;font-size:14px;letter-spacing:.1px}
+.product-form{padding:clamp(11px,2.5vw,16px);display:flex;flex-direction:column;gap:10px;background:linear-gradient(180deg,rgba(12,27,45,.72),rgba(8,19,33,.35))}.product-field{padding:12px;border:1px solid rgba(125,177,211,.14);border-radius:14px;background:rgba(4,14,27,.42)}.product-field-number{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:7px;margin-left:7px;background:rgba(56,189,248,.13);color:#7dd3fc;font-size:10px}.product-label{font-size:12px;color:#dce9f5;margin-bottom:8px}.product-input{min-height:45px;border-color:#2a435d;border-radius:12px;font-size:13px}.product-submit{min-height:48px;border-radius:14px;font-size:14px;letter-spacing:.1px}
 .product-label{display:block;font-size:11px;font-weight:800;color:#c5d3e2;margin-bottom:5px}
 .product-input{width:100%;min-height:39px;box-sizing:border-box;background:#091322;border:1px solid #263d56;border-radius:11px;padding:9px 11px;color:#fff;font-size:12px;outline:none}
 .product-input:focus{border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.12)}
@@ -20,11 +20,21 @@
 .product-price-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px}
 .product-total{border-top:1px solid rgba(56,189,248,.2);padding-top:9px;margin-top:2px;font-size:13px;font-weight:900}
 .product-total strong{font-size:22px;color:#5ee6bf}
-.product-submit{width:100%;min-height:43px;border:0;border-radius:12px;background:#f5bd4f;color:#172033;font-size:13px;font-weight:900;box-shadow:0 6px 16px rgba(245,189,79,.12);cursor:pointer}
+.product-submit{width:100%;min-height:42px;border:0;border-radius:12px;background:linear-gradient(110deg,#1686c9,#20b8c9);color:#fff;font-size:13px;font-weight:900;box-shadow:0 6px 16px rgba(14,165,190,.18);cursor:pointer}
 .product-submit:disabled{opacity:.6;cursor:wait}
 .product-extra{margin:0 14px 14px;border:1px solid rgba(56,189,248,.17);border-radius:12px;padding:10px 12px;font-size:11px;color:#c4d6e8;line-height:1.8}
 .product-extra summary{font-weight:800;cursor:pointer;color:#8bdcf2}
-@media(max-width:420px){.product-page{padding:8px 9px 22px}.product-hero{grid-template-columns:86px minmax(0,1fr);gap:10px;padding:11px}.product-image{width:86px;border-radius:11px}.product-name{font-size:16px}.product-price{font-size:17px}.product-description{padding:0 11px 10px;font-size:11px}.product-meta{padding:9px 11px}.product-form{padding:11px;gap:10px}.product-field{padding:10px}.product-input{min-height:43px}.product-price-box{padding:10px}.product-total strong{font-size:20px}}
+@media(max-width:420px){.product-page{padding:8px 9px 22px}.product-hero{grid-template-columns:76px minmax(0,1fr);gap:10px;padding:10px}.product-image{width:76px;border-radius:11px}.product-name{font-size:16px}.product-price{font-size:17px}.product-description{padding:0 11px 10px;font-size:11px}.product-meta{padding:9px 11px}.product-form{padding:11px;gap:10px}.product-field{padding:10px}.product-input{min-height:43px}.product-price-box{padding:10px}.product-total strong{font-size:20px}}
+
+body.light-theme .product-panel{background:#fff!important;border-color:#dbe5f2!important;box-shadow:0 12px 30px rgba(15,23,42,.08)!important;color:#172033!important}
+body.light-theme .product-name{color:#172033!important}body.light-theme .product-price{color:#087f8c!important}
+body.light-theme .product-description,body.light-theme .product-meta,body.light-theme .product-label{color:#475569!important}
+body.light-theme .product-meta{border-color:#e2e8f0!important}body.light-theme .product-meta b{color:#334155!important}
+body.light-theme .product-form{background:#f8fafc!important}body.light-theme .product-field{background:#fff!important;border-color:#dbe5f2!important}
+body.light-theme .product-input{background:#fff!important;color:#172033!important;border-color:#cbd5e1!important}
+body.light-theme .product-price-box{background:#f8fafc!important;border-color:#dbe5f2!important;color:#334155!important}
+body.light-theme .product-price-row span{color:#64748b!important}body.light-theme .product-total{border-color:#dbe5f2!important}
+body.light-theme .product-total strong{color:#087f8c!important}body.light-theme .product-extra{color:#475569!important;border-color:#dbe5f2!important}
 </style>
 <div class="product-page" dir="rtl">
   <a class="product-back" href="{{ url_for('category_services', category_id=service.category_id) }}">← العودة إلى المنتجات</a>

@@ -264,6 +264,7 @@ class Category(db.Model):
     image_url = db.Column(db.String(500), default='')
     parent_id = db.Column(db.Integer, db.ForeignKey('category.id'), nullable=True)
     sort_order = db.Column(db.Integer, default=0, nullable=False)
+    description = db.Column(db.Text, default='')
     parent = db.relationship('Category', remote_side=[id], backref=db.backref('subcategories', lazy=True))
 
 class Service(db.Model):
@@ -288,6 +289,7 @@ class Service(db.Model):
     extra_details = db.Column(db.Text, default='')
     start_time = db.Column(db.String(180), default='')
     is_available = db.Column(db.Boolean, default=True)
+    is_featured = db.Column(db.Boolean, default=False, nullable=False)
     sort_order = db.Column(db.Integer, default=0, nullable=False)
     category = db.relationship('Category', backref=db.backref('services', lazy=True))
 
@@ -794,6 +796,38 @@ def process_weekly_merchant_bonus(user):
         db.session.commit()
 
 @app.before_request
+def enforce_global_maintenance():
+    """Block public access during maintenance while keeping admin operations available."""
+    if request.endpoint in {'static', 'flat_public_asset', 'site_favicon', 'maintenance_page'}:
+        return None
+    if get_site_setting('global_maintenance', '0') != '1':
+        return None
+    user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
+    if user and user.role == 'admin':
+        return None
+    # Do not allow visitors to log in/register or mutate public data during maintenance.
+    return render_template('page_maintenance.html'), 503
+
+
+@app.route('/maintenance')
+def maintenance_page():
+    return render_template('page_maintenance.html'), 503
+
+
+@app.route('/admin/maintenance/toggle', methods=['POST'])
+@admin_required
+def toggle_global_maintenance():
+    row = SiteSetting.query.filter_by(key='global_maintenance').first()
+    if row is None:
+        row = SiteSetting(key='global_maintenance', value='0')
+        db.session.add(row)
+    row.value = '0' if row.value == '1' else '1'
+    db.session.commit()
+    flash('تم تشغيل وضع الصيانة.' if row.value == '1' else 'تم إيقاف وضع الصيانة.', 'success')
+    return redirect(url_for('admin'))
+
+
+@app.before_request
 def enforce_account_ban():
     user_id = session.get('user_id')
     if not user_id:
@@ -926,7 +960,8 @@ def sitemap_xml():
 def index():
     categories = Category.query.filter_by(parent_id=None).order_by(Category.sort_order.asc(), Category.id.asc()).all()
     services = Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all()
-    return render_template('page_index.html', categories=categories, services=services)
+    featured_services = Service.query.filter_by(is_featured=True, is_available=True).order_by(Service.sort_order.asc(), Service.id.desc()).limit(12).all()
+    return render_template('page_index.html', categories=categories, services=services, featured_services=featured_services)
 
 @app.route('/accounts')
 def accounts():
@@ -2776,7 +2811,7 @@ def admin():
     all_categories = Category.query.all()
     ordered_categories = sorted(all_categories, key=lambda item: (0 if item.parent_id is None else item.parent_id, item.sort_order or 0, item.id))
     links = SocialLink.query.all()
-    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), partners=StorePartner.query.order_by(StorePartner.sort_order.asc(), StorePartner.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config())
+    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config(), global_maintenance=(get_site_setting('global_maintenance', '0') == '1'))
 
 
 @app.route('/admin/orders/status')
@@ -3483,7 +3518,7 @@ def add_subcategory():
             flash(str(exc), 'error')
             return redirect(url_for('admin'))
         last_order = db.session.query(db.func.max(Category.sort_order)).filter_by(parent_id=parent.id).scalar()
-        db.session.add(Category(name=name, parent_id=parent.id, image_url=image_url, sort_order=(last_order or 0) + 1)); db.session.commit()
+        db.session.add(Category(name=name, parent_id=parent.id, image_url=image_url, description=(request.form.get('description') or '').strip(), sort_order=(last_order or 0) + 1)); db.session.commit()
         flash('تم إنشاء القسم الفرعي بنجاح مع الصورة.', 'success')
     return redirect(url_for('admin'))
 
@@ -3542,7 +3577,7 @@ def add_service():
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
-    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
+    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'), is_featured=(request.form.get('is_featured') == '1'))
     try:
         db.session.add(service)
         db.session.commit()
@@ -3610,6 +3645,8 @@ def update_service(service_id):
     service.extra_details = request.form.get('extra_details', '').strip()
     service.start_time = request.form.get('start_time', '').strip()
     service.is_available = request.form.get('is_available', '0') == '1'
+    if 'is_featured' in request.form:
+        service.is_featured = request.form.get('is_featured') == '1'
     try:
         image = save_uploaded_image('image_file')
         if image: service.image_url = image
@@ -4162,6 +4199,11 @@ with app.app_context():
     try:
         from sqlalchemy import inspect
         category_columns = {column['name'] for column in inspect(db.engine).get_columns('category')}
+        if 'description' not in category_columns:
+            db.session.execute(db.text("ALTER TABLE category ADD COLUMN description TEXT DEFAULT ''"))
+        service_columns = {column['name'] for column in inspect(db.engine).get_columns('service')}
+        if 'is_featured' not in service_columns:
+            db.session.execute(db.text('ALTER TABLE service ADD COLUMN is_featured BOOLEAN NOT NULL DEFAULT 0'))
         if 'parent_id' not in category_columns:
             db.session.execute(db.text('ALTER TABLE category ADD COLUMN parent_id INTEGER'))
         db.session.commit()

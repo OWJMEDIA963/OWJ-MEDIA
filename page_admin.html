@@ -22,7 +22,7 @@
 <div class="max-w-4xl mx-auto px-4 py-6 space-y-6">
     <!-- Quick navigation added without changing the existing dashboard theme or removing sections -->
     <nav aria-label="اختصارات لوحة الإدارة" class="rounded-2xl border border-gray-800 bg-gray-900 p-3">
-      <p class="mb-2 text-xs font-black text-cyan-300">وصول سريع — اختر المهمة مباشرة</p><a href="/admin/export_backup" class="mb-3 inline-flex w-full items-center justify-center rounded-xl bg-cyan-500 px-4 py-3 text-xs font-black text-gray-950">تنزيل نسخة احتياطية كاملة ZIP</a>
+      <p class="mb-2 text-xs font-black text-cyan-300">وصول سريع — اختر المهمة مباشرة</p>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         <a href="#add-main-category" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-emerald-400">＋ قسم رئيسي</a>
         <a href="#add-sub-category" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-cyan-400">＋ قسم فرعي</a>
@@ -34,10 +34,6 @@
       </div>
     </nav>
 
-  <section class="rounded-2xl border border-amber-400/30 bg-gray-900 p-4 space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-sm font-black text-amber-300">وضع الصيانة العام</h2><p class="mt-1 text-xs text-gray-400">عند التفعيل تُحجب صفحات الزوار وتسجيل الدخول والتسجيل والشراء، مع إبقاء جلسات الإدارة الحالية متاحة.</p></div><span class="rounded-full px-3 py-1 text-xs font-black {{ 'bg-amber-500/15 text-amber-300' if global_maintenance else 'bg-emerald-500/15 text-emerald-300' }}">{{ 'الصيانة مفعّلة' if global_maintenance else 'المتجر يعمل' }}</span></div>
-    <form method="post" action="/admin/maintenance/toggle"><button class="rounded-xl px-4 py-3 text-xs font-black text-white {{ 'bg-emerald-600' if global_maintenance else 'bg-amber-600' }}">{{ 'إيقاف وضع الصيانة' if global_maintenance else 'تشغيل وضع الصيانة' }}</button></form>
-  </section>
   <section id="site-appearance" class="rounded-2xl border border-indigo-400/25 bg-gray-900 p-4 space-y-3">
     <h2 class="text-sm font-black text-indigo-300">🎨 المظهر الافتراضي للموقع</h2>
     <p class="text-xs leading-5 text-gray-400">اختَر المظهر الذي يظهر للزوار الجدد. يحتفظ الزائر باختياره الشخصي عند تغييره، ويُطبّق المظهر المختار من دون وميض لون مختلف أثناء التنقل بين الصفحات.</p>
@@ -539,7 +535,7 @@
     </section>
 
     <!-- إنشاء قسم فرعي -->
-    <div id="add-sub-category" class="bg-gray-900 border border-gray-800 rounded-3xl p-6 shadow-xl space-y-4"><h2 class="text-sm font-black text-white">إضافة قسم فرعي</h2><form action="/admin/add_subcategory" method="POST" enctype="multipart/form-data" class="space-y-3"><select name="parent_id" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white"><option value="">اختر القسم الرئيسي</option>{% for cat in categories if not cat.parent_id %}<option value="{{ cat.id }}">{{ cat.name }}</option>{% endfor %}</select><input name="subcategory_name" required placeholder="اسم القسم الفرعي" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white"><textarea name="description" rows="3" maxlength="1200" placeholder="وصف القسم الفرعي الذي سيظهر أعلى المنتجات (اختياري)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-xs text-white"></textarea><label class="block text-[11px] font-bold text-gray-300">صورة القسم الفرعي (اختياري)</label><input type="file" name="subcategory_image_file" accept="image/png,image/jpeg,image/webp,image/gif" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><input type="url" name="subcategory_image_url" placeholder="أو رابط صورة القسم الفرعي" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><button class="w-full rounded-2xl bg-cyan-500 py-3 text-xs font-black text-gray-950">إنشاء القسم الفرعي</button></form></div>
+    <div id="add-sub-category" class="bg-gray-900 border border-gray-800 rounded-3xl p-6 shadow-xl space-y-4"><h2 class="text-sm font-black text-white">إضافة قسم فرعي</h2><form action="/admin/add_subcategory" method="POST" enctype="multipart/form-data" class="space-y-3"><select name="parent_id" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white"><option value="">اختر القسم الرئيسي</option>{% for cat in categories if not cat.parent_id %}<option value="{{ cat.id }}">{{ cat.name }}</option>{% endfor %}</select><input name="subcategory_name" required placeholder="اسم القسم الفرعي" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white"><label class="block text-[11px] font-bold text-gray-300">صورة القسم الفرعي (اختياري)</label><input type="file" name="subcategory_image_file" accept="image/png,image/jpeg,image/webp,image/gif" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><input type="url" name="subcategory_image_url" placeholder="أو رابط صورة القسم الفرعي" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><button class="w-full rounded-2xl bg-cyan-500 py-3 text-xs font-black text-gray-950">إنشاء القسم الفرعي</button></form></div>
 
     <!-- إدارة صور وترتيب الأقسام الرئيسية والفرعية -->
     <section class="bg-gray-900 border border-violet-500/30 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
@@ -591,7 +587,7 @@
             </div>
             <input name="start_time" placeholder="وقت البدء (تحدده أنت من لوحة الإدارة)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input name="image_url" type="url" placeholder="رابط صورة المنتج (اختياري)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
-            <textarea name="description" rows="2" placeholder="وصف المنتج (اختياري)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"></textarea><label class="sm:col-span-2 flex items-center gap-2 rounded-xl border border-amber-400/25 bg-amber-950/10 p-3 text-xs font-bold text-amber-200"><input type="checkbox" name="is_featured" value="1"> إظهار ضمن «المنتجات الأكثر طلباً» في الرئيسية</label>
+            <textarea name="description" rows="2" placeholder="وصف المنتج (اختياري)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"></textarea>
             <button class="sm:col-span-2 rounded-xl bg-cyan-400 py-3 font-black text-gray-950">إضافة المنتج للقسم الفرعي</button>
         </form>
     </section>
@@ -722,6 +718,68 @@
     </section>
 
 </div>
+<style>
+/* YNOVA admin grouped dashboard */
+.yn-admin-groups{display:grid;gap:14px;margin:0 0 18px}
+.yn-admin-group{overflow:hidden;border:1px solid #29415f;border-radius:22px;background:linear-gradient(145deg,#10233d,#0b1b30);box-shadow:0 10px 28px rgba(0,0,0,.12)}
+.yn-admin-group>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:17px;color:#eaf3ff;font-weight:900}
+.yn-admin-group>summary::-webkit-details-marker{display:none}
+.yn-admin-group>summary .yn-group-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:#1b3a60;color:#8bdcff;font-size:20px;flex:none}
+.yn-admin-group>summary .yn-group-meta{display:block;font-size:11px;font-weight:600;color:#9bb1ca;margin-top:3px}
+.yn-admin-group>summary:after{content:'＋';margin-right:auto;font-size:20px;color:#7dd3fc;transition:transform .2s}
+.yn-admin-group[open]>summary:after{content:'−'}
+.yn-admin-group .yn-group-content{display:grid;gap:14px;padding:0 14px 14px}
+.yn-admin-group .yn-group-content>*{min-width:0}
+.yn-admin-backup{order:-100;border:1px solid #0e9fbb!important;background:linear-gradient(120deg,#0d344b,#10233d)!important}
+.yn-maintenance-motion{position:relative;overflow:hidden;isolation:isolate}
+.yn-maintenance-motion:before{content:'';position:absolute;inset:-60% auto -60% -35%;width:35%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);transform:rotate(18deg);animation:ynMaintenanceShine 5s ease-in-out infinite;z-index:-1}
+.yn-maintenance-motion:after{content:'✦  ✧  ✦';position:absolute;top:12px;left:16px;color:#38bdf8;opacity:.45;letter-spacing:10px;animation:ynMaintenanceFloat 4s ease-in-out infinite;pointer-events:none}
+@keyframes ynMaintenanceShine{0%,65%{left:-45%}100%{left:130%}}
+@keyframes ynMaintenanceFloat{0%,100%{transform:translateY(0);opacity:.25}50%{transform:translateY(-7px);opacity:.7}}
+body.light-theme .yn-admin-group{background:linear-gradient(145deg,#fff,#f4f8fd);border-color:#d5e0ef;box-shadow:0 8px 24px rgba(35,60,95,.07)}
+body.light-theme .yn-admin-group>summary{color:#17243a}
+body.light-theme .yn-admin-group>summary .yn-group-icon{background:#e8f1ff;color:#2457a7}
+body.light-theme .yn-admin-group>summary .yn-group-meta{color:#64748b}
+body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f9ff)!important;border-color:#8bd7e8!important}
+@media(prefers-reduced-motion:reduce){.yn-maintenance-motion:before,.yn-maintenance-motion:after{animation:none!important}}
+</style>
+<script>
+(function(){
+ const root=document.querySelector('main .max-w-4xl')||document.querySelector('main');
+ if(!root||root.dataset.ynGrouped==='1')return; root.dataset.ynGrouped='1';
+ const children=Array.from(root.children);
+ const quickNav=root.querySelector('nav[aria-label="اختصارات لوحة الإدارة"]');if(quickNav)quickNav.remove();
+ const backup=children.find(el=>el.querySelector('a[href="/admin/export_backup"]'));
+ if(backup){backup.classList.add('yn-admin-backup');root.insertBefore(backup,root.firstChild);}
+ const groups=[
+  {title:'إدارة المتجر',icon:'🛍️',desc:'الأقسام والمنتجات والخدمات وربط API والكتالوج والترتيب',keys:['smm-api-providers','add-main-category','add-sub-category','add-product','product-order'],tests:['إدارة صور وترتيب الأقسام','إضافة وتعديل الخدمات وتخصيص حقول الإدخال','تعديل المنتجات وتغيير التوفر','حذف قسم أو خدمة']},
+  {title:'الطلبات والمدفوعات',icon:'📦',desc:'متابعة الطلبات والشحن والتوثيق وطرق الدفع',keys:[],tests:['طلبات تحويل وشحن المحفظة','جميع الطلبات — يدوي وتلقائي عبر API','طلبات توثيق الحسابات المعلقة','إضافة طريقة دفع / باركود']},
+  {title:'إدارة العملاء والحسابات',icon:'👥',desc:'الحسابات والأرصدة والتجار والعملاء المميزون والموظفون',keys:['partners-center','employee-management'],tests:['إنشاء حساب موظف بصلاحيات محدودة','استرجاع الحسابات وإدارة الحظر','إرسال رصيد أو مكافأة','سحب رصيد من حساب زبون','إدارة حسابات التجار الموثوقين']},
+  {title:'إعدادات الموقع والعروض',icon:'⚙️',desc:'المظهر والعروض والكوبونات والهوية وروابط التواصل',keys:['site-appearance','campaign-center','coupon-center','social-accounts'],tests:['مناسبات وعروض تغيّر شكل المتجر','إدارة كوبونات الخصم','روابط حسابات YNOVA STORE الاجتماعية']},
+  {title:'الأنظمة والتكاملات',icon:'🔌',desc:'المساعد الذكي ومراقبة API ومزوّدو الخدمات',keys:['ai-assistant-center','api-health-center'],tests:['إعداد ربط مزوّد الأرقام الوهمية عبر API','إعدادات مزوّدي SMM API']},
+  {title:'التواصل والدعم والوكلاء',icon:'💬',desc:'الإشعارات الجماعية والدعم والوكلاء المعتمدون',keys:['broadcast-center'],tests:['إرسال إشعار لجميع العملاء','إدارة الوكلاء المعتمدين','روابط حساباتنا']}
+ ];
+ const taken=new Set([backup]);
+ const findNode=(key)=>root.querySelector('#'+CSS.escape(key));
+ const matches=(el,words)=>{const h=el.querySelector('h1,h2,h3');const t=(h?h.textContent:el.textContent||'').replace(/\s+/g,' ').trim();return words.some(w=>t.includes(w));};
+ const shell=document.createElement('div');shell.className='yn-admin-groups';
+ groups.forEach((g,i)=>{
+  const box=document.createElement('details');box.className='yn-admin-group';if(i===0)box.open=true;
+  const sum=document.createElement('summary');sum.innerHTML='<span class="yn-group-icon">'+g.icon+'</span><span>'+g.title+'<small class="yn-group-meta">'+g.desc+'</small></span>';
+  const content=document.createElement('div');content.className='yn-group-content';box.append(sum,content);shell.append(box);
+  const nodes=[];
+  g.keys.forEach(k=>{const el=findNode(k);if(el&&!taken.has(el)){nodes.push(el);taken.add(el);}});
+  children.forEach(el=>{if(el===backup||taken.has(el)||!el.isConnected)return;if(matches(el,g.tests)){nodes.push(el);taken.add(el);}});
+  nodes.forEach(el=>content.appendChild(el));
+ });
+ // Any remaining administrative tools are still grouped, never scattered beneath the dashboard.
+ const remaining=children.filter(el=>el!==backup&&!taken.has(el)&&el.isConnected);
+ if(remaining.length){const box=document.createElement('details');box.className='yn-admin-group';const sum=document.createElement('summary');sum.innerHTML='<span class="yn-group-icon">🧰</span><span>إدارة وأدوات إضافية<small class="yn-group-meta">بقية الوظائف الإدارية الموجودة في النظام</small></span>';const content=document.createElement('div');content.className='yn-group-content';box.append(sum,content);remaining.forEach(el=>content.appendChild(el));shell.append(box);}
+ root.insertBefore(shell,root.children[1]||null);
+ // Enhance the maintenance panel if it exists in this template/version.
+ root.querySelectorAll('section,article,div').forEach(el=>{if(el.children.length>12)return;const text=(el.innerText||'').trim();if(text.includes('وضع الصيانة')&&text.length<1800)el.classList.add('yn-maintenance-motion');});
+})();
+</script>
 <script>
 (() => {
  const aiProvider=document.getElementById('novaAiProvider'), aiEndpoint=document.getElementById('novaAiEndpointWrap');

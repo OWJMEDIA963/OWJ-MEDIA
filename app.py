@@ -264,7 +264,6 @@ class Category(db.Model):
     image_url = db.Column(db.String(500), default='')
     parent_id = db.Column(db.Integer, db.ForeignKey('category.id'), nullable=True)
     sort_order = db.Column(db.Integer, default=0, nullable=False)
-    description = db.Column(db.Text, default='')
     parent = db.relationship('Category', remote_side=[id], backref=db.backref('subcategories', lazy=True))
 
 class Service(db.Model):
@@ -289,7 +288,6 @@ class Service(db.Model):
     extra_details = db.Column(db.Text, default='')
     start_time = db.Column(db.String(180), default='')
     is_available = db.Column(db.Boolean, default=True)
-    is_featured = db.Column(db.Boolean, default=False, nullable=False)
     sort_order = db.Column(db.Integer, default=0, nullable=False)
     category = db.relationship('Category', backref=db.backref('services', lazy=True))
 
@@ -796,38 +794,6 @@ def process_weekly_merchant_bonus(user):
         db.session.commit()
 
 @app.before_request
-def enforce_global_maintenance():
-    """Block public access during maintenance while keeping admin operations available."""
-    if request.endpoint in {'static', 'flat_public_asset', 'site_favicon', 'maintenance_page'}:
-        return None
-    if get_site_setting('global_maintenance', '0') != '1':
-        return None
-    user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
-    if user and user.role == 'admin':
-        return None
-    # Do not allow visitors to log in/register or mutate public data during maintenance.
-    return render_template('page_maintenance.html'), 503
-
-
-@app.route('/maintenance')
-def maintenance_page():
-    return render_template('page_maintenance.html'), 503
-
-
-@app.route('/admin/maintenance/toggle', methods=['POST'])
-@admin_required
-def toggle_global_maintenance():
-    row = SiteSetting.query.filter_by(key='global_maintenance').first()
-    if row is None:
-        row = SiteSetting(key='global_maintenance', value='0')
-        db.session.add(row)
-    row.value = '0' if row.value == '1' else '1'
-    db.session.commit()
-    flash('تم تشغيل وضع الصيانة.' if row.value == '1' else 'تم إيقاف وضع الصيانة.', 'success')
-    return redirect(url_for('admin'))
-
-
-@app.before_request
 def enforce_account_ban():
     user_id = session.get('user_id')
     if not user_id:
@@ -960,8 +926,7 @@ def sitemap_xml():
 def index():
     categories = Category.query.filter_by(parent_id=None).order_by(Category.sort_order.asc(), Category.id.asc()).all()
     services = Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all()
-    featured_services = Service.query.filter_by(is_featured=True, is_available=True).order_by(Service.sort_order.asc(), Service.id.desc()).limit(12).all()
-    return render_template('page_index.html', categories=categories, services=services, featured_services=featured_services)
+    return render_template('page_index.html', categories=categories, services=services)
 
 @app.route('/accounts')
 def accounts():
@@ -2811,7 +2776,7 @@ def admin():
     all_categories = Category.query.all()
     ordered_categories = sorted(all_categories, key=lambda item: (0 if item.parent_id is None else item.parent_id, item.sort_order or 0, item.id))
     links = SocialLink.query.all()
-    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config(), global_maintenance=(get_site_setting('global_maintenance', '0') == '1'))
+    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config())
 
 
 @app.route('/admin/orders/status')
@@ -3518,7 +3483,7 @@ def add_subcategory():
             flash(str(exc), 'error')
             return redirect(url_for('admin'))
         last_order = db.session.query(db.func.max(Category.sort_order)).filter_by(parent_id=parent.id).scalar()
-        db.session.add(Category(name=name, parent_id=parent.id, image_url=image_url, description=(request.form.get('description') or '').strip(), sort_order=(last_order or 0) + 1)); db.session.commit()
+        db.session.add(Category(name=name, parent_id=parent.id, image_url=image_url, sort_order=(last_order or 0) + 1)); db.session.commit()
         flash('تم إنشاء القسم الفرعي بنجاح مع الصورة.', 'success')
     return redirect(url_for('admin'))
 
@@ -3577,7 +3542,7 @@ def add_service():
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
-    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'), is_featured=(request.form.get('is_featured') == '1'))
+    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
         db.session.add(service)
         db.session.commit()
@@ -3645,8 +3610,6 @@ def update_service(service_id):
     service.extra_details = request.form.get('extra_details', '').strip()
     service.start_time = request.form.get('start_time', '').strip()
     service.is_available = request.form.get('is_available', '0') == '1'
-    if 'is_featured' in request.form:
-        service.is_featured = request.form.get('is_featured') == '1'
     try:
         image = save_uploaded_image('image_file')
         if image: service.image_url = image
@@ -3711,8 +3674,19 @@ def export_backup():
     csv_bytes = ('\ufeff' + out.getvalue()).encode('utf-8')
     files_manifest = {}
     archive_buffer = io.BytesIO()
+    # Root-level public assets are served by /assets and are not inside static/.
+    # Include them too, otherwise a restored site could lose its logo/favicon/banner.
+    public_asset_names = set(_FLAT_PUBLIC_ASSETS) | {'favicon.ico', 'ynova-share-card-v10.webp'}
     with zipfile.ZipFile(archive_buffer, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         archive.writestr('backup.csv', csv_bytes)
+        for asset_name in sorted(public_asset_names):
+            asset_path = os.path.join(app.root_path, asset_name)
+            if os.path.isfile(asset_path) and not os.path.islink(asset_path):
+                with open(asset_path, 'rb') as asset_file:
+                    content = asset_file.read()
+                archive_name = 'public/' + asset_name
+                archive.writestr(archive_name, content)
+                files_manifest[archive_name] = hashlib.sha256(content).hexdigest()
         static_root = app.static_folder
         if os.path.isdir(static_root):
             for root, dirs, files in os.walk(static_root):
@@ -3731,6 +3705,7 @@ def export_backup():
             'format': 'nova_store_backup_zip_v1',
             'database_file': 'backup.csv',
             'static_folder': 'static/',
+            'public_assets_folder': 'public/',
             'uploaded_files': len(files_manifest),
             'database_sha256': hashlib.sha256(csv_bytes).hexdigest(),
             'sha256': files_manifest,
@@ -3759,6 +3734,8 @@ def import_backup():
     work_dir = None
     old_upload_dir = None
     uploads_swapped = False
+    public_assets_previous = {}
+    public_assets_written = []
     zip_upload_count = 0
     is_zip_backup = filename.endswith('.zip')
 
@@ -3770,7 +3747,9 @@ def import_backup():
         if is_zip_backup:
             work_dir = tempfile.mkdtemp(prefix='nova_restore_', dir=app.root_path)
             staged_static_dir = os.path.join(work_dir, 'static')
+            staged_public_dir = os.path.join(work_dir, 'public')
             os.makedirs(staged_static_dir, exist_ok=True)
+            os.makedirs(staged_public_dir, exist_ok=True)
             try:
                 archive = zipfile.ZipFile(io.BytesIO(raw_file), 'r')
             except Exception:
@@ -3805,24 +3784,30 @@ def import_backup():
                     normalized = posixpath.normpath(member)
                     if normalized.startswith('/') or normalized == '..' or normalized.startswith('../') or '\\' in member:
                         raise ValueError('النسخة تحتوي مسار ملف غير آمن.')
-                    if member not in ('backup.csv', 'manifest.json') and not member.startswith('static/'):
-                        raise ValueError('النسخة تحتوي ملفات خارج مجلد static المسموح.')
-                    if member.startswith('static/'):
-                        relative = member[len('static/'):]
+                    if member not in ('backup.csv', 'manifest.json') and not (member.startswith('static/') or member.startswith('public/')):
+                        raise ValueError('النسخة تحتوي ملفات خارج مجلدي static و public المسموحين.')
+                    if member.startswith('static/') or member.startswith('public/'):
+                        prefix = 'static/' if member.startswith('static/') else 'public/'
+                        relative = member[len(prefix):]
                         if not relative or any(part in ('', '.', '..') for part in relative.split('/')):
-                            raise ValueError('النسخة تحتوي مسار صورة غير آمن.')
+                            raise ValueError('النسخة تحتوي مسار ملف غير آمن.')
                         content = archive.read(info)
                         expected = expected_hashes.get(member)
                         if not expected or hashlib.sha256(content).hexdigest() != expected:
                             raise ValueError(f'فشل التحقق من سلامة الملف: {member}')
-                        destination = os.path.join(staged_static_dir, *relative.split('/'))
+                        if prefix == 'static/':
+                            destination = os.path.join(staged_static_dir, *relative.split('/'))
+                        else:
+                            if '/' in relative or relative not in (set(_FLAT_PUBLIC_ASSETS) | {'favicon.ico', 'ynova-share-card-v10.webp'}):
+                                raise ValueError('النسخة تحتوي اسماً غير مسموح لأحد أصول الموقع العامة.')
+                            destination = os.path.join(staged_public_dir, relative)
                         os.makedirs(os.path.dirname(destination), exist_ok=True)
                         with open(destination, 'wb') as output_file:
                             output_file.write(content)
                         zip_upload_count += 1
-                static_file_names = {name for name in names if name.startswith('static/') and not name.endswith('/')}
-                if len(static_file_names) != manifest.get('uploaded_files') or set(expected_hashes) != static_file_names:
-                    raise ValueError('قائمة الصور في ملف التحقق لا تطابق محتويات ZIP.')
+                file_names = {name for name in names if (name.startswith('static/') or name.startswith('public/')) and not name.endswith('/')}
+                if len(file_names) != manifest.get('uploaded_files') or set(expected_hashes) != file_names:
+                    raise ValueError('قائمة ملفات الوسائط في ملف التحقق لا تطابق محتويات ZIP.')
                 csv_raw = archive.read('backup.csv')
                 if hashlib.sha256(csv_raw).hexdigest() != manifest.get('database_sha256'):
                     raise ValueError('فشل التحقق من سلامة ملف قاعدة البيانات داخل ZIP.')
@@ -3963,10 +3948,24 @@ def import_backup():
                 _clear_directory_contents(current_upload_dir)
                 _copy_directory_contents(os.path.join(work_dir, 'static'), current_upload_dir)
 
+                # Restore root-level public assets while preserving rollback copies.
+                staged_public = os.path.join(work_dir, 'public')
+                for asset_name in os.listdir(staged_public):
+                    if asset_name not in (set(_FLAT_PUBLIC_ASSETS) | {'favicon.ico', 'ynova-share-card-v10.webp'}):
+                        continue
+                    destination = os.path.join(app.root_path, asset_name)
+                    if os.path.isfile(destination) and not os.path.islink(destination):
+                        with open(destination, 'rb') as previous_file:
+                            public_assets_previous[asset_name] = previous_file.read()
+                    else:
+                        public_assets_previous[asset_name] = None
+                    shutil.copy2(os.path.join(staged_public, asset_name), destination)
+                    public_assets_written.append(asset_name)
+
         nonempty_tables = sum(1 for items in grouped.values() if items)
         message = f'تمت استعادة قاعدة البيانات بنجاح: {total_records} سجلًا في {nonempty_tables} جداول.'
         if is_zip_backup:
-            message += f' وتمت استعادة {zip_upload_count} ملف صورة/وسائط من مجلد static.'
+            message += f' وتمت استعادة {zip_upload_count} ملف صورة/وسائط وأصول عامة (الشعار والأيقونات والبنرات) من static و public.'
         else:
             message += ' ملاحظة: هذه نسخة CSV قديمة ولا تحتوي الصور؛ استخدم نسخة ZIP الجديدة لتضمين الصور.'
         if ignored_backup_columns:
@@ -3978,6 +3977,18 @@ def import_backup():
         flash(message, 'success')
     except Exception as exc:
         db.session.rollback()
+        for asset_name in public_assets_written:
+            try:
+                destination = os.path.join(app.root_path, asset_name)
+                previous_content = public_assets_previous.get(asset_name)
+                if previous_content is None:
+                    if os.path.isfile(destination):
+                        os.unlink(destination)
+                else:
+                    with open(destination, 'wb') as previous_file:
+                        previous_file.write(previous_content)
+            except Exception:
+                app.logger.exception('Failed to roll back public asset after restore error: %s', asset_name)
         if uploads_swapped:
             try:
                 current_upload_dir = app.static_folder
@@ -4199,11 +4210,6 @@ with app.app_context():
     try:
         from sqlalchemy import inspect
         category_columns = {column['name'] for column in inspect(db.engine).get_columns('category')}
-        if 'description' not in category_columns:
-            db.session.execute(db.text("ALTER TABLE category ADD COLUMN description TEXT DEFAULT ''"))
-        service_columns = {column['name'] for column in inspect(db.engine).get_columns('service')}
-        if 'is_featured' not in service_columns:
-            db.session.execute(db.text('ALTER TABLE service ADD COLUMN is_featured BOOLEAN NOT NULL DEFAULT 0'))
         if 'parent_id' not in category_columns:
             db.session.execute(db.text('ALTER TABLE category ADD COLUMN parent_id INTEGER'))
         db.session.commit()

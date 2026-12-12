@@ -195,8 +195,8 @@ body.light-theme .yn-home-nav-icon{border-color:#f1f5fa!important}
 <style>
 #novaLoading{position:fixed;inset:0;z-index:9999;background:rgba(5,10,22,.88);backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center}
 #novaLoading.active{display:flex}.nova-loader{width:min(210px,70vw);text-align:center;padding:28px;border:1px solid rgba(96,165,250,.24);border-radius:28px;background:#0f1b31;box-shadow:0 24px 80px rgba(0,0,0,.4)}
-.nova-spin{width:58px;height:58px;border:2px solid rgba(117,170,255,.22);border-top-color:#75aaff;border-right-color:#75aaff;border-radius:50%;animation:novaRotate .85s linear infinite;position:absolute;inset:0;margin:auto}
-@keyframes novaRotate{to{transform:rotate(360deg)}}.nova-logo-ring{width:66px;height:66px;position:relative;margin:0 auto 12px;display:grid;place-items:center}.nova-loader img{width:40px;height:40px;margin:0;position:relative;z-index:1}
+.nova-spin{width:20px;height:20px;border:2px solid #233b5d;border-top-color:#75aaff;border-radius:50%;animation:novaRotate .8s linear infinite;margin:0 auto 12px}
+@keyframes novaRotate{to{transform:rotate(360deg)}}.nova-loader img{width:42px;height:42px;margin:0 auto 12px}
 .nova-premium-card{border:1px solid rgba(93,139,218,.22);background:linear-gradient(145deg,rgba(17,29,49,.96),rgba(12,19,34,.98));box-shadow:0 12px 35px rgba(0,0,0,.15)}
 @media(min-width:1024px){
   body > main{width:100%;max-width:1560px;margin-left:auto;margin-right:auto;padding-left:28px;padding-right:28px}
@@ -417,7 +417,7 @@ body.light-theme a:focus-visible,body.light-theme button:focus-visible,body.ligh
 </head>
 <body class="min-h-screen flex flex-col justify-between pb-28 {% if active_store_campaign and active_store_campaign.layout_style == 'full' %}yn-campaign-full{% endif %}" {% if active_store_campaign %}style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }}"{% endif %}>
 <script>document.body.classList.toggle('light-theme', document.documentElement.dataset.initialTheme === 'light');</script>
-<div id="novaLoading" aria-live="polite"><div class="nova-loader"><span class="nova-logo-ring"><span class="nova-spin"></span><img src="/assets/asset_ynova-logo.png" class="object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"></span><div class="text-white text-sm font-black">YNOVA STORE</div><div class="text-slate-400 text-xs mt-2">جاري إتمام العملية...</div></div></div>
+<div id="novaLoading" aria-live="polite"><div class="nova-loader"><img src="/assets/asset_ynova-logo.png" class="w-[42px] h-[42px] mx-auto object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"><div class="nova-spin"></div><div class="text-white text-sm font-black">YNOVA STORE</div><div class="text-slate-400 text-xs mt-2">جاري إتمام العملية...</div></div></div>
 
 
     <div id="sidebarOverlay" onclick="toggleSidebar()"></div>
@@ -506,7 +506,7 @@ body.light-theme a:focus-visible,body.light-theme button:focus-visible,body.ligh
                 </button>
                 <a href="/" class="text-sm font-black text-white flex items-center gap-1.5 min-w-0 shrink" aria-label="YNOVA - ينوفا ستور">
                     <img src="/assets/asset_ynova-logo.png" class="w-8 h-8 md:w-9 md:h-9 shrink-0 object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async">
-                    <span class="yn-header-brand-name">YNOVA STORE</span>
+                    <span class="yn-header-brand-name">YNOVA</span>
                     {% if current_user and current_user.is_verified %}
                     <svg class="w-4 h-4 text-cyan-400" fill="currentColor" viewBox="0 0 20 20"><path d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.25a.75.75 0 00-1.14-.976l-3.36 3.92-1.74-1.74a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.12-.08l4-4.5z"/></svg>
                     {% endif %}

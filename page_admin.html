@@ -561,6 +561,7 @@
             <div class="min-w-0"><div class="text-xs font-black text-white truncate">{{ cat.name }}</div><div class="text-[10px] text-gray-500">{% if cat.parent_id %}فرعي من {{ cat.parent.name }}{% else %}قسم رئيسي{% endif %}</div></div>
           </div>
           <input name="category_name" value="{{ cat.name }}" required maxlength="120" placeholder="اسم القسم" class="sm:col-span-3 min-w-0 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-xs text-white">
+          {% if cat.parent_id %}<textarea name="category_description" rows="2" maxlength="2000" placeholder="شرح اختياري يظهر أعلى منتجات القسم الفرعي" class="sm:col-span-3 min-w-0 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-xs text-white">{{ cat.description or '' }}</textarea>{% endif %}
           <input type="number" name="sort_order" min="0" max="1000000" value="{{ cat.sort_order or 0 }}" aria-label="ترتيب القسم" class="sm:col-span-1 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-xs text-white" title="رقم الترتيب">
           <input type="file" name="category_image_file" accept="image/png,image/jpeg,image/webp,image/gif" class="sm:col-span-3 min-w-0 bg-gray-900 border border-gray-800 rounded-xl px-2 py-2 text-[10px] text-white">
           <input type="url" name="category_image_url" placeholder="رابط صورة جديد (اختياري)" class="sm:col-span-2 min-w-0 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-[10px] text-white">

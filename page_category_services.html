@@ -238,6 +238,7 @@ body.light-theme .owj-service-card img{background:#f3f8fc!important}
     <div class="bg-gray-900 border border-gray-800 rounded-2xl py-3 px-4 text-center shadow">
         <h1 class="text-base sm:text-xl font-black text-white">{{ category.name }}</h1>
     </div>
+    {% if category.parent_id and category.description %}<div class="rounded-2xl border border-cyan-400/20 bg-slate-900/70 px-4 py-3 text-xs sm:text-sm leading-7 text-gray-200 whitespace-pre-line">{{ category.description }}</div>{% endif %}
 
     {% if subcategories %}
     <section class="space-y-3"><h2 class="text-base sm:text-lg font-black text-white">الأقسام الفرعية</h2><div class="owj-subcategory-grid grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">{% for sub in subcategories %}<a href="/category/{{ sub.id }}" class="owj-subcategory-card min-w-0 overflow-hidden rounded-xl sm:rounded-2xl text-center text-sm sm:text-base font-black text-white hover:border-cyan-400 transition">{% if sub.image_url %}<img src="{{ sub.image_url }}" alt="{{ sub.name }}" loading="lazy" class="block w-full aspect-square object-contain p-2 bg-gradient-to-br from-slate-800 to-gray-950">{% else %}<div class="flex w-full aspect-[4/3] items-center justify-center bg-gradient-to-br from-cyan-950 to-gray-900 text-2xl font-black text-cyan-300">{{ sub.name[:1] }}</div>{% endif %}<div class="p-2.5"><div class="line-clamp-2">{{ sub.name }}</div><p class="mt-1 text-[10px] font-normal text-cyan-300">{{ sub.services|length }} منتجات</p></div></a>{% endfor %}</div></section>
@@ -327,7 +328,7 @@ body.light-theme .owj-service-card img{background:#f3f8fc!important}
                 <div class="flex flex-wrap justify-between items-center gap-1 border-t border-cyan-400/20 pt-2"><span class="text-white font-black text-xs">السعر النهائي</span><span id="modalTotal" aria-live="polite" class="text-emerald-300 font-black text-xl tracking-wide">$0.00</span></div><span id="modalSavingMessage" class="hidden" aria-hidden="true"></span>
             </div>
 
-            <button type="submit" class="yn-confirm-order w-full bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black py-3.5 rounded-2xl text-sm shadow-xl shadow-emerald-500/10 transition">
+            <button type="submit" class="yn-confirm-order w-full bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black py-3.5 rounded-2xl text-sm shadow-xl shadow-emerald-500/10 transition">
                 تأكيد وإرسال الطلب
             </button>
             <button type="button" id="orderExtraDetailsButton" class="w-full rounded-2xl border border-cyan-400/70 bg-slate-800 hover:bg-slate-700 py-2.5 text-xs font-black text-cyan-200 transition">تفاصيل أكثر</button>

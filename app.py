@@ -264,6 +264,7 @@ class Category(db.Model):
     image_url = db.Column(db.String(500), default='')
     parent_id = db.Column(db.Integer, db.ForeignKey('category.id'), nullable=True)
     sort_order = db.Column(db.Integer, default=0, nullable=False)
+    description = db.Column(db.Text, default='')
     parent = db.relationship('Category', remote_side=[id], backref=db.backref('subcategories', lazy=True))
 
 class Service(db.Model):
@@ -3551,7 +3552,7 @@ def add_subcategory():
             flash(str(exc), 'error')
             return redirect(url_for('admin'))
         last_order = db.session.query(db.func.max(Category.sort_order)).filter_by(parent_id=parent.id).scalar()
-        db.session.add(Category(name=name, parent_id=parent.id, image_url=image_url, sort_order=(last_order or 0) + 1)); db.session.commit()
+        db.session.add(Category(name=name, parent_id=parent.id, image_url=image_url, description=request.form.get('subcategory_description', '').strip(), sort_order=(last_order or 0) + 1)); db.session.commit()
         flash('تم إنشاء القسم الفرعي بنجاح مع الصورة.', 'success')
     return redirect(url_for('admin'))
 
@@ -4289,6 +4290,9 @@ with app.app_context():
         category_columns = {column['name'] for column in inspect(db.engine).get_columns('category')}
         if 'sort_order' not in category_columns:
             db.session.execute(db.text('ALTER TABLE category ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0'))
+        db.session.commit()
+        if 'description' not in category_columns:
+            db.session.execute(db.text("ALTER TABLE category ADD COLUMN description TEXT DEFAULT ''"))
         db.session.commit()
     except Exception:
         db.session.rollback()

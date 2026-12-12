@@ -27,7 +27,7 @@
         <a href="#add-main-category" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-emerald-400">＋ قسم رئيسي</a>
         <a href="#add-sub-category" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-cyan-400">＋ قسم فرعي</a>
         <a href="#add-product" class="rounded-xl border border-sky-500/40 bg-sky-950/40 px-3 py-3 text-center text-xs font-bold text-sky-200 hover:border-sky-300">＋ منتج / خدمة + ربط API</a>
-        <a href="#partners-center" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-amber-400">🤝 الشركاء المميزون</a>
+        <a href="#partners-center" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-amber-400">⭐ العملاء المميزون</a>
         <a href="#product-order" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-violet-400">ترتيب المنتجات</a>
         <a href="#social-accounts" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-pink-400">روابط حساباتنا</a>
         <a href="/admin/accounts" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-violet-400">إدارة الحسابات</a>
@@ -80,16 +80,16 @@
   </section>
   <section id="partners-center" class="rounded-2xl border border-amber-400/25 bg-gray-900 p-4 space-y-3">
   <div>
-    <h2 class="text-sm font-black text-amber-300">🤝 شركاؤنا المميزون</h2>
-    <p class="mt-1 text-xs leading-5 text-gray-400">أضف شعار العميل أو التاجر ورقم التواصل. عند ضغط الزائر على الشعار ينتقل مباشرة إلى وسيلة التواصل المحددة.</p>
+    <h2 class="text-sm font-black text-amber-300">⭐ العملاء المميزون</h2>
+    <p class="mt-1 text-xs leading-5 text-gray-400">أضف العملاء الذين تختارهم أنت. يمكنك إضافة العميل أو حذفه في أي وقت، وسيظهر للزوار ضمن صفحة العملاء المميزين.</p>
   </div>
   <form method="post" action="/admin/partners/create" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-gray-800 bg-gray-950 p-3">
-    <input name="name" required maxlength="160" placeholder="اسم الشريك / التاجر" class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
-    <input name="phone" required maxlength="60" placeholder="رقم التواصل" class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
-    <input name="contact_url" maxlength="500" placeholder="رابط واتساب أو موقع (اختياري)" class="sm:col-span-2 rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
+    <input name="name" required maxlength="160" placeholder="اسم العميل المميز" class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
+    <input name="phone" maxlength="60" placeholder="رقم التواصل" class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
+    <input name="contact_url" maxlength="500" placeholder="رابط الموقع أو صفحة العميل (اختياري)" class="sm:col-span-2 rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
     <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" required class="sm:col-span-2 w-full rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-gray-300">
     <textarea name="description" maxlength="500" rows="2" placeholder="وصف مختصر (اختياري)" class="sm:col-span-2 rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white"></textarea>
-    <button class="sm:col-span-2 rounded-xl bg-amber-400 p-3 text-xs font-black text-gray-950">إضافة الشريك</button>
+    <button class="sm:col-span-2 rounded-xl bg-amber-400 p-3 text-xs font-black text-gray-950">إضافة العميل المميز</button>
   </form>
   <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
     {% for partner in partners %}
@@ -97,12 +97,12 @@
       <img src="{{ partner.logo_url }}" alt="{{ partner.name }}" class="mx-auto mb-2 h-16 w-16 rounded-xl object-contain">
       <p class="text-xs font-bold text-white">{{ partner.name }}</p>
       <p class="mt-1 text-[10px] text-gray-400">{{ partner.phone }}</p>
-      <form method="post" action="/admin/partners/{{ partner.id }}/delete" onsubmit="return confirm('حذف هذا الشريك؟')">
+      <form method="post" action="/admin/partners/{{ partner.id }}/delete" onsubmit="return confirm('حذف هذا العميل المميز؟')">
         <button class="mt-2 rounded-lg border border-red-500/30 px-3 py-1.5 text-[10px] text-red-300">حذف</button>
       </form>
     </div>
     {% else %}
-    <p class="col-span-full rounded-xl border border-gray-800 bg-gray-950 p-4 text-center text-xs text-gray-400">لم تتم إضافة شركاء بعد.</p>
+    <p class="col-span-full rounded-xl border border-gray-800 bg-gray-950 p-4 text-center text-xs text-gray-400">لم تتم إضافة عملاء مميزين بعد.</p>
     {% endfor %}
   </div>
 </section>
@@ -121,19 +121,6 @@
           <option value="">كوبون عام — متاح حسب شروط الخصم</option>
           {% for merchant in trusted_merchants %}<option value="{{ merchant.id }}">#{{ merchant.id }} — {{ merchant.username }}{% if merchant.full_name %} ({{ merchant.full_name }}){% endif %}</option>{% endfor %}
         </select>
-        <div class="space-y-2 rounded-xl border border-amber-400/20 bg-gray-900 p-3">
-          <p class="text-[11px] font-bold text-amber-200">إدارة العملاء المميزين</p>
-          {% for merchant in trusted_merchants %}
-          <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-950 p-2">
-            <span class="text-[11px] text-gray-200">#{{ merchant.id }} — {{ merchant.username }}{% if merchant.full_name %} ({{ merchant.full_name }}){% endif %}</span>
-            <form method="post" action="/admin/account_action" onsubmit="return confirm('إلغاء صفة العميل المميز لهذا الحساب؟');">
-              <input type="hidden" name="user_id" value="{{ merchant.id }}">
-              <input type="hidden" name="action" value="remove_merchant">
-              <button class="rounded-lg bg-rose-600/20 px-3 py-2 text-[10px] font-black text-rose-300">إزالة من العملاء المميزين</button>
-            </form>
-          </div>
-          {% else %}<p class="text-[10px] text-gray-500">لا يوجد عملاء مميزون حالياً.</p>{% endfor %}
-        </div>
         <label class="block text-[11px] text-gray-300">المنتجات المسموح بها لهذا الكوبون (يمكن تحديد أكثر من منتج)</label>
         <div class="max-h-72 overflow-y-auto space-y-2">
           {% for service in services %}<label class="grid grid-cols-[auto_1fr_110px] items-center gap-2 rounded-lg bg-gray-900 p-2"><input type="checkbox" name="service_ids" value="{{ service.id }}"><span class="text-[11px] text-white">{{ service.name }} <small class="text-gray-500">#{{ service.id }}</small></span><input name="merchant_final_price_{{ service.id }}" type="number" min="0" step="0.01" placeholder="السعر النهائي $" class="w-full rounded-lg border border-gray-700 bg-gray-950 p-2 text-[10px] text-white"></label>{% endfor %}

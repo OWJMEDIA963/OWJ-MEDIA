@@ -1992,8 +1992,8 @@ def create_store_partner():
     phone = (request.form.get('phone') or '').strip()
     contact_url = (request.form.get('contact_url') or '').strip()
     description = (request.form.get('description') or '').strip()
-    if not name or not phone:
-        flash('أدخل اسم الشريك ورقم التواصل.', 'error')
+    if not name:
+        flash('أدخل اسم العميل المميز.', 'error')
         return redirect(url_for('admin') + '#partners-center')
     if contact_url and not contact_url.startswith(('https://', 'http://', 'tel:')):
         flash('رابط التواصل يجب أن يبدأ بـ https:// أو http:// أو tel:.', 'error')
@@ -2010,7 +2010,7 @@ def create_store_partner():
                            contact_url=contact_url, description=description)
     db.session.add(partner)
     db.session.commit()
-    flash('تمت إضافة الشريك المميز.', 'success')
+    flash('تمت إضافة العميل المميز.', 'success')
     return redirect(url_for('admin') + '#partners-center')
 
 @app.route('/admin/partners/<int:partner_id>/delete', methods=['POST'])
@@ -2018,11 +2018,11 @@ def create_store_partner():
 def delete_store_partner(partner_id):
     partner = db.session.get(StorePartner, partner_id)
     if not partner:
-        flash('الشريك غير موجود.', 'error')
+        flash('العميل المميز غير موجود.', 'error')
     else:
         db.session.delete(partner)
         db.session.commit()
-        flash('تم حذف الشريك.', 'success')
+        flash('تم حذف العميل المميز.', 'success')
     return redirect(url_for('admin') + '#partners-center')
 
 @app.route('/admin/social-links', methods=['POST'])
@@ -2320,13 +2320,13 @@ def support_ticket(ticket_id):
     if ticket.user_id != user.id and user.role != 'admin':
         abort(403)
     if request.method == 'POST':
-        action = (request.form.get('action') or 'reply').strip()
-        if action == 'handoff' and user.role != 'admin':
+        action = request.form.get('action', 'message')
+        if action == 'transfer' and user.role != 'admin':
             ticket.status = 'بانتظار الموظف'
             ticket.updated_at = datetime.utcnow()
-            notify_admins('طلب تدخل موظف بالدعم', f'طلب {user.username} التحدث مع موظف في محادثة الدعم #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
+            notify_admins('طلب موظف للدعم', f'طلب {user.username} التحدث مع موظف في المحادثة #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
             db.session.commit()
-            flash('تم تحويل المحادثة إلى فريق الدعم. سيظهر لهم كامل سجل المحادثة.', 'success')
+            flash('تم تحويل المحادثة إلى فريق الدعم، وستظهر لهم جميع الرسائل السابقة.', 'success')
             return redirect(url_for('support_ticket', ticket_id=ticket.id))
         content = request.form.get('message', '').strip()
         if not content:
@@ -2338,31 +2338,25 @@ def support_ticket(ticket_id):
             db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role=role, content=content))
             ticket.updated_at = datetime.utcnow()
             if role == 'user':
-                ticket.status = 'بانتظار رد البوت'
-                db.session.commit()
-                # The bot replies inside this same support ticket; if AI is unavailable,
-                # the conversation remains available for a human agent.
+                ticket.status = 'تم الرد بواسطة البوت'
+                db.session.flush()
                 bot_reply = ''
                 ai_config = get_ai_assistant_config()
                 if ai_config and ai_config.is_enabled and ai_config.encrypted_api_key:
                     try:
-                        history = SupportMessage.query.filter_by(ticket_id=ticket.id).order_by(SupportMessage.created_at.desc()).limit(12).all()
-                        history.reverse()
-                        transcript = '\n'.join(('العميل: ' if m.sender_role == 'user' else 'المساعد: ' if m.sender_role == 'bot' else 'الموظف: ') + m.content[:1500] for m in history)
-                        prompt = (ai_config.instructions or 'أنت مساعد دعم YNOVA STORE. أجب بالعربية وباختصار، ولا تخمّن حالة الطلب أو الرصيد.') + '\nأنت تعمل داخل محادثة الدعم. استخدم سجل المحادثة التالي للإجابة، ولا تطلب كلمات مرور أو رموز تحقق. إذا احتاج الأمر تدخلاً بشرياً فاطلب من العميل الضغط على زر التواصل مع الموظف.\n\n' + transcript
-                        bot_reply = _call_ai_provider(ai_config, content, system_prompt=prompt)
+                        context = (ai_config.instructions or 'أنت مساعد خدمة عملاء YNOVA STORE. أجب بالعربية باختصار ووضوح. إذا لم تعرف الحل فاطلب تحويل المحادثة لموظف، ولا تخترع معلومات.')
+                        context += '\n\nأنت داخل محادثة دعم رسمية. لا تدّع تنفيذ عمليات على حساب العميل. إذا كانت المشكلة تحتاج صلاحية إدارية فاطلب منه الضغط على زر التواصل مع الموظف.'
+                        bot_reply = _call_ai_provider(ai_config, content, system_prompt=context)
                     except Exception:
-                        app.logger.warning('Support AI reply failed; human handoff remains available.')
+                        app.logger.warning('Support bot AI call failed; details suppressed.')
                 if not bot_reply:
-                    bot_reply = 'وصلت رسالتك. أستطيع مساعدتك بالاستفسارات العامة، وإذا كانت المشكلة تحتاج مراجعة طلب أو تدخلاً من الإدارة اضغط «التواصل مع الموظف» ليصلك فريق الدعم.'
+                    bot_reply = 'وصلت رسالتك بنجاح. أنا مساعد YNOVA STORE، لكن لا أستطيع تأكيد حل هذه المشكلة تلقائياً حالياً. أرسل تفاصيل إضافية، أو اضغط «التواصل مع الموظف» لتحويل المحادثة إلى فريق الدعم مع الاحتفاظ بكل الرسائل.'
                 db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role='bot', content=bot_reply))
-                ticket.status = 'تم الرد بواسطة البوت'
-                ticket.updated_at = datetime.utcnow()
-                db.session.commit()
+                notify_admins('رسالة جديدة في دعم المتجر', f'أرسل {user.username} رسالة في المحادثة #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
             else:
                 ticket.status = 'تم الرد'
                 send_user_notification(ticket.user_id, 'تم الرد من الدعم', 'قام فريق YNOVA STORE بالرد على محادثتك.', url_for('support_ticket', ticket_id=ticket.id))
-                db.session.commit()
+            db.session.commit()
             flash('تم إرسال الرد.', 'success')
             return redirect(url_for('admin_support_ticket' if user.role == 'admin' else 'support_ticket', ticket_id=ticket.id))
     return render_template('page_support_ticket.html', ticket=ticket, is_admin=(user.role == 'admin'))

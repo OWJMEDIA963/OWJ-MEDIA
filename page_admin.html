@@ -652,11 +652,11 @@
     <!-- ترتيب المنتجات بالسحب والإفلات -->
     <section id="product-order" class="bg-gray-900 border border-violet-500/25 rounded-3xl p-5 shadow-xl space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-sm font-black text-white">ترتيب ظهور المنتجات</h2><span class="text-[10px] text-violet-300">اسحب ☰ ثم احفظ</span></div>
-        <p class="text-[11px] text-gray-400">اسحب المنتجات للأعلى أو الأسفل. الترتيب المحفوظ ينعكس في الصفحة الرئيسية وصفحات الأقسام دون تغيير أحجام البطاقات.</p>
+        <p class="text-[11px] text-gray-400">اسحب المنتجات لترتيبها، واستخدم زر ★ لتحديد ما يظهر في شريط الأكثر طلباً بالواجهة الرئيسية (حتى 8 منتجات).</p>
         <ol id="ynSortableProducts" class="space-y-2">
         {% for s in services %}
           <li draggable="true" data-service-id="{{ s.id }}" class="flex items-center gap-3 rounded-xl border border-gray-800 bg-gray-950 p-3 cursor-grab active:cursor-grabbing">
-            <span class="text-violet-300 text-lg select-none">☰</span><span class="min-w-0 flex-1 truncate text-xs font-bold text-white">{{ s.name }}</span><div class="flex items-center gap-1"><button type="button" class="yn-move-up rounded-lg bg-gray-800 px-2 py-1 text-xs text-white" aria-label="رفع المنتج">↑</button><button type="button" class="yn-move-down rounded-lg bg-gray-800 px-2 py-1 text-xs text-white" aria-label="خفض المنتج">↓</button><span class="text-[10px] text-gray-500">#{{ s.id }}</span></div>
+            <span class="text-violet-300 text-lg select-none">☰</span><span class="min-w-0 flex-1 truncate text-xs font-bold text-white">{{ s.name }}</span><form action="/admin/toggle_popular/{{ s.id }}" method="POST"><button type="submit" class="rounded-lg px-2 py-1 text-xs font-black {% if s.is_popular %}bg-amber-400 text-gray-950{% else %}bg-gray-800 text-gray-300{% endif %}" title="{% if s.is_popular %}إزالة من الأكثر طلباً{% else %}إضافة إلى الأكثر طلباً{% endif %}">★</button></form><div class="flex items-center gap-1"><button type="button" class="yn-move-up rounded-lg bg-gray-800 px-2 py-1 text-xs text-white" aria-label="رفع المنتج">↑</button><button type="button" class="yn-move-down rounded-lg bg-gray-800 px-2 py-1 text-xs text-white" aria-label="خفض المنتج">↓</button><span class="text-[10px] text-gray-500">#{{ s.id }}</span></div>
           </li>
         {% else %}<li class="text-xs text-gray-500">لا توجد منتجات لترتيبها.</li>{% endfor %}
         </ol>

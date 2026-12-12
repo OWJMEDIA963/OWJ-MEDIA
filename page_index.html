@@ -54,18 +54,18 @@
 
 
 /* Animated most-ordered services strip */
-.owj-popular-section{min-width:0;overflow:hidden;border:1px solid rgba(245,158,11,.18);border-radius:18px;background:linear-gradient(110deg,rgba(30,41,59,.92),rgba(15,23,42,.96));padding:14px}
+.owj-popular-section{min-width:0;overflow:hidden;border:1px solid rgba(245,158,11,.18);border-radius:18px;background:linear-gradient(110deg,rgba(30,41,59,.92),rgba(15,23,42,.96));padding:10px}
 .owj-popular-window{overflow:hidden;width:100%;mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
-.owj-popular-track{display:flex;width:max-content;gap:10px;animation:owj-popular-scroll 34s linear infinite}
+.owj-popular-track{display:flex;width:max-content;gap:8px;animation:owj-popular-scroll 34s linear infinite}
 .owj-popular-window:hover .owj-popular-track{animation-play-state:paused}
-.owj-popular-card{width:132px;flex:0 0 132px;display:flex;flex-direction:column;align-items:center;gap:7px;padding:9px;border:1px solid rgba(148,163,184,.16);border-radius:14px;background:#0b1425;text-decoration:none;transition:border-color .2s,transform .2s}
+.owj-popular-card{width:112px;flex:0 0 112px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px;border:1px solid rgba(148,163,184,.16);border-radius:14px;background:#0b1425;text-decoration:none;transition:border-color .2s,transform .2s}
 .owj-popular-card:hover{border-color:rgba(251,191,36,.65);transform:translateY(-2px)}
-.owj-popular-card img,.owj-popular-placeholder{width:76px;height:76px;object-fit:cover;border-radius:11px;background:#17243a}
+.owj-popular-card img,.owj-popular-placeholder{width:60px;height:60px;object-fit:cover;border-radius:11px;background:#17243a}
 .owj-popular-placeholder{display:grid;place-items:center;color:#fbbf24;font-size:30px}
-.owj-popular-name{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:11px;font-weight:800;color:#f8fafc}
-.owj-popular-badge{font-size:9px;font-weight:800;color:#fcd34d}
+.owj-popular-name{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:10px;font-weight:800;color:#f8fafc}
+.owj-popular-badge{font-size:8px;font-weight:800;color:#fcd34d}
 @keyframes owj-popular-scroll{from{transform:translateX(0)}to{transform:translateX(50%)}}
-@media(min-width:640px){.owj-popular-card{width:150px;flex-basis:150px}.owj-popular-card img,.owj-popular-placeholder{width:88px;height:88px}}
+@media(min-width:640px){.owj-popular-card{width:124px;flex-basis:124px}.owj-popular-card img,.owj-popular-placeholder{width:68px;height:68px}}
 @media(prefers-reduced-motion:reduce){.owj-popular-track{animation:none}.owj-popular-window{overflow-x:auto}}
 /* Popular services strip: adapt automatically to the active site theme */
 body.light-theme main .owj-popular-section{background:linear-gradient(110deg,#ffffff,#f3f7fd)!important;border-color:#d8e2f0!important;box-shadow:0 4px 14px rgba(25,45,80,.06)!important}
@@ -95,7 +95,7 @@ body.light-theme main .owj-popular-badge{color:#9a6700!important}
  </section>
  {% if popular_services %}
  <section class="owj-popular-section" aria-label="الأكثر طلباً">
-  <div class="mb-3 flex items-center justify-between gap-3"><div><h2 class="text-base font-black text-white">🔥 الأكثر طلباً</h2><p class="mt-1 text-[11px] text-slate-400">الخدمات الأكثر طلباً من زبائن ينوفا</p></div><span class="shrink-0 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-[10px] font-bold text-amber-300">الأعلى مبيعاً</span></div>
+  <div class="mb-2 flex items-center justify-between gap-3"><div><h2 class="text-base font-black text-white">🔥 الأكثر طلباً</h2><p class="mt-1 text-[11px] text-slate-400">الخدمات الأكثر طلباً من زبائن ينوفا</p></div><span class="shrink-0 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-[10px] font-bold text-amber-300">الأعلى مبيعاً</span></div>
   <div class="owj-popular-window" dir="rtl"><div class="owj-popular-track">
    {% for service in popular_services %}<a class="owj-popular-card" href="/product/{{ service.id }}" aria-label="{{ service.name }} - الأكثر طلباً">{% if service.image_url %}<img src="{{ service.image_url }}" alt="" loading="lazy">{% else %}<span class="owj-popular-placeholder">★</span>{% endif %}<span class="owj-popular-name">{{ service.name }}</span><span class="owj-popular-badge">الأكثر طلباً</span></a>{% endfor %}
    {% for service in popular_services %}<a class="owj-popular-card" href="/product/{{ service.id }}" aria-hidden="true" tabindex="-1">{% if service.image_url %}<img src="{{ service.image_url }}" alt="" loading="lazy">{% else %}<span class="owj-popular-placeholder">★</span>{% endif %}<span class="owj-popular-name">{{ service.name }}</span><span class="owj-popular-badge">الأكثر طلباً</span></a>{% endfor %}

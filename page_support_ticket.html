@@ -6,14 +6,21 @@
   
   <div class="space-y-3 rounded-3xl border border-gray-800 bg-gray-950 p-4">
     {% for msg in ticket.messages %}
-    <div class="flex {% if msg.sender_role in ['admin','system'] %}justify-start{% else %}justify-end{% endif %}"><div class="max-w-[90%] rounded-2xl border p-3 {% if msg.sender_role == 'admin' %}border-emerald-500/20 bg-emerald-950/40{% elif msg.sender_role == 'system' %}border-amber-500/20 bg-amber-950/30{% else %}border-cyan-500/20 bg-cyan-950/40{% endif %}"><div class="mb-2 flex items-center gap-2"><span class="text-[10px] font-black {% if msg.sender_role == 'admin' %}text-emerald-300{% elif msg.sender_role == 'system' %}text-amber-300{% else %}text-cyan-300{% endif %}">{% if msg.sender_role == 'admin' %}الدعم الفني{% elif msg.sender_role == 'system' %}إشعار النظام{% else %}{{ msg.sender.full_name or msg.sender.username }}{% endif %}</span><span class="text-[9px] text-gray-500">{{ msg.created_at.strftime('%Y-%m-%d %H:%M') if msg.created_at else '' }}</span></div><p class="whitespace-pre-wrap break-words text-xs leading-6 text-gray-200">{{ msg.content }}</p></div></div>
+    <div class="flex {% if msg.sender_role in ['admin', 'bot'] %}justify-start{% else %}justify-end{% endif %}"><div class="max-w-[90%] rounded-2xl border p-3 {% if msg.sender_role == 'admin' %}border-emerald-500/20 bg-emerald-950/40{% elif msg.sender_role == 'bot' %}border-violet-500/20 bg-violet-950/40{% else %}border-cyan-500/20 bg-cyan-950/40{% endif %}"><div class="mb-2 flex items-center gap-2"><span class="text-[10px] font-black {% if msg.sender_role == 'admin' %}text-emerald-300{% elif msg.sender_role == 'bot' %}text-violet-300{% else %}text-cyan-300{% endif %}">{% if msg.sender_role == 'admin' %}الموظف{% elif msg.sender_role == 'bot' %}مساعد YNOVA 🤖{% else %}{{ msg.sender.full_name or msg.sender.username }}{% endif %}</span><span class="text-[9px] text-gray-500">{{ msg.created_at.strftime('%Y-%m-%d %H:%M') if msg.created_at else '' }}</span></div><p class="whitespace-pre-wrap break-words text-xs leading-6 text-gray-200">{{ msg.content }}</p></div></div>
     {% endfor %}
   </div>
+  {% if not is_admin %}
+  <form method="POST" class="rounded-2xl border border-amber-500/20 bg-amber-950/20 p-3">
+    <input type="hidden" name="action" value="handoff">
+    <p class="mb-2 text-xs leading-5 text-gray-300">إذا لم تُحل مشكلتك، يمكنك تحويل المحادثة إلى موظف وسيطّلع على الرسائل السابقة كلها.</p>
+    <button class="w-full rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm font-black text-amber-200">التواصل مع الموظف</button>
+  </form>
+  {% endif %}
   {% if is_admin %}
   <div class="flex flex-wrap gap-2"><form method="POST"><input type="hidden" name="action" value="{% if ticket.status == 'مغلقة' %}reopen{% else %}close{% endif %}"><button class="rounded-xl border border-gray-700 px-3 py-2 text-xs font-bold text-gray-300">{% if ticket.status == 'مغلقة' %}إعادة فتح المحادثة{% else %}إغلاق المحادثة{% endif %}</button></form><a href="{{ url_for('admin_support') }}" class="rounded-xl border border-gray-700 px-3 py-2 text-xs font-bold text-cyan-300">العودة إلى الشكاوى</a></div>
   {% else %}<a href="{{ url_for('support') }}" class="inline-block text-xs text-cyan-400">← العودة إلى محادثاتي</a>{% endif %}
   {% if true %}
-  <form method="POST" class="space-y-3 rounded-3xl border border-gray-800 bg-gray-900 p-4"><textarea name="message" required maxlength="5000" rows="4" placeholder="{% if is_admin %}اكتب ردك للمستخدم...{% else %}اكتب ردك أو أضف تفاصيل للمشكلة...{% endif %}" class="w-full rounded-xl border border-gray-700 bg-gray-950 px-4 py-3 text-sm text-white"></textarea><button class="w-full rounded-xl {% if is_admin %}bg-emerald-500 text-gray-950{% else %}bg-cyan-500 text-gray-950{% endif %} px-4 py-3 text-sm font-black">{% if is_admin %}إرسال الرد للمستخدم{% else %}إرسال الرسالة{% endif %}</button></form>
+  <form method="POST" class="space-y-3 rounded-3xl border border-gray-800 bg-gray-900 p-4"><textarea name="message" required maxlength="5000" rows="4" placeholder="{% if is_admin %}اكتب ردك للمستخدم...{% else %}اكتب استفسارك أو تفاصيل المشكلة...{% endif %}" class="w-full rounded-xl border border-gray-700 bg-gray-950 px-4 py-3 text-sm text-white"></textarea><button class="w-full rounded-xl {% if is_admin %}bg-emerald-500 text-gray-950{% else %}bg-cyan-500 text-gray-950{% endif %} px-4 py-3 text-sm font-black">{% if is_admin %}إرسال الرد للمستخدم{% else %}إرسال إلى المساعد{% endif %}</button></form>
   {% else %}<p class="rounded-xl border border-gray-800 bg-gray-900 p-4 text-center text-xs text-gray-500">هذه محادثتك الدائمة مع خدمة العملاء؛ يمكنك إرسال رسالة جديدة هنا في أي وقت.</p>{% endif %}
 </div>
 {% endblock %}

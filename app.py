@@ -25,7 +25,6 @@ from urllib.parse import urlparse
 from functools import wraps
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import func
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from cryptography.fernet import Fernet, InvalidToken
@@ -290,7 +289,6 @@ class Service(db.Model):
     start_time = db.Column(db.String(180), default='')
     is_available = db.Column(db.Boolean, default=True)
     sort_order = db.Column(db.Integer, default=0, nullable=False)
-    is_popular = db.Column(db.Boolean, default=False, nullable=False)
     category = db.relationship('Category', backref=db.backref('services', lazy=True))
 
 class SMMProvider(db.Model):
@@ -928,10 +926,7 @@ def sitemap_xml():
 def index():
     categories = Category.query.filter_by(parent_id=None).order_by(Category.sort_order.asc(), Category.id.asc()).all()
     services = Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all()
-    # Admin-curated popular strip: only services explicitly selected in the admin panel.
-    popular_services = (Service.query.filter_by(is_available=True, is_popular=True)
-        .order_by(Service.sort_order.asc(), Service.id.desc()).limit(8).all())
-    return render_template('page_index.html', categories=categories, services=services, popular_services=popular_services)
+    return render_template('page_index.html', categories=categories, services=services)
 
 @app.route('/accounts')
 def accounts():
@@ -2313,12 +2308,6 @@ def ai_chat():
 def support():
     user = current_user()
     ticket = get_or_create_single_support_ticket(user.id)
-    if request.args.get('escalate') == '1':
-        ticket.status = 'بانتظار الدعم'
-        ticket.updated_at = datetime.utcnow()
-        if not any(m.sender_role == 'system' and m.content == 'تم تحويل المحادثة من المساعد الذكي إلى فريق الإدارة.' for m in ticket.messages[-5:]):
-            db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role='system', content='تم تحويل المحادثة من المساعد الذكي إلى فريق الإدارة.'))
-            notify_admins('طلب تحويل من المساعد الذكي', f'طلب {user.username} متابعة بشرية من NOVA. افتح محادثة الدعم #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
     db.session.commit()
     return redirect(url_for('support_ticket', ticket_id=ticket.id))
 
@@ -2331,6 +2320,14 @@ def support_ticket(ticket_id):
     if ticket.user_id != user.id and user.role != 'admin':
         abort(403)
     if request.method == 'POST':
+        action = (request.form.get('action') or 'reply').strip()
+        if action == 'handoff' and user.role != 'admin':
+            ticket.status = 'بانتظار الموظف'
+            ticket.updated_at = datetime.utcnow()
+            notify_admins('طلب تدخل موظف بالدعم', f'طلب {user.username} التحدث مع موظف في محادثة الدعم #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
+            db.session.commit()
+            flash('تم تحويل المحادثة إلى فريق الدعم. سيظهر لهم كامل سجل المحادثة.', 'success')
+            return redirect(url_for('support_ticket', ticket_id=ticket.id))
         content = request.form.get('message', '').strip()
         if not content:
             flash('اكتب رسالتك أولاً.', 'error')
@@ -2341,12 +2338,31 @@ def support_ticket(ticket_id):
             db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role=role, content=content))
             ticket.updated_at = datetime.utcnow()
             if role == 'user':
-                ticket.status = 'بانتظار الدعم'
-                notify_admins('رسالة دعم جديدة', f'أرسل {user.username} رسالة جديدة في محادثة الدعم #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
+                ticket.status = 'بانتظار رد البوت'
+                db.session.commit()
+                # The bot replies inside this same support ticket; if AI is unavailable,
+                # the conversation remains available for a human agent.
+                bot_reply = ''
+                ai_config = get_ai_assistant_config()
+                if ai_config and ai_config.is_enabled and ai_config.encrypted_api_key:
+                    try:
+                        history = SupportMessage.query.filter_by(ticket_id=ticket.id).order_by(SupportMessage.created_at.desc()).limit(12).all()
+                        history.reverse()
+                        transcript = '\n'.join(('العميل: ' if m.sender_role == 'user' else 'المساعد: ' if m.sender_role == 'bot' else 'الموظف: ') + m.content[:1500] for m in history)
+                        prompt = (ai_config.instructions or 'أنت مساعد دعم YNOVA STORE. أجب بالعربية وباختصار، ولا تخمّن حالة الطلب أو الرصيد.') + '\nأنت تعمل داخل محادثة الدعم. استخدم سجل المحادثة التالي للإجابة، ولا تطلب كلمات مرور أو رموز تحقق. إذا احتاج الأمر تدخلاً بشرياً فاطلب من العميل الضغط على زر التواصل مع الموظف.\n\n' + transcript
+                        bot_reply = _call_ai_provider(ai_config, content, system_prompt=prompt)
+                    except Exception:
+                        app.logger.warning('Support AI reply failed; human handoff remains available.')
+                if not bot_reply:
+                    bot_reply = 'وصلت رسالتك. أستطيع مساعدتك بالاستفسارات العامة، وإذا كانت المشكلة تحتاج مراجعة طلب أو تدخلاً من الإدارة اضغط «التواصل مع الموظف» ليصلك فريق الدعم.'
+                db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role='bot', content=bot_reply))
+                ticket.status = 'تم الرد بواسطة البوت'
+                ticket.updated_at = datetime.utcnow()
+                db.session.commit()
             else:
                 ticket.status = 'تم الرد'
                 send_user_notification(ticket.user_id, 'تم الرد من الدعم', 'قام فريق YNOVA STORE بالرد على محادثتك.', url_for('support_ticket', ticket_id=ticket.id))
-            db.session.commit()
+                db.session.commit()
             flash('تم إرسال الرد.', 'success')
             return redirect(url_for('admin_support_ticket' if user.role == 'admin' else 'support_ticket', ticket_id=ticket.id))
     return render_template('page_support_ticket.html', ticket=ticket, is_admin=(user.role == 'admin'))
@@ -3620,16 +3636,6 @@ def toggle_service(service_id):
     flash('تم تحديث حالة توفر المنتج.', 'success')
     return redirect(url_for('admin'))
 
-@app.route('/admin/toggle_popular/<int:service_id>', methods=['POST'])
-@admin_required
-def toggle_popular_service(service_id):
-    service = Service.query.get_or_404(service_id)
-    service.is_popular = not service.is_popular
-    db.session.commit()
-    flash(('أضيف المنتج إلى' if service.is_popular else 'أزيل المنتج من') + ' قائمة الأكثر طلباً.', 'success')
-    return redirect(url_for('admin') + '#product-order')
-
-
 @app.route('/admin/delete_category', methods=['POST'])
 @admin_required
 def delete_category():
@@ -3966,16 +3972,6 @@ def import_backup():
 
 with app.app_context():
     db.create_all()
-    # Safe additive migration: preserve all existing services and add admin-curated popular flag.
-    try:
-        from sqlalchemy import inspect
-        service_columns = {column['name'] for column in inspect(db.engine).get_columns('service')}
-        if 'is_popular' not in service_columns:
-            db.session.execute(db.text('ALTER TABLE service ADD COLUMN is_popular BOOLEAN NOT NULL DEFAULT FALSE'))
-            db.session.commit()
-    except Exception:
-        db.session.rollback()
-        app.logger.exception('Could not add service.is_popular; popular curation is unavailable until migration succeeds')
     # Prevent concurrent requests from redeeming the same coupon twice per account.
     # Existing historical data is preserved; if duplicates already exist, log and continue.
     try:

@@ -193,17 +193,10 @@ body.light-theme .yn-home-nav-icon{border-color:#f1f5fa!important}
 .yn-ai-menu svg{color:#67e8f9!important}
 </style>
 <style>
-/* Minimal transparent processing indicator: logo + one rotating ring only */
-#novaLoading{position:fixed;inset:0;z-index:9999;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;display:none;align-items:center;justify-content:center;pointer-events:none}
-#novaLoading.active{display:flex}
-.nova-loader{width:auto;max-width:90vw;text-align:center;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
-.nova-logo-ring{position:relative;width:62px;height:62px;margin:0 auto 9px;display:grid;place-items:center;background:transparent!important}
-.nova-logo-ring:before{content:"";position:absolute;inset:0;border:2px solid rgba(117,170,255,.18);border-top-color:#75aaff;border-right-color:#38bdf8;border-radius:50%;animation:novaRotate .85s linear infinite}
-.nova-logo-ring img{width:38px;height:38px;object-fit:contain;position:relative;z-index:1;margin:0;background:transparent!important}
-.nova-loading-caption{display:block;margin-top:9px;color:#ffffff;font-size:14px;font-weight:900;letter-spacing:.15px;text-shadow:0 2px 9px rgba(0,0,0,.85);line-height:1.6;text-align:center}
-body.light-theme .nova-loading-caption{color:#172b43!important;text-shadow:0 1px 3px rgba(255,255,255,.9)!important}
-body.light-theme .nova-loading-caption{color:#172b43!important;text-shadow:0 1px 3px rgba(255,255,255,.9)!important}
-@keyframes novaRotate{to{transform:rotate(360deg)}}
+#novaLoading{position:fixed;inset:0;z-index:9999;background:rgba(5,10,22,.88);backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center}
+#novaLoading.active{display:flex}.nova-loader{width:min(210px,70vw);text-align:center;padding:28px;border:1px solid rgba(96,165,250,.24);border-radius:28px;background:#0f1b31;box-shadow:0 24px 80px rgba(0,0,0,.4)}
+.nova-logo-ring{position:relative;width:54px;height:54px;margin:0 auto 10px;display:grid;place-items:center}.nova-logo-ring:before{content:"";position:absolute;inset:1px;border:2px solid rgba(117,170,255,.20);border-top-color:#75aaff;border-left-color:#38bdf8;border-radius:50%;animation:novaRotate .9s linear infinite}.nova-logo-ring img{width:34px;height:34px;object-fit:contain;position:relative;z-index:1;margin:0}
+@keyframes novaRotate{to{transform:rotate(360deg)}}.nova-loader img{width:42px;height:42px;margin:0 auto 12px}
 .nova-premium-card{border:1px solid rgba(93,139,218,.22);background:linear-gradient(145deg,rgba(17,29,49,.96),rgba(12,19,34,.98));box-shadow:0 12px 35px rgba(0,0,0,.15)}
 @media(min-width:1024px){
   body > main{width:100%;max-width:1560px;margin-left:auto;margin-right:auto;padding-left:28px;padding-right:28px}
@@ -424,7 +417,7 @@ body.light-theme a:focus-visible,body.light-theme button:focus-visible,body.ligh
 </head>
 <body class="min-h-screen flex flex-col justify-between pb-28 {% if active_store_campaign and active_store_campaign.layout_style == 'full' %}yn-campaign-full{% endif %}" {% if active_store_campaign %}style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }}"{% endif %}>
 <script>document.body.classList.toggle('light-theme', document.documentElement.dataset.initialTheme === 'light');</script>
-<div id="novaLoading" aria-live="polite" role="status"><div class="nova-loader"><div class="nova-logo-ring"><img src="/assets/asset_ynova-logo.png" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"></div><span class="nova-loading-caption">جاري إتمام العملية...</span></div></div>
+<div id="novaLoading" aria-live="polite"><div class="nova-loader"><div class="nova-logo-ring"><img src="/assets/asset_ynova-logo.png" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"></div><div class="text-white text-sm font-black">YNOVA STORE</div><div class="text-slate-400 text-xs mt-2">جاري إتمام العملية...</div></div>
 
 
     <div id="sidebarOverlay" onclick="toggleSidebar()"></div>

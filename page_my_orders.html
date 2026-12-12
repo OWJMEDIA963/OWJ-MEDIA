@@ -1,128 +1,18 @@
-{% extends "page_base.html" %}
-{% block title %}طلباتي | YNOVA STORE{% endblock %}
-{% block content %}
-<style>
-.orders-page{max-width:900px;margin:auto;padding:22px 14px 30px;color:#182a45}
-.orders-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
-.orders-heading h1{font-size:23px;font-weight:900;color:#182a45;letter-spacing:-.3px}
-.orders-heading p{font-size:12px;color:#718096;margin-top:5px}
-.order-card{background:#fff;border:1px solid #e0e8f3;border-radius:20px;padding:16px;margin:13px 0;box-shadow:0 5px 18px rgba(30,60,100,.055);overflow:hidden}
-.order-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.order-name{font-size:15px;font-weight:900;color:#172b49;line-height:1.6}
-.order-id{font-size:11px;color:#8190a5;font-weight:700;display:inline-block;margin-right:4px}
-.order-meta{display:flex;flex-wrap:wrap;gap:7px 14px;margin-top:9px;font-size:11px;color:#6b7b91}
-.order-meta strong{color:#263b59}
-.order-status{white-space:nowrap;border-radius:999px;padding:6px 10px;font-size:10px;font-weight:900;border:1px solid transparent}
-.order-status.done{background:#eaf8f0;color:#147747;border-color:#c9eed9}
-.order-status.failed{background:#fff0f1;color:#b4233b;border-color:#ffd4da}
-.order-status.refund{background:#eef2ff;color:#4b50a8;border-color:#d9dcff}
-.order-status.pending{background:#fff7e8;color:#94600b;border-color:#f7e2b6}
-.order-divider{height:1px;background:#edf1f7;margin:14px 0}
-.order-delivery{background:#f0f7ff;border:1px solid #cfe1fa;border-radius:15px;padding:13px;margin-top:14px}
-.order-delivery-title{display:flex;align-items:center;gap:8px;color:#1456ad;font-size:12px;font-weight:900}
-.order-delivery-data{margin-top:10px;padding:12px;background:#fff;border:1px solid #dce8f7;border-radius:11px;color:#172b49;font:700 13px/1.9 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}.order-delivery summary{cursor:pointer;list-style:none}.order-delivery summary::-webkit-details-marker{display:none}.order-secret-hint{font-size:10px;color:#526783;margin-top:8px}
-.order-copy{margin-top:10px;background:#1764df;color:#fff;border-radius:10px;padding:9px 13px;font-size:11px;font-weight:900}
-.order-note{margin-top:13px;padding:12px;border-radius:13px;background:#fff3f3;border:1px solid #ffd9dd;color:#9f263b;font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
-.order-pending-delivery{margin-top:12px;padding:11px;border-radius:12px;background:#fff8e9;border:1px solid #f5e4bd;color:#805b17;font-size:11px;line-height:1.8}
-.order-review{margin-top:14px;padding-top:13px;border-top:1px solid #edf1f7;display:grid;gap:9px}
-.order-review label{font-size:11px;color:#52647d;font-weight:800}
-.order-review select,.order-review input{width:100%;border:1px solid #d6e1ef;background:#fff;border-radius:11px;padding:10px;color:#1d304d;font-size:13px}
-.order-review button{justify-self:start;background:#1764df;color:#fff;border-radius:11px;padding:10px 16px;font-size:11px;font-weight:900}
-.orders-empty{background:#fff;border:1px dashed #cbd9eb;border-radius:20px;padding:34px 18px;text-align:center;color:#64748b}
-@media(min-width:640px){.orders-page{padding:30px 20px 40px}.order-card{padding:19px 20px}.order-name{font-size:16px}}
-
-/* Night-mode adaptation: keep the order page consistent with the dark storefront. */
-body:not(.light-theme) .orders-page{color:#e7eef9}
-body:not(.light-theme) .orders-heading h1{color:#f1f6ff}
-body:not(.light-theme) .orders-heading p{color:#9aabc2}
-body:not(.light-theme) .order-card{background:#101d31;border-color:#263b59;box-shadow:0 8px 24px rgba(0,0,0,.18)}
-body:not(.light-theme) .order-name{color:#edf4ff}
-body:not(.light-theme) .order-id,body:not(.light-theme) .order-meta{color:#9aabc2}
-body:not(.light-theme) .order-meta strong{color:#dce9fb}
-body:not(.light-theme) .order-divider{background:#263b59}
-body:not(.light-theme) .order-delivery{background:#142743;border-color:#31547e}
-body:not(.light-theme) .order-delivery-title{color:#9bc7ff}
-body:not(.light-theme) .order-delivery-data{background:#0b1526;border-color:#2a4263;color:#e5efff}
-body:not(.light-theme) .order-secret-hint{color:#a7bad4}
-body:not(.light-theme) .order-note{background:#351b29;border-color:#713247;color:#ffc5d0}
-body:not(.light-theme) .order-pending-delivery{background:#332a18;border-color:#6c5428;color:#f5d99b}
-body:not(.light-theme) .order-review{border-color:#263b59}
-body:not(.light-theme) .order-review label{color:#b6c6dc}
-body:not(.light-theme) .order-review select,body:not(.light-theme) .order-review input{background:#0b1526;border-color:#344b6b;color:#e7eef9}
-body:not(.light-theme) .orders-empty{background:#101d31;border-color:#344b6b;color:#b5c4d8}
-body:not(.light-theme) .orders-empty .font-black{color:#edf4ff}
-body:not(.light-theme) .orders-heading a{background:#172b48;border-color:#35547c;color:#a9ceff}
-
-</style>
-<div class="orders-page">
-  <div class="orders-heading">
-    <div><h1>طلباتي</h1><p>تابع حالة مشترياتك واطّلع على بيانات التسليم من هنا.</p></div>
-    <a href="/accounts" class="rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-xs font-black text-blue-700">تصفح المتجر</a>
-  </div>
-  {% for ord in orders %}
-  <article class="order-card" data-order-id="{{ ord.id }}">
-    <div class="order-top">
-      <div class="min-w-0">
-        <div class="flex items-center gap-3">{% if ord.service and ord.service.image_url %}<img src="{{ ord.service.image_url }}" alt="" loading="lazy" class="h-14 w-14 rounded-xl border border-slate-100 bg-slate-50 object-cover">{% endif %}<div><h2 class="order-name">{{ ord.service_name }} <span class="order-id">#{{ ord.id }}</span></h2></div></div>
-        <div class="order-meta">
-          <span>الكمية: <strong>{{ ord.quantity }}</strong></span>
-          <span>الإجمالي: <strong>${{ ord.total_price|money }}</strong></span>
-          {% if ord.created_at %}<span>التاريخ: <strong>{{ ord.created_at.strftime('%Y-%m-%d %H:%M') }}</strong></span>{% endif %}
-        </div>
-        {% if ord.link %}<p class="mt-2 break-all text-[11px] text-slate-500">التفاصيل المطلوبة: {{ ord.link }}</p>{% endif %}
-      </div>
-      {% set status_class = 'done' if ord.status == 'مكتمل' else ('failed' if ord.status in ['فشل الطلب','مرفوض','فشل'] else ('refund' if ord.status == 'تم استرداد المبلغ' else 'pending')) %}
-      <span id="order-status-{{ ord.id }}" class="order-status {{ status_class }}">{{ ord.status }}</span>
-    </div>
-    {% if ord.status_note and ord.status in ['مرفوض','فشل الطلب','فشل','تم استرداد المبلغ'] %}
-      <div id="order-note-{{ ord.id }}" class="order-note"><strong>ملاحظة الإدارة</strong><br>{{ ord.status_note }}</div>
-    {% endif %}
-    {% if ord.delivery_details %}
-      <details class="order-delivery" aria-label="بيانات تسليم الطلب">
-        <summary class="order-delivery-title"><span aria-hidden="true">✓</span> بيانات التسليم الخاصة بطلبك <span class="mr-auto text-[10px]">عرض / إخفاء</span></summary>
-        <pre id="order-delivery-{{ ord.id }}" class="order-delivery-data">{{ ord.delivery_details }}</pre>
-        <button type="button" class="order-copy" data-copy-order="{{ ord.id }}">نسخ جميع بيانات التسليم</button>
-        <p class="order-secret-hint">هذه البيانات مخصصة لحسابك فقط. أغلق البطاقة بعد الانتهاء ولا تشاركها مع الآخرين.</p>
-      </details>
-    {% elif ord.service and ord.service.service_type == 'digital_no_fields' and ord.status not in ['مكتمل','فشل الطلب','مرفوض'] %}
-      <p class="order-pending-delivery" id="order-delivery-wait-{{ ord.id }}">يجري تجهيز بيانات التسليم. ستظهر هنا تلقائياً عند توفرها.</p>
-    {% endif %}
-    {% if ord.status == 'مكتمل' and not ord.review %}
-      <form action="/order/{{ ord.id }}/review" method="post" class="order-review">
-        <label for="rating-{{ ord.id }}">كيف كانت تجربتك؟</label>
-        <select id="rating-{{ ord.id }}" name="rating"><option value="5">5 - ممتاز</option><option value="4">4 - جيد جداً</option><option value="3">3 - جيد</option><option value="2">2 - مقبول</option><option value="1">1 - سيئ</option></select>
-        <input name="comment" maxlength="500" placeholder="تعليق اختياري">
-        <button type="submit">إرسال التقييم</button>
-      </form>
-    {% endif %}
-  </article>
-  {% else %}
-    <div class="orders-empty"><div class="text-3xl mb-3">▤</div><p class="font-black text-slate-700">لا توجد طلبات حتى الآن</p><p class="mt-2 text-xs">عندما تنفذ طلباً سيظهر هنا مع جميع تفاصيله.</p><a href="/accounts" class="mt-4 inline-flex rounded-xl bg-blue-600 px-4 py-2 text-xs font-black text-white">اكتشف الخدمات</a></div>
-  {% endfor %}
-</div>
-<script>
+{% extends "page_base.html" %}{% block title %}طلباتي{% endblock %}{% block content %}<div class="mx-auto max-w-3xl space-y-4 px-4 py-6"><h1 class="text-lg font-black text-white">طلباتي</h1><p class="text-xs text-gray-400">تتحدث حالات الطلبات التلقائية من مزوّد الخدمة أثناء وجودك في هذه الصفحة.</p>{% for ord in orders %}<article class="rounded-2xl border border-gray-800 bg-gray-900 p-4"><div class="flex items-start justify-between gap-3"><div><h2 class="text-sm font-bold text-white">{{ ord.service_name }} <span class="text-gray-500">#{{ ord.id }}</span></h2><p class="mt-2 break-all text-xs text-gray-400">المطلوب: {{ ord.link }}</p><p class="mt-2 text-xs text-gray-400">الكمية: {{ ord.quantity }} · التكلفة: <span class="text-cyan-400">${{ ord.total_price|money }}</span></p></div><span id="order-status-{{ ord.id }}" class="shrink-0 rounded-lg px-2 py-1 text-[10px] {% if ord.status == 'مكتمل' %}bg-emerald-500/15 text-emerald-300{% elif ord.status in ['فشل الطلب', 'مرفوض', 'فشل'] %}bg-rose-500/15 text-rose-300{% else %}bg-amber-500/15 text-amber-300{% endif %}">{{ ord.status }}</span></div>{% if ord.status_note and (ord.status in ['مرفوض', 'فشل الطلب', 'فشل']) %}<div class="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3"><p class="mb-1 text-xs font-black text-rose-300">سبب الرفض / ملاحظة الإدارة</p><p class="whitespace-pre-wrap break-words text-sm text-white">{{ ord.status_note }}</p></div>{% endif %}{% if ord.delivery_details %}<div class="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3"><p class="mb-2 text-xs font-black text-emerald-300">بيانات التسليم الرقمي</p><pre id="order-delivery-{{ ord.id }}" class="whitespace-pre-wrap break-words text-sm font-bold text-white select-all">{{ ord.delivery_details }}</pre><button type="button" onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent).then(()=>{this.textContent='تم النسخ ✓'}).catch(()=>{this.textContent='حدد البيانات وانسخها'})" class="mt-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white">نسخ البيانات</button></div>{% elif ord.service and ord.service.service_type == 'digital_no_fields' and ord.status not in ['مكتمل','فشل الطلب','مرفوض'] %}<p class="mt-3 text-xs text-amber-300">يجري تجهيز بيانات التسليم تلقائياً. ستظهر هنا فور استلامها من المزوّد.</p>{% endif %}{% if ord.status == 'مكتمل' and not ord.review %}<form action="/order/{{ ord.id }}/review" method="post" class="mt-3 border-t border-gray-800 pt-3 space-y-2"><label class="block text-xs text-gray-300">قيّم تجربتك</label><select name="rating" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-2 text-xs text-white"><option value="5">5 - ممتاز</option><option value="4">4 - جيد جداً</option><option value="3">3 - جيد</option><option value="2">2 - مقبول</option><option value="1">1 - سيئ</option></select><input name="comment" maxlength="500" placeholder="تعليق اختياري" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-2 text-xs text-white"><button class="rounded-xl bg-cyan-600 px-4 py-2 text-xs font-bold text-white">إرسال التقييم</button></form>{% endif %}</article>{% else %}<div class="rounded-2xl border border-gray-800 bg-gray-900 p-8 text-center"><p class="text-sm font-bold text-white">لا توجد طلبات حتى الآن</p><a href="/accounts" class="mt-3 inline-block text-xs text-cyan-400">تصفح المتجر</a></div>{% endfor %}</div><script>
 (function(){
-  async function copyDelivery(id,button){
-    const node=document.getElementById('order-delivery-'+id);if(!node)return;
-    const value=node.textContent||'';
-    try{await navigator.clipboard.writeText(value);button.textContent='تم النسخ ✓';}
-    catch(_){const range=document.createRange();range.selectNodeContents(node);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);button.textContent='حدد النص ثم انسخه';}
-    setTimeout(()=>{button.textContent='نسخ جميع بيانات التسليم';},2200);
-  }
-  document.addEventListener('click',e=>{const b=e.target.closest('[data-copy-order]');if(b)copyDelivery(b.dataset.copyOrder,b);});
   async function refreshOrderStatuses(){
-    try{
-      const response=await fetch('/api/my_orders/status',{headers:{'Accept':'application/json'},credentials:'same-origin',cache:'no-store'});
-      if(!response.ok)return;const data=await response.json();
-      (data.orders||[]).forEach(order=>{
-        const badge=document.getElementById('order-status-'+order.id);if(!badge)return;
-        if(badge.textContent.trim()!==order.status){badge.textContent=order.status;badge.className='order-status '+(order.status==='مكتمل'?'done':(['فشل الطلب','مرفوض','فشل'].includes(order.status)?'failed':(order.status==='تم استرداد المبلغ'?'refund':'pending')));}
-        if(order.delivery){let panel=document.getElementById('order-delivery-'+order.id);if(!panel){const section=document.createElement('details');section.className='order-delivery';section.setAttribute('aria-label','بيانات تسليم الطلب');const title=document.createElement('summary');title.className='order-delivery-title';title.textContent='✓ بيانات التسليم الخاصة بطلبك — عرض / إخفاء';panel=document.createElement('pre');panel.id='order-delivery-'+order.id;panel.className='order-delivery-data';const button=document.createElement('button');button.type='button';button.className='order-copy';button.dataset.copyOrder=order.id;button.textContent='نسخ جميع بيانات التسليم';const hint=document.createElement('p');hint.className='order-secret-hint';hint.textContent='هذه البيانات مخصصة لحسابك فقط. احتفظ بها ولا تشاركها.';section.append(title,panel,button,hint);badge.closest('article').appendChild(section);}panel.textContent=order.delivery;const waiting=document.getElementById('order-delivery-wait-'+order.id);if(waiting)waiting.remove();}
-        if(order.status_note&&['مرفوض','فشل الطلب','فشل','تم استرداد المبلغ'].includes(order.status)){let note=document.getElementById('order-note-'+order.id);if(!note){note=document.createElement('div');note.id='order-note-'+order.id;note.className='order-note';badge.closest('article').appendChild(note);}note.textContent='ملاحظة الإدارة: '+order.status_note;}
+    try {
+      const response = await fetch('/api/my_orders/status', {headers: {'Accept':'application/json'}, cache:'no-store'});
+      if (!response.ok) return;
+      const data = await response.json();
+      (data.orders || []).forEach(function(order){
+        const badge = document.getElementById('order-status-' + order.id);
+        if (badge && badge.textContent.trim() !== order.status) { badge.textContent = order.status; badge.className = 'shrink-0 rounded-lg px-2 py-1 text-[10px] ' + (order.status === 'مكتمل' ? 'bg-emerald-500/15 text-emerald-300' : (['فشل الطلب','مرفوض','فشل'].includes(order.status) ? 'bg-rose-500/15 text-rose-300' : 'bg-amber-500/15 text-amber-300')); }
+        if (order.delivery) { let box=document.getElementById('order-delivery-'+order.id); if(!box && badge){ const wrap=document.createElement('div'); wrap.className='mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3'; const title=document.createElement('p'); title.className='mb-2 text-xs font-black text-emerald-300'; title.textContent='بيانات التسليم الرقمي'; box=document.createElement('pre'); box.id='order-delivery-'+order.id; box.className='whitespace-pre-wrap break-words text-sm font-bold text-white select-all'; wrap.append(title,box); badge.closest('article').appendChild(wrap); } if(box) box.textContent=order.delivery; }
+        if(order.status_note && ['مرفوض','فشل الطلب','فشل'].includes(order.status)){let note=document.getElementById('order-note-'+order.id);if(!note&&badge){note=document.createElement('p');note.id='order-note-'+order.id;note.className='mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-white';badge.closest('article').appendChild(note);}if(note)note.textContent='سبب الرفض / ملاحظة الإدارة: '+order.status_note;}
       });
-    }catch(_){/* keep the page usable if background refresh is temporarily unavailable */}
+    } catch (_) {}
   }
-  refreshOrderStatuses();window.setInterval(refreshOrderStatuses,45000);
+  window.setInterval(refreshOrderStatuses, 45000);
 })();
-</script>
-{% endblock %}
+</script>{% endblock %}

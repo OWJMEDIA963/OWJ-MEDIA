@@ -52,37 +52,32 @@
 .owj-search-result{border-color:#263b60!important;background:#111c2e!important}
 .owj-search-result:active,.owj-search-result:hover{border-color:#4777df!important}
 
-/* YNOVA Luxury Dark refresh */
-.owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:clamp(7px,1.5vw,14px)!important}
-.owj-category-card{background:linear-gradient(155deg,#17243a 0%,#0c1425 100%)!important;border:1px solid rgba(111,151,210,.24)!important;border-radius:13px!important;box-shadow:0 8px 22px rgba(0,0,0,.24)!important}
-.owj-category-image-wrap{aspect-ratio:1/1!important;background:radial-gradient(ellipse at center,#1b3150 0%,#0a1323 78%)!important}
-.owj-category-name{color:#f1f5fb!important}.owj-category-count{color:#83c9e8!important}
-.owj-category-card:hover{border-color:rgba(103,190,235,.65)!important;box-shadow:0 10px 24px rgba(26,112,170,.16)!important}
-.nova-market-intro{background:#070d1b!important}
-@media(min-width:1024px){.owj-category-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:18px!important}.owj-category-image-wrap{aspect-ratio:1/1!important}}
 
+/* Animated most-ordered services strip */
+.owj-popular-section{min-width:0;overflow:hidden;border:1px solid rgba(245,158,11,.18);border-radius:18px;background:linear-gradient(110deg,rgba(30,41,59,.92),rgba(15,23,42,.96));padding:14px}
+.owj-popular-window{overflow:hidden;width:100%;mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
+.owj-popular-track{display:flex;width:max-content;gap:10px;animation:owj-popular-scroll 34s linear infinite}
+.owj-popular-window:hover .owj-popular-track{animation-play-state:paused}
+.owj-popular-card{width:132px;flex:0 0 132px;display:flex;flex-direction:column;align-items:center;gap:7px;padding:9px;border:1px solid rgba(148,163,184,.16);border-radius:14px;background:#0b1425;text-decoration:none;transition:border-color .2s,transform .2s}
+.owj-popular-card:hover{border-color:rgba(251,191,36,.65);transform:translateY(-2px)}
+.owj-popular-card img,.owj-popular-placeholder{width:76px;height:76px;object-fit:cover;border-radius:11px;background:#17243a}
+.owj-popular-placeholder{display:grid;place-items:center;color:#fbbf24;font-size:30px}
+.owj-popular-name{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:11px;font-weight:800;color:#f8fafc}
+.owj-popular-badge{font-size:9px;font-weight:800;color:#fcd34d}
+@keyframes owj-popular-scroll{from{transform:translateX(0)}to{transform:translateX(50%)}}
+@media(min-width:640px){.owj-popular-card{width:150px;flex-basis:150px}.owj-popular-card img,.owj-popular-placeholder{width:88px;height:88px}}
+@media(prefers-reduced-motion:reduce){.owj-popular-track{animation:none}.owj-popular-window{overflow-x:auto}}
+/* Popular services strip: adapt automatically to the active site theme */
+body.light-theme main .owj-popular-section{background:linear-gradient(110deg,#ffffff,#f3f7fd)!important;border-color:#d8e2f0!important;box-shadow:0 4px 14px rgba(25,45,80,.06)!important}
+body.light-theme main .owj-popular-section h2{color:#17243a!important}
+body.light-theme main .owj-popular-section p{color:#64748b!important}
+body.light-theme main .owj-popular-card{background:#ffffff!important;border-color:#dbe4f0!important;box-shadow:0 2px 8px rgba(25,45,80,.06)!important}
+body.light-theme main .owj-popular-card:hover{border-color:#d6a52c!important}
+body.light-theme main .owj-popular-name{color:#17243a!important}
+body.light-theme main .owj-popular-card img{background:#eef3fa!important}
+body.light-theme main .owj-popular-placeholder{background:#fff7df!important;color:#b7791f!important}
+body.light-theme main .owj-popular-badge{color:#9a6700!important}
 
-/* YNOVA requested homepage refinements */
-#ynSearchPopular[hidden]{display:none!important}
-.owj-category-grid{gap:clamp(10px,2.2vw,18px)!important}
-.owj-category-card{border-radius:17px!important}
-.owj-category-image-wrap{aspect-ratio:1.08/1!important}
-.owj-category-name{font-size:clamp(12px,3.2vw,16px)!important;padding:12px 7px 7px!important}
-@media(max-width:639px){.owj-category-grid{gap:11px!important}.owj-category-card{min-height:0!important;border-radius:17px!important}.owj-category-image-wrap{aspect-ratio:1/1!important}.owj-category-name{font-size:clamp(12px,3.35vw,15px)!important;padding:12px 6px 9px!important;line-height:1.4!important}}
-.yn-popular-section{min-width:0;padding:3px 0}
-.yn-popular-track{display:flex;gap:9px;overflow:hidden;direction:rtl;white-space:nowrap;animation:ynPopularMove 28s linear infinite;will-change:transform;padding:2px 1px 7px}
-.yn-popular-track:hover,.yn-popular-track:focus-within{animation-play-state:paused}
-.yn-popular-card{display:flex;align-items:center;gap:8px;flex:0 0 172px;min-width:0;padding:7px;border:1px solid #dce6f3;border-radius:13px;background:#fff;box-shadow:0 3px 10px rgba(20,50,90,.06);text-decoration:none}
-.yn-popular-img{width:43px;height:43px;flex:0 0 43px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;background:#edf3fb;color:#2873d8;font-weight:900}
-.yn-popular-img img{width:100%;height:100%;object-fit:cover}.yn-popular-info{display:flex;flex-direction:column;gap:4px;min-width:0;white-space:normal}.yn-popular-info strong{font-size:10px;line-height:1.35;color:#203451;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.yn-popular-info small{font-size:10px;font-weight:900;color:#1764df}
-@keyframes ynPopularMove{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
-@media(prefers-reduced-motion:reduce){.yn-popular-track{animation:none;overflow-x:auto}}
-body:not(.light-theme) .yn-popular-card{background:#101d31;border-color:#293e60}.dark .yn-popular-info strong{color:#edf4ff}
-body.light-theme .yn-popular-card{background:#fff;border-color:#dce6f3}body.light-theme .yn-popular-info strong{color:#203451}
-body:not(.light-theme) .yn-popular-section h2{color:#f1f6ff!important}
-body:not(.light-theme) #ynSearchControls select,body:not(.light-theme) #ynSearchControls input:not([type="checkbox"]){background:#101d31!important;border-color:#2a4263!important;color:#e5efff!important}
-body:not(.light-theme) #ynSearchControls label{background:#101d31!important;border-color:#2a4263!important;color:#dce9fb!important}
-body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!important}
 </style>
 <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4 sm:space-y-6">
  <section class="mb-5 overflow-hidden rounded-3xl border border-blue-400/15 bg-gradient-to-l from-slate-950 via-blue-950/40 to-slate-900 p-5 md:p-7">
@@ -91,35 +86,23 @@ body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!import
 
  <section class="space-y-3" aria-label="البحث عن خدمة">
   <div><h2 class="text-base font-black text-white">ابحث عن خدمة</h2><p class="mt-1 text-xs text-gray-400">اكتب اسم الخدمة أو القسم للوصول إليها بسرعة.</p></div>
-  <div id="ynSearchControls" hidden class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
-   <select id="ynSearchCategory" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><option value="">كل الأقسام</option>{% for cat in categories %}<option value="{{ cat.id }}">{{ cat.name }}</option>{% endfor %}</select>
-   <select id="ynSearchSort" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><option value="relevance">الأكثر صلة</option><option value="price_asc">السعر: الأقل</option><option value="price_desc">السعر: الأعلى</option></select>
-   <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><input id="ynSearchAvailable" type="checkbox" class="accent-blue-600"> المتوفر فقط</label>
-   <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><input id="ynSearchOffers" type="checkbox" class="accent-blue-600"> العروض فقط</label>
-   <input id="ynSearchMin" type="number" min="0" step="0.01" placeholder="أقل سعر $" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
-   <input id="ynSearchMax" type="number" min="0" step="0.01" placeholder="أعلى سعر $" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
-  </div>
   <div class="relative">
    <svg class="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-cyan-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-4-4"/></svg>
-   <input id="owjServiceSearch" type="search" autocomplete="off" placeholder="اضغط هنا للبحث عن خدمة أو قسم..." class="w-full rounded-2xl border border-gray-800 bg-gray-900 py-3.5 pr-12 pl-4 text-sm text-white placeholder:text-gray-500 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/15" aria-label="ابحث عن خدمة أو قسم">
+   <input id="owjServiceSearch" type="search" autocomplete="off" placeholder="ابحث عن خدمة أو قسم..." class="w-full rounded-2xl border border-gray-800 bg-gray-900 py-3.5 pr-12 pl-4 text-sm text-white placeholder:text-gray-500 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/15" aria-label="ابحث عن خدمة أو قسم">
    <button id="owjClearSearch" type="button" class="hidden absolute left-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-bold text-gray-400 hover:text-white">مسح</button>
   </div>
-
-  {% if popular_services %}<section class="yn-popular-section space-y-1 mt-2" id="ynSearchPopular" aria-label="المنتجات الأكثر طلباً" hidden><div class="flex items-center justify-between"><h2 class="text-xs font-black text-slate-800 dark:text-white">الأكثر طلباً</h2><span class="text-[9px] text-slate-500">اختيارات المتجر</span></div><div class="yn-popular-track" id="ynPopularTrack">{% for item in popular_services %}<a href="/product/{{ item.id }}" class="yn-popular-card"><span class="yn-popular-img">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.name }}" loading="lazy" decoding="async">{% else %}<b>Y</b>{% endif %}</span><span class="yn-popular-info"><strong>{{ item.name }}</strong><small>${{ (item.merchant_price if current_user and current_user.is_trusted_merchant and item.merchant_price else ((item.price_per_1000 or item.price) if item.service_type not in ['manual','smm_fixed','digital_no_fields'] else item.price))|money }}</small></span></a>{% endfor %}</div></section>{% endif %}
-  <div id="ynRecentSearches" class="hidden flex flex-wrap items-center gap-2"><span class="text-[10px] font-bold text-slate-500">عمليات البحث الأخيرة</span><button id="ynClearRecent" type="button" class="text-[10px] font-bold text-rose-600">مسح السجل</button></div>
   <div id="owjSearchResults" class="hidden space-y-2" aria-live="polite"></div>
  </section>
- <section id="ynMainCategories"><div class="mb-4 flex items-center justify-between"><h2 class="text-base font-black text-white">الأقسام الرئيسية</h2><span class="text-xs text-gray-500">{{ categories|length }} أقسام</span></div><div class="owj-category-grid">{% for cat in categories %}<a href="/category/{{ cat.id }}" class="owj-category-card transition duration-200 hover:opacity-95"><span class="owj-category-image-wrap">{% if cat.image_url %}<img src="{{ cat.image_url }}" alt="{{ cat.name }}" loading="lazy" class="owj-category-image">{% else %}<span class="owj-category-image owj-category-placeholder">{{ cat.name[:1] }}</span>{% endif %}</span><h3 class="owj-category-name">{{ cat.name }}</h3></a>{% else %}<p class="col-span-full rounded-2xl border border-gray-800 bg-gray-900 p-5 text-center text-sm text-gray-400">ستظهر الأقسام هنا بعد إضافتها من لوحة الإدارة.</p>{% endfor %}</div></section>
-
-  {% macro product_strip(items, heading, subtitle) %}
-  {% if items %}<section class="space-y-3"><div><h2 class="yn-offers-heading text-base font-black text-slate-800">{{ heading }}</h2><p class="mt-1 text-xs text-slate-500">{{ subtitle }}</p></div><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-   {% for item in items %}<a href="/product/{{ item.id }}" class="yn-product-card rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-    <div class="aspect-square overflow-hidden rounded-xl bg-slate-100">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.name }}" loading="lazy" decoding="async" class="h-full w-full object-cover">{% else %}<div class="flex h-full items-center justify-center text-2xl font-black text-blue-500">Y</div>{% endif %}</div>
-    <h3 class="mt-2 line-clamp-2 min-h-10 text-xs font-black text-slate-800">{{ item.name }}</h3><div class="mt-1 flex items-center justify-between gap-1"><span class="text-xs font-black text-blue-700">${{ (item.merchant_price if current_user and current_user.is_trusted_merchant and item.merchant_price else ((item.price_per_1000 or item.price) if item.service_type not in ['manual','smm_fixed','digital_no_fields'] else item.price))|money }}{% if item.service_type not in ['manual','smm_fixed','digital_no_fields'] %}<small class="text-[9px] text-slate-500">/1000</small>{% endif %}</span>{% if item.discount_active and item.discount_percent %}<span class="rounded-full bg-rose-50 px-1.5 py-0.5 text-[9px] font-black text-rose-600">-{{ item.discount_percent|int }}%</span>{% endif %}</div>
-    <span class="yn-product-buy mt-2 block rounded-lg bg-blue-600 py-2 text-center text-[10px] font-black text-white">اطلب الآن</span></a>{% endfor %}
-  </div></section>{% endif %}
-  {% endmacro %}
-  {{ product_strip(offer_services, 'عروض وخصومات نشطة', 'منتجات عليها خصومات مفعّلة حالياً.') }}
+ {% if popular_services %}
+ <section class="owj-popular-section" aria-label="الأكثر طلباً">
+  <div class="mb-3 flex items-center justify-between gap-3"><div><h2 class="text-base font-black text-white">🔥 الأكثر طلباً</h2><p class="mt-1 text-[11px] text-slate-400">الخدمات الأكثر طلباً من زبائن ينوفا</p></div><span class="shrink-0 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-[10px] font-bold text-amber-300">الأعلى مبيعاً</span></div>
+  <div class="owj-popular-window" dir="rtl"><div class="owj-popular-track">
+   {% for service in popular_services %}<a class="owj-popular-card" href="/product/{{ service.id }}" aria-label="{{ service.name }} - الأكثر طلباً">{% if service.image_url %}<img src="{{ service.image_url }}" alt="" loading="lazy">{% else %}<span class="owj-popular-placeholder">★</span>{% endif %}<span class="owj-popular-name">{{ service.name }}</span><span class="owj-popular-badge">الأكثر طلباً</span></a>{% endfor %}
+   {% for service in popular_services %}<a class="owj-popular-card" href="/product/{{ service.id }}" aria-hidden="true" tabindex="-1">{% if service.image_url %}<img src="{{ service.image_url }}" alt="" loading="lazy">{% else %}<span class="owj-popular-placeholder">★</span>{% endif %}<span class="owj-popular-name">{{ service.name }}</span><span class="owj-popular-badge">الأكثر طلباً</span></a>{% endfor %}
+  </div></div>
+ </section>
+ {% endif %}
+ <section><div class="mb-4 flex items-center justify-between"><h2 class="text-base font-black text-white">الأقسام الرئيسية</h2><span class="text-xs text-gray-500">{{ categories|length }} أقسام</span></div><div class="owj-category-grid">{% for cat in categories %}<a href="/category/{{ cat.id }}" class="owj-category-card transition duration-200 hover:opacity-95"><span class="owj-category-image-wrap">{% if cat.image_url %}<img src="{{ cat.image_url }}" alt="{{ cat.name }}" loading="lazy" class="owj-category-image">{% else %}<span class="owj-category-image owj-category-placeholder">{{ cat.name[:1] }}</span>{% endif %}</span><h3 class="owj-category-name">{{ cat.name }}</h3></a>{% else %}<p class="col-span-full rounded-2xl border border-gray-800 bg-gray-900 p-5 text-center text-sm text-gray-400">ستظهر الأقسام هنا بعد إضافتها من لوحة الإدارة.</p>{% endfor %}</div></section>
 
   <section class="rounded-2xl border border-slate-800 bg-slate-900/50 p-4" aria-label="خدمات ينوفا ستور">
    <h2 class="text-sm font-black text-white">YNOVA STORE - ينوفا ستور سوريا</h2>
@@ -128,94 +111,30 @@ body:not(.light-theme) #ynSearchControls input::placeholder{color:#8fa3bf!import
 </div>
 <script>
 (() => {
- const input=document.getElementById('owjServiceSearch'), results=document.getElementById('owjSearchResults'), clear=document.getElementById('owjClearSearch'), controls=document.getElementById('ynSearchControls'), categories=document.getElementById('ynMainCategories'), popular=document.getElementById('ynSearchPopular');
- const category=document.getElementById('ynSearchCategory'), sort=document.getElementById('ynSearchSort'), available=document.getElementById('ynSearchAvailable'), offers=document.getElementById('ynSearchOffers'), minPrice=document.getElementById('ynSearchMin'), maxPrice=document.getElementById('ynSearchMax'), recent=document.getElementById('ynRecentSearches'), clearRecent=document.getElementById('ynClearRecent');
+ const input=document.getElementById('owjServiceSearch');
+ const results=document.getElementById('owjSearchResults');
+ const clear=document.getElementById('owjClearSearch');
  if(!input||!results||!clear)return;
- const popularTrack=document.getElementById('ynPopularTrack');if(popularTrack&&popularTrack.children.length>1){popularTrack.innerHTML+=popularTrack.innerHTML;}
- let timer=null, controller=null, searchOpen=false;
- function setSearchOpen(open){searchOpen=!!open;if(popular)popular.hidden=!searchOpen;if(controls)controls.hidden=!searchOpen;if(!searchOpen){results.classList.add('hidden');}}
- input.addEventListener('focus',()=>setSearchOpen(true));
- input.addEventListener('click',()=>setSearchOpen(true));
- const norm=v=>String(v||'').toLocaleLowerCase('ar').normalize('NFD').replace(/[\u064B-\u065F\u0670ـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').trim();
- const readRecent=()=>{try{return JSON.parse(localStorage.getItem('ynova-recent-searches')||'[]').filter(x=>typeof x==='string').slice(0,6)}catch(_){return[]}};
- function showRecent(){const values=readRecent();recent.classList.toggle('hidden',!!input.value.trim()||!values.length);recent.querySelectorAll('[data-recent-chip]').forEach(node=>node.remove());values.forEach(value=>{const b=document.createElement('button');b.type='button';b.className='rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-700';b.dataset.recentChip='1';b.textContent=value;b.addEventListener('click',()=>{input.value=value;remember(value);search()});recent.appendChild(b)});}
- function remember(value){if(!value)return;try{const values=[value,...readRecent().filter(x=>norm(x)!==norm(value))].slice(0,6);localStorage.setItem('ynova-recent-searches',JSON.stringify(values))}catch(_){}}
- function render(items){results.replaceChildren();if(!items.length){const empty=document.createElement('div');empty.className='rounded-2xl border border-slate-200 bg-white px-4 py-5 text-center text-sm text-slate-500';empty.textContent='لا توجد نتائج مطابقة. جرّب كلمة أخرى أو تصفح المنتجات المشابهة.';results.appendChild(empty);return}
-  items.forEach(item=>{const a=document.createElement('a');a.href='/product/'+encodeURIComponent(item.id);a.addEventListener('click',()=>remember(input.value.trim()));a.className='owj-search-result flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3';
-   if(item.image){const img=document.createElement('img');img.className='h-12 w-12 rounded-xl object-cover bg-slate-100';img.src=item.image;img.alt='';img.loading='lazy';img.onerror=()=>img.remove();a.appendChild(img)}
-   const body=document.createElement('div');body.className='min-w-0 flex-1';const name=document.createElement('div');name.className='text-sm font-black text-slate-800';name.textContent=item.name;const cat=document.createElement('div');cat.className='mt-1 text-[11px] text-slate-500';cat.textContent=item.category||'قسم الخدمات';body.append(name,cat);a.appendChild(body);
-   const side=document.createElement('div');side.className='shrink-0 text-left';const price=document.createElement('div');price.className='text-xs font-black text-blue-700';price.textContent='$'+Number(item.price).toFixed(2).replace(/\.?0+$/,'')+(item.price_unit?' / '+item.price_unit:'');side.appendChild(price);
-   if(item.old_price!==null){const old=document.createElement('div');old.className='text-[10px] text-slate-400 line-through';old.textContent='$'+Number(item.old_price).toFixed(2).replace(/\.?0+$/,'');side.appendChild(old)}
-   const status=document.createElement('div');status.className='mt-1 text-[10px] '+(item.available?'text-emerald-600':'text-rose-600');status.textContent=item.available?'متوفر':'غير متوفر';side.appendChild(status);a.appendChild(side);results.appendChild(a);
+ const services=[
+ {% for service in services %}
+ {id:{{ service.id|tojson }},name:{{ service.name|tojson }},category:{{ (service.category.name if service.category else '')|tojson }},categoryId:{{ service.category_id|tojson }},price:{{ service.price|tojson }},image:{{ (service.image_url or '')|tojson }},available:{{ service.is_available|tojson }}}{% if not loop.last %},{% endif %}
+ {% endfor %}
+ ];
+ const norm=v=>String(v||'').toLocaleLowerCase('ar').normalize('NFD').replace(/[\u064B-\u065F\u0670]/g,'').trim();
+ function render(){
+  const q=norm(input.value);clear.classList.toggle('hidden',!q);results.replaceChildren();
+  if(!q){results.classList.add('hidden');return;}
+  const found=services.filter(s=>norm(s.name).includes(q)||norm(s.category).includes(q)).slice(0,12);
+  results.classList.remove('hidden');
+  if(!found.length){const empty=document.createElement('div');empty.className='rounded-2xl border border-gray-800 bg-gray-900 px-4 py-5 text-center text-sm text-gray-400';empty.textContent='ما لقينا خدمة مطابقة. جرّب كلمة ثانية.';results.appendChild(empty);return;}
+  const heading=document.createElement('p');heading.className='px-1 text-xs text-gray-400';heading.textContent='نتائج البحث ('+found.length+(found.length===12?'+':'')+')';results.appendChild(heading);
+  found.forEach(s=>{const a=document.createElement('a');a.className='owj-search-result';a.href='/category/'+encodeURIComponent(s.categoryId)+'#service-'+encodeURIComponent(s.id);
+   if(s.image){const img=document.createElement('img');img.className='owj-search-thumb';img.src=s.image;img.alt='';img.loading='lazy';img.onerror=()=>img.remove();a.appendChild(img);}
+   const body=document.createElement('div');body.className='min-w-0 flex-1';const name=document.createElement('div');name.className='text-sm font-black text-white';name.textContent=s.name;const cat=document.createElement('div');cat.className='mt-1 text-[11px] text-gray-400';cat.textContent=s.category||'قسم الخدمات';body.append(name,cat);a.appendChild(body);
+   const side=document.createElement('div');side.className='text-left shrink-0';const price=document.createElement('div');price.className='text-xs font-black text-cyan-400';const p=Number(s.price);price.textContent='$'+(Number.isFinite(p)?p.toFixed(2).replace(/\.?0+$/,''):'0');const status=document.createElement('div');status.className='mt-1 text-[10px] '+(s.available?'text-emerald-400':'text-rose-400');status.textContent=s.available?'متوفرة':'غير متوفرة';side.append(price,status);a.appendChild(side);results.appendChild(a);
   });
  }
- async function search(){const q=input.value.trim();clear.classList.toggle('hidden',!q);showRecent();if(q)setSearchOpen(true);if(!q){results.classList.add('hidden');if(!searchOpen||document.activeElement!==input)setSearchOpen(false);return}if(controller)controller.abort();controller=new AbortController();results.classList.remove('hidden');results.innerHTML='<div class="rounded-xl bg-white p-4 text-center text-xs text-slate-500">جارٍ البحث...</div>';
-  const params=new URLSearchParams({q});if(category.value)params.set('category',category.value);if(sort.value)params.set('sort',sort.value);if(available.checked)params.set('available','1');if(offers.checked)params.set('offers','1');if(minPrice.value.trim())params.set('min_price',minPrice.value);if(maxPrice.value.trim())params.set('max_price',maxPrice.value);
-  try{const response=await fetch('/api/search/services?'+params.toString(),{signal:controller.signal,headers:{'Accept':'application/json'},credentials:'same-origin'});if(!response.ok)throw new Error('search failed');const data=await response.json();render(data.results||[])}catch(error){if(error.name!=='AbortError'){results.textContent='تعذر إتمام البحث حالياً. حاول مرة أخرى.'}}
- }
- input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(search,220)});[category,sort,available,offers,minPrice,maxPrice].forEach(el=>el.addEventListener('change',search));if(clearRecent)clearRecent.addEventListener('click',()=>{try{localStorage.removeItem('ynova-recent-searches')}catch(_){}showRecent()});clear.addEventListener('click',()=>{input.value='';searchOpen=false;setSearchOpen(false);showRecent();input.blur()});input.addEventListener('keydown',e=>{if(e.key==='Enter'){remember(input.value.trim());search()}if(e.key==='Escape'){input.value='';setSearchOpen(false);showRecent();input.blur()}});showRecent();setSearchOpen(false);// Filters remain visible while used; Clear or Escape closes search.
+ input.addEventListener('input',render);clear.addEventListener('click',()=>{input.value='';render();input.focus();});input.addEventListener('keydown',e=>{if(e.key==='Escape'){input.value='';render();}});
 })();
 </script>
-
-<style id="ynova-home-light-refresh">
-body.light-theme .nova-market-intro{background:#f4f7fc!important}
-body.light-theme main .max-w-7xl>section:first-child{background:linear-gradient(110deg,#fff 0%,#edf4ff 100%)!important;border:1px solid #dce7f6!important;box-shadow:0 8px 24px rgba(25,65,125,.06)!important}
-body.light-theme main .max-w-7xl>section:first-child h2{color:#172b49!important}
-body.light-theme main .max-w-7xl>section:first-child p{color:#64748b!important}
-body.light-theme main .max-w-7xl>section:first-child .text-blue-300{color:#1764df!important}
-body.light-theme main .owj-category-card{background:#fff!important;border:1px solid #e0e8f3!important;box-shadow:0 4px 14px rgba(30,60,100,.055)!important}
-body.light-theme main .owj-category-image-wrap{background:#f0f5fc!important}
-body.light-theme main .owj-category-placeholder{background:#eaf2ff!important;color:#1764df!important}
-body.light-theme main .owj-category-name{color:#203451!important}
-body.light-theme main .owj-category-count{color:#647b9b!important}
-body.light-theme main .owj-category-card:hover{border-color:#9dbbe9!important;box-shadow:0 7px 18px rgba(23,100,223,.10)!important}
-body.light-theme main .owj-search-result{background:#fff!important;border-color:#dce6f3!important}
-body.light-theme main .owj-search-result .text-white{color:#203451!important}
-body.light-theme main .owj-search-result .text-cyan-400{color:#1764df!important}
-body.light-theme main section[aria-label="خدمات ينوفا ستور"]{background:#fff!important;border-color:#e0e8f3!important}
-body.light-theme main section[aria-label="خدمات ينوفا ستور"] h2{color:#203451!important}
-body.light-theme main section[aria-label="خدمات ينوفا ستور"] p{color:#64748b!important}
-</style>
-
 {% endblock %}
-<style id="ynova-filter-drawer-and-category-size">
-#ynSearchControls[hidden]{display:none!important}
-.owj-category-grid{gap:clamp(11px,2.5vw,19px)!important}
-.owj-category-image-wrap{aspect-ratio:1.08/1!important}
-.owj-category-card{border-radius:18px!important}
-.owj-category-name{font-size:clamp(13px,3.5vw,16px)!important;padding:13px 7px 9px!important}
-@media(max-width:639px){.owj-category-grid{gap:12px!important}.owj-category-image-wrap{aspect-ratio:1.08/1!important}.owj-category-name{font-size:clamp(13px,3.7vw,16px)!important}}
-body.light-theme #ynSearchControls{background:#fff!important;border-color:#dce6f3!important}
-body:not(.light-theme) #ynSearchControls{background:#101d31!important;border-color:#293e60!important}
-</style>
-
-<style id="ynova-premium-home-refresh-2026">
-.owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:clamp(10px,2.6vw,18px)!important}
-@media(min-width:1024px){.owj-category-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
-.owj-category-card{border-radius:18px!important;border:1px solid rgba(126,166,220,.34)!important;background:linear-gradient(150deg,#172a45 0%,#0b1729 100%)!important;box-shadow:0 9px 22px rgba(0,0,0,.26)!important}
-.owj-category-image-wrap{aspect-ratio:1/1.06!important}.owj-category-name{font-size:clamp(12px,3.55vw,16px)!important;padding:13px 6px 10px!important;line-height:1.42!important}
-.yn-product-card{border:1px solid #2b4568!important;border-radius:18px!important;background:linear-gradient(155deg,#142741,#0c192c)!important;box-shadow:0 9px 22px rgba(0,0,0,.20)!important;overflow:hidden;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
-.yn-product-card:hover{transform:translateY(-3px);border-color:#6b91c5!important;box-shadow:0 14px 28px rgba(0,0,0,.28)!important}.yn-product-card .yn-product-buy{background:linear-gradient(110deg,#245b91,#168f9a)!important;border-radius:11px!important;padding:9px 5px!important}
-.yn-offers-heading{display:flex;align-items:center;gap:8px}.yn-offers-heading:before{content:'✦';color:#f3c76a;font-size:18px}
-#ynSearchControls{box-shadow:0 12px 28px rgba(0,0,0,.14)}#owjServiceSearch{min-height:54px!important;border-radius:17px!important}.owj-search-result{border-radius:16px!important;padding:13px!important;box-shadow:0 5px 14px rgba(0,0,0,.09)}
-@media(max-width:639px){.owj-category-grid{gap:10px!important}.owj-category-card{border-radius:16px!important}.owj-category-image-wrap{aspect-ratio:1/1.08!important}.owj-category-name{font-size:clamp(12px,3.6vw,15px)!important;padding:12px 5px 9px!important}}
-body.light-theme .owj-category-card,body.light-theme .yn-product-card{background:linear-gradient(150deg,#fff,#f3f7fd)!important;border-color:#d9e4f2!important;box-shadow:0 8px 20px rgba(30,60,100,.08)!important}
-body.light-theme .yn-product-card .yn-product-buy{color:#fff!important}
-@media(max-width:639px){ #ynMobileNav a{min-height:52px!important}#ynMobileNav a span{font-size:10.5px!important}#ynMobileNav{padding-left:12px!important;padding-right:12px!important}}
-</style>
-
-<style id="ynova-larger-categories-section">
-/* Enlarge the whole categories area, not only the individual category tiles. */
-#ynMainCategories{display:block!important;width:100%!important;margin:22px 0 28px!important;padding:20px 16px 22px!important;border:1px solid rgba(112,157,218,.32)!important;border-radius:24px!important;background:linear-gradient(145deg,rgba(24,43,69,.96),rgba(11,22,39,.98))!important;box-shadow:0 14px 34px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.04)!important}
-#ynMainCategories>div:first-child{margin-bottom:18px!important;min-height:38px!important;align-items:center!important}
-#ynMainCategories>div:first-child h2{font-size:clamp(19px,3vw,25px)!important;font-weight:950!important;letter-spacing:-.02em!important}
-#ynMainCategories>div:first-child span{font-size:13px!important;font-weight:800!important;color:#a9bfdc!important}
-#ynMainCategories .owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:clamp(10px,2.2vw,18px)!important}
-#ynMainCategories .owj-category-card{min-height:0!important;border-radius:19px!important}
-#ynMainCategories .owj-category-image-wrap{aspect-ratio:1/1.12!important}
-#ynMainCategories .owj-category-name{font-size:clamp(13px,3.7vw,17px)!important;padding:14px 7px 12px!important;line-height:1.4!important}
-body.light-theme #ynMainCategories{background:linear-gradient(145deg,#fff,#f0f5fc)!important;border-color:#d5e1f1!important;box-shadow:0 12px 28px rgba(30,60,100,.09)!important}
-body.light-theme #ynMainCategories>div:first-child h2{color:#172b4d!important}
-body.light-theme #ynMainCategories>div:first-child span{color:#647b9b!important}
-@media(max-width:639px){ #ynMainCategories{margin:18px -2px 24px!important;padding:18px 11px 20px!important;border-radius:21px!important}#ynMainCategories>div:first-child{margin-bottom:16px!important}#ynMainCategories .owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}#ynMainCategories .owj-category-image-wrap{aspect-ratio:1/1.15!important}#ynMainCategories .owj-category-card{border-radius:16px!important}#ynMainCategories .owj-category-name{font-size:clamp(12px,3.5vw,15px)!important;padding:12px 5px 10px!important}}
-</style>

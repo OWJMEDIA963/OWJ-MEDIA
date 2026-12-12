@@ -17,7 +17,6 @@ import hashlib
 import requests
 import secrets
 import re
-import difflib
 import ipaddress
 import socket
 from datetime import datetime, timedelta, timezone
@@ -26,10 +25,10 @@ from urllib.parse import urlparse
 from functools import wraps
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import func
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import or_, cast, String
 
 app = Flask(__name__, template_folder='.', static_folder='static')
 _configured_secret_key = os.environ.get('SECRET_KEY')
@@ -291,7 +290,6 @@ class Service(db.Model):
     start_time = db.Column(db.String(180), default='')
     is_available = db.Column(db.Boolean, default=True)
     sort_order = db.Column(db.Integer, default=0, nullable=False)
-    show_in_popular = db.Column(db.Boolean, default=False, nullable=False)
     category = db.relationship('Category', backref=db.backref('services', lazy=True))
 
 class SMMProvider(db.Model):
@@ -417,6 +415,17 @@ class StorePartner(db.Model):
     is_active = db.Column(db.Boolean, default=True, nullable=False)
 
 
+class StorePartner(db.Model):
+    __tablename__ = 'store_partner'
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(160), nullable=False)
+    logo_url = db.Column(db.String(500), default='')
+    phone = db.Column(db.String(60), default='')
+    contact_url = db.Column(db.String(500), default='')
+    description = db.Column(db.String(500), default='')
+    sort_order = db.Column(db.Integer, default=0, nullable=False)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+
 class PaymentMethod(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), nullable=False)
@@ -455,8 +464,6 @@ class SupportTicket(db.Model):
     status = db.Column(db.String(30), nullable=False, default='مفتوحة')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    ai_enabled = db.Column(db.Boolean, nullable=False, default=True)
-    escalated = db.Column(db.Boolean, nullable=False, default=False)
     user = db.relationship('User', backref=db.backref('support_tickets', lazy=True))
     messages = db.relationship('SupportMessage', backref='ticket', lazy=True, cascade='all, delete-orphan', order_by='SupportMessage.created_at')
 
@@ -467,8 +474,6 @@ class SupportMessage(db.Model):
     sender_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     sender_role = db.Column(db.String(20), nullable=False, default='user')
     content = db.Column(db.Text, nullable=False)
-    attachment_data = db.Column(db.Text, default='')  # base64 image; optional and private to ticket participants
-    attachment_mime = db.Column(db.String(40), default='')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     sender = db.relationship('User')
 
@@ -566,59 +571,29 @@ class SocialRewardRequest(db.Model):
     user = db.relationship('User')
 
 
-def _decode_vapid_value(value, expected_length=None):
-    """Decode a Base64/Base64URL VAPID value strictly, accepting optional padding."""
-    if not isinstance(value, str):
-        raise ValueError("VAPID value must be text")
-    cleaned = value.strip().strip('"').strip("'")
-    cleaned = re.sub(r"\s+", "", cleaned)
-    if not cleaned:
-        raise ValueError("VAPID value is empty")
-    if not re.fullmatch(r"[A-Za-z0-9_+/-]*={0,2}", cleaned):
-        raise ValueError("VAPID value contains invalid Base64 characters")
-    cleaned = cleaned.rstrip("=")
-    cleaned = cleaned.replace("-", "+").replace("_", "/")
-    cleaned += "=" * ((4 - len(cleaned) % 4) % 4)
-    try:
-        decoded = base64.b64decode(cleaned, validate=True)
-    except Exception as exc:
-        raise ValueError("VAPID value is not valid Base64/Base64URL") from exc
-    if expected_length is not None and len(decoded) != expected_length:
-        raise ValueError(f"VAPID value has invalid decoded length ({len(decoded)} bytes)")
-    return decoded
-
-
-def _vapid_configuration():
-    public_key = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
-    private_key = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
-    subject = os.environ.get("VAPID_SUBJECT", "mailto:admin@example.com").strip()
-    if not public_key or not private_key:
-        return None
-    try:
-        public_bytes = _decode_vapid_value(public_key, 65)
-        private_bytes = _decode_vapid_value(private_key, 32)
-        from cryptography.hazmat.primitives.asymmetric import ec
-        private_int = int.from_bytes(private_bytes, "big")
-        if not 0 < private_int < 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551:
-            raise ValueError("VAPID private key scalar is out of range")
-        private_obj = ec.derive_private_key(private_int, ec.SECP256R1())
-        numbers = private_obj.public_key().public_numbers()
-        derived_public = b"\x04" + numbers.x.to_bytes(32, "big") + numbers.y.to_bytes(32, "big")
-        if not secrets.compare_digest(public_bytes, derived_public):
-            raise ValueError("VAPID public/private keys do not match")
-        # pywebpush accepts the Base64URL-encoded 32-byte private scalar.
-        canonical_private = base64.urlsafe_b64encode(private_bytes).rstrip(b"=").decode("ascii")
-        canonical_public = base64.urlsafe_b64encode(public_bytes).rstrip(b"=").decode("ascii")
-        return canonical_public, canonical_private, subject
-    except Exception as exc:
-        app.logger.error("Web Push VAPID configuration invalid: %s", exc)
-        return None
-
-
 def send_user_notification(user_id, title, message, url='/notifications'):
-    """Persist an in-site notification only; phone Web Push is disabled."""
+    # Save an in-site notification; send phone/browser push when VAPID is configured.
     db.session.add(Notification(user_id=user_id, title=title[:160], message=message[:500], url=url[:500]))
     db.session.flush()
+    public_key = os.environ.get('VAPID_PUBLIC_KEY', '').strip()
+    private_key = os.environ.get('VAPID_PRIVATE_KEY', '').strip()
+    subject = os.environ.get('VAPID_SUBJECT', 'mailto:admin@example.com').strip()
+    if public_key and private_key:
+        try:
+            from pywebpush import webpush
+            import json
+            for sub in PushSubscription.query.filter_by(user_id=user_id).all():
+                try:
+                    webpush(subscription_info={'endpoint': sub.endpoint, 'keys': {'p256dh': sub.p256dh, 'auth': sub.auth}}, data=json.dumps({'title': title, 'body': message, 'url': url}), vapid_private_key=private_key, vapid_claims={'sub': subject})
+                except Exception as exc:
+                    status = getattr(getattr(exc, 'response', None), 'status_code', None)
+                    if status in (404, 410):
+                        db.session.delete(sub)
+        except ImportError:
+            app.logger.warning('pywebpush is not installed; saved in-app notification only')
+        except Exception:
+            app.logger.exception('Unable to send push notification')
+
 
 def send_admin_email_notification(title, message, url='/admin'):
     """Send admin event alerts by email when SMTP environment settings are configured."""
@@ -650,7 +625,7 @@ def send_admin_email_notification(title, message, url='/admin'):
 
 
 def notify_admins(title, message, url='/admin'):
-    """Create in-site notifications and send configured email alerts to administrators."""
+    """Send in-site, phone push, and configured email notifications to administrators."""
     for admin_user in User.query.filter_by(role='admin').all():
         send_user_notification(admin_user.id, title, message, url)
     send_admin_email_notification(title, message, url)
@@ -719,7 +694,7 @@ def campaign_price(base, user, service=None):
 def inject_globals():
     user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
     unread_count = Notification.query.filter_by(user_id=user.id, is_read=False).count() if user else 0
-    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'light'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service)}
+    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service)}
 
 def login_required(fn):
     @wraps(fn)
@@ -963,86 +938,16 @@ def sitemap_xml():
 @app.route('/')
 def index():
     categories = Category.query.filter_by(parent_id=None).order_by(Category.sort_order.asc(), Category.id.asc()).all()
-    popular_services = (Service.query.filter_by(is_available=True, show_in_popular=True)
-                        .order_by(Service.sort_order.asc(), Service.id.desc()).limit(12).all())
-    offer_services = Service.query.filter_by(is_available=True, discount_active=True).filter(Service.discount_percent > 0).order_by(Service.discount_percent.desc(), Service.id.desc()).limit(6).all()
-    return render_template('page_index.html', categories=categories, services=[], popular_services=popular_services, offer_services=offer_services)
-
-@app.route('/api/search/services')
-def search_services_api():
-    """Fast, bounded product search using live catalogue and account pricing."""
-    query_text = (request.args.get('q') or '').strip()[:80]
-    category_id = request.args.get('category', type=int)
-    min_price = request.args.get('min_price', type=float)
-    max_price = request.args.get('max_price', type=float)
-    only_available = request.args.get('available') == '1'
-    only_offers = request.args.get('offers') == '1'
-    sort = (request.args.get('sort') or 'relevance').lower()
-    user = current_user()
-
-    base_query = Service.query.join(Category, Service.category_id == Category.id)
-    if category_id:
-        base_query = base_query.filter(Service.category_id == category_id)
-    if only_available:
-        base_query = base_query.filter(Service.is_available.is_(True))
-    if only_offers:
-        base_query = base_query.filter(Service.discount_active.is_(True), Service.discount_percent > 0)
-
-    def normalized(value):
-        value = str(value or '').lower().strip()
-        value = re.sub(r'[\u064b-\u065f\u0670ـ]', '', value)
-        value = value.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي')
-        return re.sub(r'\s+', ' ', value)
-
-    if query_text:
-        q_norm = normalized(query_text)
-        like = f'%{query_text}%'
-        filtered = base_query.filter(or_(Service.name.ilike(like), Category.name.ilike(like),
-                                             cast(Service.id, String) == query_text))
-        rows = filtered.order_by(Service.sort_order.asc(), Service.id.desc()).limit(30).all()
-        if not rows:
-            # Bounded fallback only: typo tolerance without scanning the full catalogue.
-            candidates = base_query.order_by(Service.id.desc()).limit(100).all()
-            ranked = []
-            for item in candidates:
-                category_name = item.category.name if item.category else ''
-                target = normalized(item.name + ' ' + category_name)
-                score = difflib.SequenceMatcher(None, q_norm, target).ratio()
-                if q_norm and (q_norm in target or score >= 0.48):
-                    ranked.append((score, item))
-            ranked.sort(key=lambda pair: pair[0], reverse=True)
-            rows = [item for _, item in ranked[:20]]
-    else:
-        rows = base_query.order_by(Service.sort_order.asc(), Service.id.desc()).limit(20).all()
-
-    output = []
-    for item in rows:
-        is_merchant = bool(user and user.is_trusted_merchant)
-        variable_price = item.service_type not in ('manual', 'smm_fixed', 'digital_no_fields')
-        public_base = (item.price_per_1000 or item.price) if variable_price else item.price
-        base_price = float((item.merchant_price if is_merchant and (item.merchant_price or 0) > 0 else public_base) or 0)
-        product_discount = min(100.0, max(0.0, float(item.discount_percent or 0))) if item.discount_active else 0.0
-        campaign_pct = campaign_discount_for(user, item)
-        effective_price = base_price * (1 - product_discount / 100.0) * (1 - campaign_pct / 100.0)
-        if min_price is not None and effective_price < min_price:
-            continue
-        if max_price is not None and effective_price > max_price:
-            continue
-        output.append({
-            'id': item.id, 'name': item.name, 'category': item.category.name if item.category else '',
-            'category_id': item.category_id, 'price': round(effective_price, 4),
-            'old_price': round(base_price, 4) if effective_price < base_price else None,
-            'discount_percent': round(100 * (1 - effective_price / base_price), 1) if base_price > 0 and effective_price < base_price else 0,
-            'image': item.image_url or '', 'available': bool(item.is_available),
-            'is_merchant_price': bool(is_merchant and (item.merchant_price or 0) > 0),
-            'service_type': item.service_type or 'manual', 'price_unit': 'لكل 1000' if variable_price else ''
-        })
-    if sort == 'price_asc':
-        output.sort(key=lambda item: item['price'])
-    elif sort == 'price_desc':
-        output.sort(key=lambda item: item['price'], reverse=True)
-    return jsonify({'results': output[:20], 'query': query_text, 'count': len(output[:20])})
-
+    services = Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all()
+    # Rank available services by actual order volume; this is read-only and does not alter stored data.
+    popular_rows = (db.session.query(Service, func.count(Order.id).label('orders_count'))
+        .outerjoin(Order, Order.service_id == Service.id)
+        .filter(Service.is_available.is_(True))
+        .group_by(Service.id)
+        .order_by(func.count(Order.id).desc(), Service.sort_order.asc(), Service.id.desc())
+        .limit(8).all())
+    popular_services = [service for service, _count in popular_rows if _count > 0]
+    return render_template('page_index.html', categories=categories, services=services, popular_services=popular_services)
 
 @app.route('/accounts')
 def accounts():
@@ -1611,9 +1516,7 @@ def public_api_create_order():
             if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
             provider_order_id = str(remote_id)
         except Exception as exc:
-            app.logger.warning('API customer provider order failed user_id=%s service_id=%s error=%s', user.id, service.id, str(exc)[:500])
-            notify_admins('فشل طلب API', f'فشل إرسال طلب API للمستخدم {user.username} (#{user.id}) للخدمة {service.name}. راجع Render Logs للتفاصيل.', url_for('admin'))
-            db.session.commit()
+            app.logger.warning('API customer provider order failed: %s', exc)
             return jsonify(success=False, error='provider_rejected', message='المزوّد لم يقبل الطلب. لم يتم خصم رصيدك.'), 502
     # Recheck balance immediately before debit to reduce concurrent overspending.
     db.session.refresh(user)
@@ -1630,12 +1533,6 @@ def public_api_create_order():
     except Exception:
         db.session.rollback()
         app.logger.exception('Could not save API order after provider response')
-        try:
-            notify_admins('تعذر حفظ طلب API', f'استجاب المزوّد لكن تعذر حفظ طلب المستخدم {user.username} (#{user.id}). راجع Render Logs.', url_for('admin'))
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
-            app.logger.exception('Could not persist API failure alert')
         return jsonify(success=False, error='order_save_failed', message='تعذر حفظ الطلب. تواصل مع الدعم قبل إعادة المحاولة.'), 500
     notify_admins(f'طلب API جديد #{order.id}', f'المستخدم {user.username} (#{user.id}) أرسل طلب API للخدمة {service.name} بقيمة ${format_money(total)}.', url_for('admin'))
     db.session.commit()
@@ -1980,63 +1877,57 @@ def place_order(service_id):
     if user.balance_usd < total:
         flash('رصيدك غير كافٍ. يرجى شحن المحفظة أولاً.', 'error'); return redirect(url_for('deposit'))
     provider_order_id = ''
-    provider = None
-    api_result = None
-    api_delivery_error = ''
     if service.service_type in ('smm', 'smm_fixed'):
         if service.service_type == 'smm_fixed':
             quantity = 1
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
-            api_delivery_error = 'خدمة API غير مربوطة بمزوّد أو رقم خدمة صحيح؛ تحتاج متابعة يدوية من الإدارة.'
-        else:
-          try:
-              # SMM providers commonly expect application/x-www-form-urlencoded.
-              # requests encodes the data dict accordingly; do not send JSON and form data together.
-              if provider.api_protocol == 'serva':
-                  serva_payload = {'action': 'add', 'service': str(service.api_service_id),
-                      'idempotency_key': f'ynova-order-{user.id}-{uuid.uuid4()}'}
-                  if link:
-                      serva_payload['link'] = link
-                  api_result = serva_api_request(provider, serva_payload, timeout=40)
-                  remote_id = api_result.get('order') if isinstance(api_result, dict) else None
-                  if isinstance(api_result, dict) and api_result.get('test'):
-                      raise ValueError('تم استخدام مفتاح التجربة؛ لا يمكن اعتماد طلب حقيقي.')
-              elif provider.api_protocol == 'alwan_store':
-                  alwan_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
-                  if link:
-                      alwan_payload['playerId'] = link
-                  api_result = alwan_store_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params/',
-                      alwan_payload, timeout=35)
-                  body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
-                  remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
-                  if isinstance(body, dict) and str(body.get('status', '')).lower() == 'reject':
-                      raise ValueError('علوان ستور رفض الطلب.')
-              elif provider.api_protocol == 'syria_market':
-                  api_result = syria_market_request(provider, 'POST', 'orders', {
-                      'product_id': str(service.api_service_id), 'qty': int(quantity),
-                      'params': {'playerId': link}
-                  }, timeout=35)
-                  body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
-                  remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
-              else:
-                  response = requests.post(provider.api_url, data={
-                      'key': reveal_api_key(provider.api_key), 'action': 'add',
-                      'service': str(service.api_service_id), 'link': link, 'quantity': str(quantity)},
-                      headers={'Content-Type': 'application/x-www-form-urlencoded'}, timeout=30)
-                  response.raise_for_status(); api_result = response.json()
-                  if not isinstance(api_result, dict) or api_result.get('error'):
-                      raise ValueError(str(api_result.get('error') or 'استجابة غير متوقعة من مزوّد الخدمة.'))
-                  remote_id = api_result.get('order')
-              if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
-              provider_order_id = str(remote_id)
-          except Exception as exc:
-              # Preserve the paid order for admin follow-up instead of losing checkout
-              # when a provider is temporarily unavailable. Admin can fulfil manually.
-              app.logger.warning('SMM provider order failed for service_id=%s user_id=%s: %s', service.id, user.id, exc)
-              api_delivery_error = 'تعذّر الاتصال بمزوّد API عند إنشاء الطلب؛ يحتاج متابعة يدوية من الإدارة.'
-              provider_order_id = ''
-              api_result = None
+            flash('هذه الخدمة التلقائية غير مربوطة بمزوّد API بشكل صحيح. تواصل مع الإدارة.', 'error')
+            return redirect(url_for('product_page', service_id=service.id))
+        try:
+            # SMM providers commonly expect application/x-www-form-urlencoded.
+            # requests encodes the data dict accordingly; do not send JSON and form data together.
+            if provider.api_protocol == 'serva':
+                serva_payload = {'action': 'add', 'service': str(service.api_service_id),
+                    'idempotency_key': f'ynova-order-{user.id}-{uuid.uuid4()}'}
+                if link:
+                    serva_payload['link'] = link
+                api_result = serva_api_request(provider, serva_payload, timeout=40)
+                remote_id = api_result.get('order') if isinstance(api_result, dict) else None
+                if isinstance(api_result, dict) and api_result.get('test'):
+                    raise ValueError('تم استخدام مفتاح التجربة؛ لا يمكن اعتماد طلب حقيقي.')
+            elif provider.api_protocol == 'alwan_store':
+                alwan_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
+                if link:
+                    alwan_payload['playerId'] = link
+                api_result = alwan_store_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params/',
+                    alwan_payload, timeout=35)
+                body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
+                remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
+                if isinstance(body, dict) and str(body.get('status', '')).lower() == 'reject':
+                    raise ValueError('علوان ستور رفض الطلب.')
+            elif provider.api_protocol == 'syria_market':
+                api_result = syria_market_request(provider, 'POST', 'orders', {
+                    'product_id': str(service.api_service_id), 'qty': int(quantity),
+                    'params': {'playerId': link}
+                }, timeout=35)
+                body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
+                remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
+            else:
+                response = requests.post(provider.api_url, data={
+                    'key': reveal_api_key(provider.api_key), 'action': 'add',
+                    'service': str(service.api_service_id), 'link': link, 'quantity': str(quantity)},
+                    headers={'Content-Type': 'application/x-www-form-urlencoded'}, timeout=30)
+                response.raise_for_status(); api_result = response.json()
+                if not isinstance(api_result, dict) or api_result.get('error'):
+                    raise ValueError(str(api_result.get('error') or 'استجابة غير متوقعة من مزوّد الخدمة.'))
+                remote_id = api_result.get('order')
+            if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
+            provider_order_id = str(remote_id)
+        except Exception as exc:
+            app.logger.warning('SMM provider order failed: %s', exc)
+            flash('الخدمة غير متاحة حاليا، حاول بعد 5 دقائق.', 'error')
+            return redirect(url_for('product_page', service_id=service.id))
     user.balance_usd -= total
     initial_delivery = ''
     if service.service_type in ('smm', 'smm_fixed') and provider and isinstance(api_result, dict):
@@ -2047,7 +1938,7 @@ def place_order(service_id):
             replay = body.get('replay_api') if isinstance(body, dict) else None
             if replay:
                 initial_delivery = json.dumps(replay, ensure_ascii=False, indent=2)[:10000]
-    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') and provider_order_id else 'قيد المراجعة'), provider_order_id=provider_order_id, delivery_details=initial_delivery, status_note=api_delivery_error)
+    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'), provider_order_id=provider_order_id, delivery_details=initial_delivery)
     db.session.add(order); db.session.flush()
     if applied_coupon:
         applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
@@ -2059,11 +1950,8 @@ def place_order(service_id):
         app.logger.warning('Order commit failed, possibly duplicate coupon redemption: %s', commit_error)
         flash('لم يكتمل الطلب بسبب استخدام الكود في طلب آخر أو تعارض متزامن. حدّث الصفحة وتحقق من طلباتك.', 'error')
         return redirect(url_for('my_orders'))
-    order_kind = ('تلقائي عبر API' if provider_order_id else ('API يحتاج تدخلاً يدوياً' if api_delivery_error else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة')))
-    admin_message = f'المستخدم {user.username} (#{user.id}) أرسل طلب {service.name} بقيمة ${format_money(total)}. الحالة: {order.status}.'
-    if api_delivery_error:
-        admin_message += ' تعذّر اتصال API؛ يرجى فتح الطلب وإضافة بيانات التسليم أو إعادة معالجته.'
-    notify_admins(f'طلب جديد {order_kind} #{order.id}', admin_message, url_for('admin') + '#admin-orders')
+    order_kind = 'تلقائي عبر API' if service.service_type in ('smm', 'smm_fixed') else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة')
+    notify_admins(f'طلب جديد {order_kind} #{order.id}', f'المستخدم {user.username} (#{user.id}) أرسل طلب {service.name} بقيمة ${format_money(total)}. الحالة: {order.status}.', url_for('admin'))
     db.session.commit()
     flash('تم إرسال طلبك بنجاح.', 'success'); return redirect(url_for('my_orders'))
 
@@ -2206,7 +2094,7 @@ def _validate_ai_endpoint(provider, endpoint):
     return endpoint.rstrip('/')
 
 
-def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False, image_data=None, image_mime=None):
+def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False):
     api_key = reveal_api_key(config.encrypted_api_key)
     if not api_key:
         raise ValueError('لم يتم حفظ مفتاح API بعد.')
@@ -2220,7 +2108,7 @@ def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False,
         endpoint = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
         response = requests.post(endpoint, params={'key': api_key}, json={
             'systemInstruction': {'parts': [{'text': instructions[:12000]}]},
-            'contents': [{'role': 'user', 'parts': ([{'text': user_message[:4000]}] + ([{'inline_data': {'mime_type': image_mime or 'image/jpeg', 'data': image_data}}] if image_data else []))}],
+            'contents': [{'role': 'user', 'parts': [{'text': user_message[:4000]}]}],
             'generationConfig': {'temperature': 0.4, 'maxOutputTokens': 900}
         }, timeout=(8, 30))
         payload = response.json() if response.content else {}
@@ -2240,7 +2128,7 @@ def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False,
             'model': model,
             'messages': [
                 {'role': 'system', 'content': instructions[:12000]},
-                {'role': 'user', 'content': ([{'type':'text','text':user_message[:4000]}] + ([{'type':'image_url','image_url':{'url':f'data:{image_mime or "image/jpeg"};base64,{image_data}'}}] if image_data else []))}
+                {'role': 'user', 'content': user_message[:4000]}
             ],
             'temperature': 0.4,
             'max_tokens': 900
@@ -2454,103 +2342,24 @@ def support_ticket(ticket_id):
         abort(403)
     if request.method == 'POST':
         content = request.form.get('message', '').strip()
-        if content:
-            db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role='admin' if user.role == 'admin' else 'user', content=content[:5000]))
+        if not content:
+            flash('اكتب رسالتك أولاً.', 'error')
+        elif len(content) > 5000:
+            flash('الرسالة طويلة جداً؛ الحد الأقصى 5000 حرف.', 'error')
+        else:
+            role = 'admin' if user.role == 'admin' else 'user'
+            db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role=role, content=content))
             ticket.updated_at = datetime.utcnow()
-            if user.role == 'admin':
-                ticket.ai_enabled = False
-                ticket.escalated = False
+            if role == 'user':
+                ticket.status = 'بانتظار الدعم'
+                notify_admins('رسالة دعم جديدة', f'أرسل {user.username} رسالة جديدة في محادثة الدعم #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
+            else:
                 ticket.status = 'تم الرد'
                 send_user_notification(ticket.user_id, 'تم الرد من الدعم', 'قام فريق YNOVA STORE بالرد على محادثتك.', url_for('support_ticket', ticket_id=ticket.id))
-            else:
-                ticket.status = 'بانتظار NOVA'
-                notify_admins('رسالة دعم جديدة', f'أرسل {user.username} رسالة في محادثة الدعم #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
             db.session.commit()
-        return redirect(url_for('admin_support_ticket' if user.role == 'admin' else 'support_ticket', ticket_id=ticket.id))
+            flash('تم إرسال الرد.', 'success')
+            return redirect(url_for('admin_support_ticket' if user.role == 'admin' else 'support_ticket', ticket_id=ticket.id))
     return render_template('page_support_ticket.html', ticket=ticket, is_admin=(user.role == 'admin'))
-
-
-def _support_image_from_request():
-    image = request.files.get('image')
-    if not image or not image.filename:
-        return '', ''
-    raw = image.read(1024 * 1024 + 1)
-    if not raw or len(raw) > 1024 * 1024:
-        raise ValueError('حجم الصورة يجب ألا يتجاوز 1 ميغابايت.')
-    signatures = [('image/jpeg', raw.startswith(b'\xff\xd8\xff')), ('image/png', raw.startswith(b'\x89PNG\r\n\x1a\n')), ('image/webp', raw.startswith(b'RIFF') and raw[8:12] == b'WEBP')]
-    mime = next((m for m, ok in signatures if ok), '')
-    if not mime:
-        raise ValueError('الصورة غير صالحة. استخدم JPG أو PNG أو WEBP.')
-    return base64.b64encode(raw).decode('ascii'), mime
-
-
-@app.route('/api/support/<int:ticket_id>/send', methods=['POST'])
-@login_required
-def api_support_send(ticket_id):
-    user = current_user()
-    ticket = SupportTicket.query.get_or_404(ticket_id)
-    if ticket.user_id != user.id:
-        abort(403)
-    content = (request.form.get('message') or '').strip()[:5000]
-    try:
-        image_data, image_mime = _support_image_from_request()
-    except ValueError as exc:
-        return jsonify(ok=False, error=str(exc)), 400
-    if not content and not image_data:
-        return jsonify(ok=False, error='اكتب رسالة أو أرفق صورة اختيارياً.'), 400
-    user_message = SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role='user', content=content or 'أرفق العميل صورة للمشكلة.', attachment_data=image_data, attachment_mime=image_mime)
-    db.session.add(user_message)
-    ticket.updated_at = datetime.utcnow()
-    db.session.flush()
-    reply = None
-    if ticket.ai_enabled and not ticket.escalated:
-        config = get_ai_assistant_config()
-        if config and config.is_enabled and config.encrypted_api_key:
-            prompt = ((config.instructions or '') + '\n\nأنت NOVA مساعد دعم YNOVA STORE. أجب بالعربية وباختصار وبأسلوب مهذب. لا تخترع أسعاراً أو حالة طلب أو معلومات حساب. إذا لم تكن متأكداً أو احتجت تدخلاً بشرياً، اكتب الرمز [ESCALATE] في بداية ردك ثم اطلب من العميل الانتظار. الصور المرفقة اختيارية وحاول وصف المشكلة الظاهرة فقط. لا تطلب كلمات المرور أو رموز التحقق.')
-            try:
-                reply = _call_ai_provider(config, content or 'يرجى فحص الصورة المرفقة وتحديد المشكلة إن أمكن.', system_prompt=prompt, image_data=image_data or None, image_mime=image_mime or None)
-            except Exception:
-                app.logger.warning('Support AI request failed for ticket %s; details suppressed.', ticket.id)
-        if not reply:
-            ticket.ai_enabled = False
-            ticket.escalated = True
-            ticket.status = 'بانتظار المشرف'
-            notify_admins('محادثة تحتاج تدخلك', f'تعذر على NOVA الرد على محادثة العميل #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
-            send_user_notification(user.id, 'تم تحويل محادثتك للمشرف', 'تعذر على NOVA إكمال المساعدة. سيتابع فريق الدعم محادثتك.', url_for('support_ticket', ticket_id=ticket.id))
-        elif reply.lstrip().startswith('[ESCALATE]'):
-            reply = reply.replace('[ESCALATE]', '', 1).strip() or 'سأحوّل محادثتك إلى فريق الدعم لمراجعتها.'
-            ticket.ai_enabled = False
-            ticket.escalated = True
-            ticket.status = 'بانتظار المشرف'
-            notify_admins('محادثة محوّلة من NOVA', f'حوّل NOVA محادثة العميل #{ticket.id} إلى المشرف.', url_for('admin_support_ticket', ticket_id=ticket.id))
-            send_user_notification(user.id, 'تم تحويل محادثتك للمشرف', 'تم تحويل المحادثة إلى فريق الدعم.', url_for('support_ticket', ticket_id=ticket.id))
-        else:
-            ticket.status = 'يتولى NOVA المحادثة'
-    else:
-        ticket.status = 'بانتظار الدعم'
-        notify_admins('رسالة في محادثة محوّلة', f'أرسل العميل رسالة جديدة في المحادثة #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
-    if reply:
-        db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role='bot', content=reply[:6000]))
-    ticket.updated_at = datetime.utcnow()
-    db.session.commit()
-    return jsonify(ok=True, reply=reply or ('تم استلام رسالتك، وسيقوم فريق الدعم بمتابعتها.' if ticket.escalated else 'تم استلام رسالتك.'))
-
-
-@app.route('/support/<int:ticket_id>/human', methods=['POST'])
-@login_required
-def support_request_human(ticket_id):
-    user = current_user()
-    ticket = SupportTicket.query.get_or_404(ticket_id)
-    if ticket.user_id != user.id:
-        abort(403)
-    ticket.ai_enabled = False
-    ticket.escalated = True
-    ticket.status = 'بانتظار المشرف'
-    ticket.updated_at = datetime.utcnow()
-    notify_admins('طلب العميل التحدث إلى مشرف', f'طلب العميل {user.username} تدخلاً بشرياً في المحادثة #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
-    send_user_notification(user.id, 'تم تحويل المحادثة للمشرف', 'سيكمل فريق الدعم المحادثة معك هنا.', url_for('support_ticket', ticket_id=ticket.id))
-    db.session.commit()
-    return redirect(url_for('support_ticket', ticket_id=ticket.id))
 
 
 @app.route('/admin/support')
@@ -2576,14 +2385,6 @@ def admin_support_ticket(ticket_id):
             db.session.commit()
             flash('تم إغلاق الشكوى.', 'success')
             return redirect(url_for('admin_support_ticket', ticket_id=ticket.id))
-        if action == 'resume_ai':
-            ticket.ai_enabled = True
-            ticket.escalated = False
-            ticket.status = 'يتولى NOVA المحادثة'
-            ticket.updated_at = datetime.utcnow()
-            db.session.commit()
-            flash('تمت إعادة تفعيل NOVA لهذه المحادثة.', 'success')
-            return redirect(url_for('admin_support_ticket', ticket_id=ticket.id))
         if action == 'reopen':
             ticket.status = 'مفتوحة'
             ticket.updated_at = datetime.utcnow()
@@ -2598,8 +2399,6 @@ def admin_support_ticket(ticket_id):
         else:
             admin_user = current_user()
             db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=admin_user.id, sender_role='admin', content=content))
-            ticket.ai_enabled = False
-            ticket.escalated = False
             ticket.status = 'تم الرد'
             ticket.updated_at = datetime.utcnow()
             send_user_notification(ticket.user_id, 'تم الرد من الدعم', 'قام فريق YNOVA STORE بالرد على محادثتك.', url_for('support_ticket', ticket_id=ticket.id))
@@ -2613,7 +2412,7 @@ def admin_support_ticket(ticket_id):
 @login_required
 def notifications_page():
     items = Notification.query.filter_by(user_id=current_user().id).order_by(Notification.created_at.desc()).limit(100).all()
-    return render_template('page_notifications.html', notifications=items, is_admin=(current_user().role == 'admin'))
+    return render_template('page_notifications.html', notifications=items, vapid_public_key=os.environ.get('VAPID_PUBLIC_KEY', ''), is_admin=(current_user().role == 'admin'))
 
 
 @app.route('/notifications/read/<int:notification_id>', methods=['POST'])
@@ -2625,16 +2424,29 @@ def notification_read(notification_id):
     return redirect(item.url or url_for('notifications_page'))
 
 
-@app.route('/api/push/unsubscribe', methods=['POST'])
+@app.route('/api/push/subscribe', methods=['POST'])
 @login_required
-def push_unsubscribe():
+def push_subscribe():
     data = request.get_json(silent=True) or {}
-    endpoint = data.get('endpoint')
-    if not isinstance(endpoint, str) or not endpoint:
-        return jsonify(ok=False, error='عنوان الاشتراك غير صالح'), 400
-    PushSubscription.query.filter_by(user_id=current_user().id, endpoint=endpoint).delete(synchronize_session=False)
+    sub = data.get('subscription') or {}
+    keys = sub.get('keys') or {}
+    endpoint, p256dh, auth = sub.get('endpoint'), keys.get('p256dh'), keys.get('auth')
+    if not all(isinstance(v, str) and v for v in (endpoint, p256dh, auth)):
+        return jsonify(ok=False, error='بيانات الاشتراك غير مكتملة'), 400
+    existing = PushSubscription.query.filter_by(endpoint=endpoint).first()
+    if existing:
+        existing.user_id, existing.p256dh, existing.auth = current_user().id, p256dh, auth
+    else:
+        db.session.add(PushSubscription(user_id=current_user().id, endpoint=endpoint, p256dh=p256dh, auth=auth))
     db.session.commit()
     return jsonify(ok=True)
+
+
+@app.route('/sw.js')
+def service_worker():
+    from flask import Response
+    js = "self.addEventListener('push', function(event) { let data = {}; try { data = event.data.json(); } catch (e) { data = {title: 'YNOVA STORE', body: event.data ? event.data.text() : 'لديك إشعار جديد'}; } event.waitUntil(self.registration.showNotification(data.title || 'YNOVA STORE', {body: data.body || '', data: {url: data.url || '/notifications'}})); }); self.addEventListener('notificationclick', function(event) { event.notification.close(); const url = event.notification.data && event.notification.data.url ? event.notification.data.url : '/notifications'; event.waitUntil(clients.matchAll({type: 'window', includeUncontrolled: true}).then(function(list) { for (const client of list) { if ('focus' in client) { client.navigate(url); return client.focus(); } } return clients.openWindow(url); })); });"
+    return Response(js, mimetype='application/javascript', headers={'Service-Worker-Allowed': '/'})
 
 
 @app.route('/admin/accounts')
@@ -2942,9 +2754,9 @@ def admin_analytics():
 @app.route('/admin/site-settings', methods=['POST'])
 @admin_required
 def update_site_settings():
-    theme = (request.form.get('default_theme') or 'light').strip().lower()
+    theme = (request.form.get('default_theme') or 'dark').strip().lower()
     if theme not in ('dark', 'light'):
-        theme = 'light'
+        theme = 'dark'
     setting = SiteSetting.query.filter_by(key='default_theme').first()
     if setting is None:
         setting = SiteSetting(key='default_theme', value=theme)
@@ -2964,7 +2776,7 @@ def admin():
     all_categories = Category.query.all()
     ordered_categories = sorted(all_categories, key=lambda item: (0 if item.parent_id is None else item.parent_id, item.sort_order or 0, item.id))
     links = SocialLink.query.all()
-    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), partners=StorePartner.query.order_by(StorePartner.sort_order.asc(), StorePartner.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config())
+    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config())
 
 
 @app.route('/admin/orders/status')
@@ -3194,17 +3006,6 @@ def update_order_status(order_id):
     if delivery_details:
         order.delivery_details = delivery_details
     previous = order.status
-    if action == 'save_delivery':
-        if not delivery_details:
-            flash('أدخل بيانات التسليم أولاً قبل الحفظ.', 'error')
-            return redirect(url_for('admin') + '#admin-orders')
-        order.delivery_details = delivery_details
-        order.status_note = 'تم حفظ بيانات التسليم من لوحة الإدارة.'
-        send_user_notification(order.user_id, f'بيانات التسليم جاهزة للطلب #{order.id}',
-            f'أصبحت بيانات تسليم طلب {order.service_name} متاحة الآن في صفحة طلباتي.', url_for('my_orders'))
-        db.session.commit()
-        flash('تم حفظ بيانات التسليم وإشعار العميل. يمكنك إكمال الطلب لاحقاً.', 'success')
-        return redirect(url_for('admin') + '#admin-orders')
     if action == 'complete':
         order.status = 'مكتمل'
         order.admin_status_override = True
@@ -3741,7 +3542,7 @@ def add_service():
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
-    service=Service(name=name, category_id=cat.id, show_in_popular=(request.form.get('show_in_popular') == '1'), price=price, price_per_1000=price, merchant_price=merchant_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
+    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
         db.session.add(service)
         db.session.commit()
@@ -3790,7 +3591,6 @@ def update_service(service_id):
         flash('اختر مزوّد API وأدخل رقم الخدمة للتلقائي SMM.', 'error')
         return redirect(url_for('admin'))
     service.name = name
-    service.show_in_popular = request.form.get('show_in_popular') == '1'
     service.category_id = category.id
     service.price = price
     service.price_per_1000 = price
@@ -4166,48 +3966,6 @@ def import_backup():
 
 with app.app_context():
     db.create_all()
-    # Safe additive support-AI migration; existing tickets/messages remain untouched.
-    try:
-        from sqlalchemy import inspect
-        ticket_cols = {c['name'] for c in inspect(db.engine).get_columns('support_ticket')}
-        message_cols = {c['name'] for c in inspect(db.engine).get_columns('support_message')}
-        if 'ai_enabled' not in ticket_cols:
-            db.session.execute(db.text('ALTER TABLE support_ticket ADD COLUMN ai_enabled BOOLEAN NOT NULL DEFAULT 1'))
-        if 'escalated' not in ticket_cols:
-            db.session.execute(db.text('ALTER TABLE support_ticket ADD COLUMN escalated BOOLEAN NOT NULL DEFAULT 0'))
-        if 'attachment_data' not in message_cols:
-            db.session.execute(db.text("ALTER TABLE support_message ADD COLUMN attachment_data TEXT DEFAULT ''"))
-        if 'attachment_mime' not in message_cols:
-            db.session.execute(db.text("ALTER TABLE support_message ADD COLUMN attachment_mime VARCHAR(40) DEFAULT ''"))
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-        app.logger.exception('Could not apply support AI additive migration')
-    # Safe additive migration: manually curated homepage 'most requested' products.
-    try:
-        from sqlalchemy import inspect
-        service_columns = {column['name'] for column in inspect(db.engine).get_columns('service')}
-        if 'show_in_popular' not in service_columns:
-            db.session.execute(db.text('ALTER TABLE service ADD COLUMN show_in_popular BOOLEAN NOT NULL DEFAULT FALSE'))
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-        app.logger.exception('Could not add the optional homepage popular-product flag')
-    # One-time brand refresh: make the new blue-and-silver light appearance the site default.
-    # Existing user data and account preferences are untouched; administrators can still change the default later.
-    try:
-        migration = SiteSetting.query.filter_by(key='ynova_light_theme_migration_v1').first()
-        if migration is None:
-            theme_setting = SiteSetting.query.filter_by(key='default_theme').first()
-            if theme_setting is None:
-                db.session.add(SiteSetting(key='default_theme', value='light'))
-            else:
-                theme_setting.value = 'light'
-            db.session.add(SiteSetting(key='ynova_light_theme_migration_v1', value='done'))
-            db.session.commit()
-    except Exception:
-        db.session.rollback()
-        app.logger.exception('Could not apply the one-time YNOVA light-theme default migration')
     # Prevent concurrent requests from redeeming the same coupon twice per account.
     # Existing historical data is preserved; if duplicates already exist, log and continue.
     try:

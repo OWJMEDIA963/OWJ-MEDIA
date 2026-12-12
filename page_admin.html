@@ -236,6 +236,19 @@
                 <button type="submit" onclick="return confirm('تحذير: ستستبدل هذه العملية بيانات قاعدة الموقع الحالية بالكامل بالبيانات الموجودة في النسخة الاحتياطية، بما فيها الحسابات والأرصدة والطلبات والخدمات والوكلاء والشكاوى. خذ نسخة احتياطية حالية أولاً. هل تريد المتابعة؟')" class="bg-amber-400 hover:bg-amber-300 text-gray-950 px-3 py-2 rounded-xl text-xs font-black whitespace-nowrap">استعادة النسخة الكاملة</button>
             </form>
         </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <section class="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4 space-y-3">
+                <div><h2 class="text-sm font-black text-amber-300">وضع الصيانة العام</h2><p class="mt-1 text-[11px] leading-6 text-gray-400">يوقف صفحات وعمليات الزوار، مع إبقاء لوحة الإدارة والنسخ الاحتياطي والاستعادة متاحة للمدير.</p></div>
+                <div class="flex flex-wrap items-center gap-2"><span class="rounded-full px-3 py-1 text-[11px] font-black {{ 'bg-rose-500/15 text-rose-300' if maintenance_enabled else 'bg-emerald-500/15 text-emerald-300' }}">{{ 'الصيانة مفعّلة' if maintenance_enabled else 'المتجر يعمل' }}</span>
+                <form method="post" action="/admin/maintenance/toggle"><input type="hidden" name="enabled" value="{{ '0' if maintenance_enabled else '1' }}"><button class="rounded-xl px-4 py-2.5 text-xs font-black text-white {{ 'bg-emerald-600 hover:bg-emerald-500' if maintenance_enabled else 'bg-rose-600 hover:bg-rose-500' }}">{{ 'إيقاف الصيانة' if maintenance_enabled else 'تفعيل الصيانة' }}</button></form></div>
+            </section>
+            <section class="rounded-2xl border border-cyan-400/25 bg-cyan-500/5 p-4 space-y-3">
+                <div><h2 class="text-sm font-black text-cyan-300">المنتجات الأكثر طلباً</h2><p class="mt-1 text-[11px] text-gray-400">اختر المنتجات التي تظهر في الشريط المتحرك أعلى الأقسام.</p></div>
+                <form method="post" action="/admin/featured_products" class="space-y-2"><div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-auto rounded-xl border border-gray-700/70 p-2">
+                {% for service in services if service.is_available %}<label class="flex items-center gap-2 rounded-lg bg-gray-950/50 p-2 text-[11px] text-gray-200"><input type="checkbox" name="featured_service_ids" value="{{ service.id }}" {% if service.id in featured_service_ids %}checked{% endif %}><span class="truncate">{{ service.name }}</span></label>{% endfor %}
+                </div><button class="rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-black text-slate-950">حفظ المنتجات المختارة</button></form>
+            </section>
+        </div>
         <div class="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap">
             <a href="/admin/support" class="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 px-4 py-2.5 rounded-2xl text-xs font-black text-center">الشكاوى ورسائل الدعم</a>
         </div>

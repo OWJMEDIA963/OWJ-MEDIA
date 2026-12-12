@@ -195,7 +195,7 @@ body.light-theme .yn-home-nav-icon{border-color:#f1f5fa!important}
 <style>
 #novaLoading{position:fixed;inset:0;z-index:9999;background:rgba(5,10,22,.88);backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center}
 #novaLoading.active{display:flex}.nova-loader{width:min(210px,70vw);text-align:center;padding:28px;border:1px solid rgba(96,165,250,.24);border-radius:28px;background:#0f1b31;box-shadow:0 24px 80px rgba(0,0,0,.4)}
-.nova-spin{width:20px;height:20px;border:2px solid #233b5d;border-top-color:#75aaff;border-radius:50%;animation:novaRotate .8s linear infinite;margin:0 auto 12px}
+.nova-logo-ring{position:relative;width:54px;height:54px;margin:0 auto 10px;display:grid;place-items:center}.nova-logo-ring:before{content:"";position:absolute;inset:1px;border:2px solid rgba(117,170,255,.20);border-top-color:#75aaff;border-left-color:#38bdf8;border-radius:50%;animation:novaRotate .9s linear infinite}.nova-logo-ring img{width:34px;height:34px;object-fit:contain;position:relative;z-index:1;margin:0}
 @keyframes novaRotate{to{transform:rotate(360deg)}}.nova-loader img{width:42px;height:42px;margin:0 auto 12px}
 .nova-premium-card{border:1px solid rgba(93,139,218,.22);background:linear-gradient(145deg,rgba(17,29,49,.96),rgba(12,19,34,.98));box-shadow:0 12px 35px rgba(0,0,0,.15)}
 @media(min-width:1024px){
@@ -317,7 +317,7 @@ body.light-theme #owjBotInput{background:#ffffff!important;border:1px solid #cbd
 body.light-theme #owjBotSend{background:#2457d6!important;color:#ffffff!important}
 body.light-theme #novaLoading{background:rgba(255,255,255,.92)!important;backdrop-filter:blur(10px)}
 body.light-theme .nova-loader{background:#ffffff!important;border:1px solid #dbe5f2!important;box-shadow:0 20px 60px rgba(15,23,42,.14)!important}
-body.light-theme .nova-spin{border-color:#dbeafe!important;border-top-color:#2457d6!important}
+body.light-theme .nova-logo-ring:before{border-color:rgba(37,99,235,.16)!important;border-top-color:#2457d6!important;border-left-color:#06b6d4!important}
 /* Category/product surfaces and generic cards */
 body.light-theme main .owj-category-card,body.light-theme main .owj-subcategory-card,
 body.light-theme main [class*="rounded-"][class*="border"]{border-color:#e2e8f0!important}
@@ -417,7 +417,7 @@ body.light-theme a:focus-visible,body.light-theme button:focus-visible,body.ligh
 </head>
 <body class="min-h-screen flex flex-col justify-between pb-28 {% if active_store_campaign and active_store_campaign.layout_style == 'full' %}yn-campaign-full{% endif %}" {% if active_store_campaign %}style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }}"{% endif %}>
 <script>document.body.classList.toggle('light-theme', document.documentElement.dataset.initialTheme === 'light');</script>
-<div id="novaLoading" aria-live="polite"><div class="nova-loader"><img src="/assets/asset_ynova-logo.png" class="w-[42px] h-[42px] mx-auto object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"><div class="nova-spin"></div><div class="text-white text-sm font-black">YNOVA STORE</div><div class="text-slate-400 text-xs mt-2">جاري إتمام العملية...</div></div></div>
+<div id="novaLoading" aria-live="polite"><div class="nova-loader"><div class="nova-logo-ring"><img src="/assets/asset_ynova-logo.png" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"></div><div class="text-white text-sm font-black">YNOVA STORE</div><div class="text-slate-400 text-xs mt-2">جاري إتمام العملية...</div></div></div>
 
 
     <div id="sidebarOverlay" onclick="toggleSidebar()"></div>

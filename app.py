@@ -812,6 +812,66 @@ def enforce_account_ban():
     return None
 
 
+@app.before_request
+def enforce_global_maintenance():
+    """During maintenance, keep administrators and static assets available; block all visitor traffic."""
+    if request.endpoint in {'static', 'flat_public_asset', 'site_favicon', 'site_lock', 'site_lock_unlock', 'recover_site_lock', 'login', 'google_auth', 'google_auth_complete'}:
+        return None
+    if get_site_setting('maintenance_mode', '0') != '1':
+        return None
+    user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
+    if user and user.role == 'admin':
+        return None
+    # Allow the maintenance page itself; all other requests (including POST mutations) are blocked.
+    if request.endpoint == 'maintenance_page':
+        return None
+    return render_template('page_maintenance.html'), 503
+
+
+@app.route('/maintenance')
+def maintenance_page():
+    if get_site_setting('maintenance_mode', '0') != '1':
+        return redirect(url_for('index'))
+    return render_template('page_maintenance.html'), 503
+
+
+@app.route('/admin/maintenance/toggle', methods=['POST'])
+@admin_required
+def toggle_global_maintenance():
+    enabled = request.form.get('enabled') == '1'
+    row = SiteSetting.query.filter_by(key='maintenance_mode').first()
+    if row is None:
+        row = SiteSetting(key='maintenance_mode', value='1' if enabled else '0')
+        db.session.add(row)
+    else:
+        row.value = '1' if enabled else '0'
+    db.session.commit()
+    flash('تم تفعيل وضع الصيانة. لوحة الإدارة والنسخ الاحتياطي ما زالا متاحين.' if enabled else 'تم إيقاف وضع الصيانة وعودة المتجر للعمل.', 'success')
+    return redirect(url_for('admin'))
+
+
+@app.route('/admin/featured_products', methods=['POST'])
+@admin_required
+def save_featured_products():
+    ids = []
+    for raw in request.form.getlist('featured_service_ids'):
+        try:
+            sid = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if Service.query.filter_by(id=sid, is_available=True).first() and sid not in ids:
+            ids.append(sid)
+    row = SiteSetting.query.filter_by(key='featured_service_ids').first()
+    value = json.dumps(ids)
+    if row is None:
+        db.session.add(SiteSetting(key='featured_service_ids', value=value))
+    else:
+        row.value = value
+    db.session.commit()
+    flash('تم حفظ المنتجات الأكثر طلباً في الشريط المتحرك.', 'success')
+    return redirect(url_for('admin'))
+
+
 @app.route('/store/accounts')
 def digital_accounts_store():
     products=DigitalAccountProduct.query.filter_by(is_available=True).order_by(DigitalAccountProduct.id.desc()).all()
@@ -926,7 +986,15 @@ def sitemap_xml():
 def index():
     categories = Category.query.filter_by(parent_id=None).order_by(Category.sort_order.asc(), Category.id.asc()).all()
     services = Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all()
-    return render_template('page_index.html', categories=categories, services=services)
+    try:
+        featured_ids = json.loads(get_site_setting('featured_service_ids', '[]') or '[]')
+        featured_ids = [int(x) for x in featured_ids]
+    except Exception:
+        featured_ids = []
+    featured_services = Service.query.filter(Service.id.in_(featured_ids), Service.is_available.is_(True)).all() if featured_ids else []
+    featured_map = {x.id: x for x in featured_services}
+    featured_services = [featured_map[x] for x in featured_ids if x in featured_map]
+    return render_template('page_index.html', categories=categories, services=services, featured_services=featured_services)
 
 @app.route('/accounts')
 def accounts():
@@ -2776,7 +2844,7 @@ def admin():
     all_categories = Category.query.all()
     ordered_categories = sorted(all_categories, key=lambda item: (0 if item.parent_id is None else item.parent_id, item.sort_order or 0, item.id))
     links = SocialLink.query.all()
-    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config())
+    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config(), maintenance_enabled=(get_site_setting('maintenance_mode', '0') == '1'), featured_service_ids=set(json.loads(get_site_setting('featured_service_ids', '[]') or '[]')) if get_site_setting('featured_service_ids', '[]') else set())
 
 
 @app.route('/admin/orders/status')

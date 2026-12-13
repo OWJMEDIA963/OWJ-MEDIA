@@ -1,4 +1,82 @@
-{% extends "page_base.html" %}{% block title %}طلباتي{% endblock %}{% block content %}<div class="mx-auto max-w-3xl space-y-4 px-4 py-6"><h1 class="text-lg font-black text-white">طلباتي</h1><p class="text-xs text-gray-400">تتحدث حالات الطلبات التلقائية من مزوّد الخدمة أثناء وجودك في هذه الصفحة.</p>{% for ord in orders %}<article class="rounded-2xl border border-gray-800 bg-gray-900 p-4"><div class="flex items-start justify-between gap-3"><div><h2 class="text-sm font-bold text-white">{{ ord.service_name }} <span class="text-gray-500">#{{ ord.id }}</span></h2><p class="mt-2 break-all text-xs text-gray-400">المطلوب: {{ ord.link }}</p><p class="mt-2 text-xs text-gray-400">الكمية: {{ ord.quantity }} · التكلفة: <span class="text-cyan-400">${{ ord.total_price|money }}</span></p></div><span id="order-status-{{ ord.id }}" class="shrink-0 rounded-lg px-2 py-1 text-[10px] {% if ord.status == 'مكتمل' %}bg-emerald-500/15 text-emerald-300{% elif ord.status in ['فشل الطلب', 'مرفوض', 'فشل'] %}bg-rose-500/15 text-rose-300{% else %}bg-amber-500/15 text-amber-300{% endif %}">{{ ord.status }}</span></div>{% if ord.status_note and (ord.status in ['مرفوض', 'فشل الطلب', 'فشل']) %}<div class="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3"><p class="mb-1 text-xs font-black text-rose-300">سبب الرفض / ملاحظة الإدارة</p><p class="whitespace-pre-wrap break-words text-sm text-white">{{ ord.status_note }}</p></div>{% endif %}{% if ord.delivery_details %}<div class="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3"><p class="mb-2 text-xs font-black text-emerald-300">بيانات التسليم الرقمي</p><pre id="order-delivery-{{ ord.id }}" class="whitespace-pre-wrap break-words text-sm font-bold text-white select-all">{{ ord.delivery_details }}</pre><button type="button" onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent).then(()=>{this.textContent='تم النسخ ✓'}).catch(()=>{this.textContent='حدد البيانات وانسخها'})" class="mt-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white">نسخ البيانات</button></div>{% elif ord.service and ord.service.service_type == 'digital_no_fields' and ord.status not in ['مكتمل','فشل الطلب','مرفوض'] %}<p class="mt-3 text-xs text-amber-300">يجري تجهيز بيانات التسليم تلقائياً. ستظهر هنا فور استلامها من المزوّد.</p>{% endif %}{% if ord.status == 'مكتمل' and not ord.review %}<form action="/order/{{ ord.id }}/review" method="post" class="mt-3 border-t border-gray-800 pt-3 space-y-2"><label class="block text-xs text-gray-300">قيّم تجربتك</label><select name="rating" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-2 text-xs text-white"><option value="5">5 - ممتاز</option><option value="4">4 - جيد جداً</option><option value="3">3 - جيد</option><option value="2">2 - مقبول</option><option value="1">1 - سيئ</option></select><input name="comment" maxlength="500" placeholder="تعليق اختياري" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-2 text-xs text-white"><button class="rounded-xl bg-cyan-600 px-4 py-2 text-xs font-bold text-white">إرسال التقييم</button></form>{% endif %}</article>{% else %}<div class="rounded-2xl border border-gray-800 bg-gray-900 p-8 text-center"><p class="text-sm font-bold text-white">لا توجد طلبات حتى الآن</p><a href="/accounts" class="mt-3 inline-block text-xs text-cyan-400">تصفح المتجر</a></div>{% endfor %}</div><script>
+{% extends "page_base.html" %}
+{% block title %}طلباتي{% endblock %}
+{% block content %}
+<style>
+.yn-orders-page{max-width:900px;margin:0 auto;padding:24px 14px 42px;color:#f8fafc}
+.yn-orders-hero{position:relative;overflow:hidden;border:1px solid rgba(96,165,250,.22);border-radius:24px;padding:20px;background:linear-gradient(125deg,#142b49 0%,#101c32 55%,#111827 100%);box-shadow:0 16px 40px rgba(0,0,0,.2)}
+.yn-orders-hero:after{content:"";position:absolute;width:180px;height:180px;left:-65px;top:-95px;border-radius:50%;background:rgba(34,211,238,.10);filter:blur(3px);pointer-events:none}
+.yn-orders-kicker{font-size:10px;font-weight:900;letter-spacing:.16em;color:#7dd3fc}
+.yn-orders-title{font-size:clamp(22px,5vw,29px);font-weight:950;line-height:1.25;margin-top:7px}
+.yn-orders-subtitle{font-size:12px;line-height:1.9;color:#b8c7da;margin-top:7px;max-width:620px}
+.yn-order-card{position:relative;overflow:hidden;border:1px solid #263b58;border-radius:20px;background:linear-gradient(145deg,rgba(19,34,56,.98),rgba(13,23,39,.98));padding:16px;box-shadow:0 9px 24px rgba(0,0,0,.16);transition:border-color .2s,transform .2s}
+.yn-order-card:hover{border-color:rgba(56,189,248,.55);transform:translateY(-1px)}
+.yn-order-id{font-size:10px;color:#8ca2bd;font-weight:800;direction:ltr;display:inline-block}
+.yn-order-name{font-size:14px;font-weight:900;line-height:1.6;color:#fff;overflow-wrap:anywhere}
+.yn-order-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+.yn-order-meta-item{border:1px solid rgba(100,116,139,.25);background:rgba(2,8,23,.28);border-radius:12px;padding:8px 10px;font-size:11px;color:#cbd5e1}
+.yn-order-meta-item b{color:#fff;font-weight:900}
+.yn-order-link{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(2,8,23,.25);border:1px solid rgba(100,116,139,.22);font-size:11px;color:#aebed1;overflow-wrap:anywhere;line-height:1.7}
+.yn-order-status{white-space:nowrap;border-radius:999px;padding:7px 11px;font-size:10px;font-weight:900;border:1px solid transparent}
+.yn-order-delivery{border:1px solid rgba(16,185,129,.35);background:linear-gradient(135deg,rgba(6,78,59,.28),rgba(6,30,35,.35));border-radius:16px;padding:13px}
+.yn-order-note{border:1px solid rgba(244,63,94,.3);background:rgba(136,19,55,.14);border-radius:15px;padding:13px}
+.yn-orders-empty{border:1px dashed #38506e;border-radius:22px;background:linear-gradient(145deg,#14243a,#101827);padding:34px 18px;text-align:center}
+.yn-order-review{border-top:1px solid rgba(100,116,139,.22);padding-top:14px;margin-top:14px}
+body.light-theme .yn-orders-hero{background:linear-gradient(125deg,#eaf4ff,#f8fbff);border-color:#cbdff5}
+body.light-theme .yn-orders-title,body.light-theme .yn-order-name{color:#142238}
+body.light-theme .yn-orders-subtitle{color:#52657e}
+body.light-theme .yn-order-card,body.light-theme .yn-orders-empty{background:linear-gradient(145deg,#fff,#f3f7fc);border-color:#d8e3f0;color:#172033}
+body.light-theme .yn-order-meta-item,body.light-theme .yn-order-link{background:#f3f7fc;border-color:#dce5ef;color:#52657e}
+body.light-theme .yn-order-meta-item b{color:#172033}
+@media(min-width:640px){.yn-orders-page{padding:32px 20px 52px}.yn-orders-hero{padding:26px 28px}.yn-order-card{padding:20px}}
+</style>
+<div class="yn-orders-page space-y-5">
+  <header class="yn-orders-hero">
+    <div class="relative z-10 flex items-center gap-3">
+      <div class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-sky-300/20 bg-sky-400/10 text-sky-300">
+        <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10l3 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h2Z"/><path d="M8 3v5h8V3M8 13h8M8 17h5"/></svg>
+      </div>
+      <div><div class="yn-orders-kicker">YNOVA STORE · ORDERS</div><h1 class="yn-orders-title">طلباتي</h1></div>
+    </div>
+    <p class="yn-orders-subtitle relative z-10">تابع تفاصيل مشترياتك وحالة تنفيذ كل طلب، وستظهر بيانات التسليم هنا عند جهوزها.</p>
+  </header>
+  <div class="space-y-4">
+  {% for ord in orders %}
+    <article class="yn-order-card">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0 flex-1">
+          <h2 class="yn-order-name">{{ ord.service_name }}</h2>
+          <span class="yn-order-id">ORDER #{{ ord.id }}</span>
+        </div>
+        <span id="order-status-{{ ord.id }}" class="yn-order-status shrink-0 {% if ord.status == 'مكتمل' %}bg-emerald-500/15 text-emerald-300 border-emerald-400/20{% elif ord.status in ['فشل الطلب', 'مرفوض', 'فشل'] %}bg-rose-500/15 text-rose-300 border-rose-400/20{% else %}bg-amber-500/15 text-amber-300 border-amber-400/20{% endif %}">{{ ord.status }}</span>
+      </div>
+      <div class="yn-order-meta">
+        <div class="yn-order-meta-item">الكمية: <b>{{ ord.quantity }}</b></div>
+        <div class="yn-order-meta-item">التكلفة: <b class="text-cyan-300">${{ ord.total_price|money }}</b></div>
+      </div>
+      <div class="yn-order-link"><span class="font-black text-slate-300">التفاصيل / الرابط:</span><div class="mt-1 break-all">{{ ord.link }}</div></div>
+      {% if ord.status_note and (ord.status in ['مرفوض', 'فشل الطلب', 'فشل']) %}
+      <div id="order-note-{{ ord.id }}" class="yn-order-note mt-3"><p class="mb-1 text-xs font-black text-rose-300">ملاحظة الإدارة / سبب الرفض</p><p class="whitespace-pre-wrap break-words text-sm text-white">{{ ord.status_note }}</p></div>
+      {% endif %}
+      {% if ord.delivery_details %}
+      <div class="yn-order-delivery mt-3"><p class="mb-2 text-xs font-black text-emerald-300">بيانات التسليم الرقمي</p><pre id="order-delivery-{{ ord.id }}" class="whitespace-pre-wrap break-words text-sm font-bold text-white select-all">{{ ord.delivery_details }}</pre><button type="button" onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent).then(()=>{this.textContent='تم النسخ ✓'}).catch(()=>{this.textContent='حدد البيانات وانسخها'})" class="mt-3 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-black text-white transition hover:bg-emerald-500">نسخ بيانات التسليم</button></div>
+      {% elif ord.service and ord.service.service_type == 'digital_no_fields' and ord.status not in ['مكتمل','فشل الطلب','مرفوض'] %}
+      <p class="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-6 text-amber-200">يجري تجهيز بيانات التسليم تلقائياً، وستظهر هنا فور استلامها من المزوّد.</p>
+      {% endif %}
+      {% if ord.status == 'مكتمل' and not ord.review %}
+      <form action="/order/{{ ord.id }}/review" method="post" class="yn-order-review space-y-3">
+        <div><p class="text-sm font-black text-white">كيف كانت تجربتك؟</p><p class="mt-1 text-[11px] text-slate-400">يساعدنا تقييمك على تحسين خدمات المتجر.</p></div>
+        <select name="rating" class="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-white"><option value="5">5 - ممتاز</option><option value="4">4 - جيد جداً</option><option value="3">3 - جيد</option><option value="2">2 - مقبول</option><option value="1">1 - سيئ</option></select>
+        <input name="comment" maxlength="500" placeholder="اكتب تعليقاً اختيارياً" class="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-white">
+        <button class="rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-3 text-xs font-black text-white shadow-lg shadow-cyan-950/30">إرسال التقييم</button>
+      </form>
+      {% endif %}
+    </article>
+  {% else %}
+    <div class="yn-orders-empty"><div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-sky-400/10 text-sky-300"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10l3 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h2Z"/><path d="M8 12h8M8 16h5"/></svg></div><p class="mt-4 text-base font-black text-white">لا توجد طلبات حتى الآن</p><p class="mt-2 text-xs leading-6 text-slate-400">عندما تنفّذ أول عملية شراء، ستجد تفاصيلها وحالتها هنا.</p><a href="/accounts" class="mt-5 inline-flex rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-3 text-xs font-black text-white">تصفح المتجر</a></div>
+  {% endfor %}
+  </div>
+</div>
+<script>
 (function(){
   async function refreshOrderStatuses(){
     try {
@@ -15,4 +93,5 @@
   }
   window.setInterval(refreshOrderStatuses, 45000);
 })();
-</script>{% endblock %}
+</script>
+{% endblock %}

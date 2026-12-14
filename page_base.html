@@ -193,10 +193,24 @@ body.light-theme .yn-home-nav-icon{border-color:#f1f5fa!important}
 .yn-ai-menu svg{color:#67e8f9!important}
 </style>
 <style>
-#novaLoading{position:fixed;inset:0;z-index:9999;background:rgba(5,10,22,.88);backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center}
-#novaLoading.active{display:flex}.nova-loader{width:min(210px,70vw);text-align:center;padding:28px;border:1px solid rgba(96,165,250,.24);border-radius:28px;background:#0f1b31;box-shadow:0 24px 80px rgba(0,0,0,.4)}
-.nova-logo-ring{position:relative;width:54px;height:54px;margin:0 auto 10px;display:grid;place-items:center}.nova-logo-ring:before{content:"";position:absolute;inset:1px;border:2px solid rgba(117,170,255,.20);border-top-color:#75aaff;border-left-color:#38bdf8;border-radius:50%;animation:novaRotate .9s linear infinite}.nova-logo-ring img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;width:34px;height:34px;object-fit:contain;object-position:center;z-index:2;margin:0!important;padding:0!important}
-@keyframes novaRotate{to{transform:rotate(360deg)}}.nova-loader img{width:42px;height:42px;margin:0 auto 12px}
+#novaLoading{position:fixed;inset:0;z-index:9999;background:rgba(3,8,18,.82);backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);display:none;align-items:center;justify-content:center;padding:20px}
+#novaLoading.active{display:flex}
+.nova-loader{width:min(260px,78vw);text-align:center;padding:25px 22px 23px;border:1px solid rgba(59,130,246,.24);border-radius:26px;background:linear-gradient(155deg,rgba(15,27,48,.97),rgba(7,14,27,.98));box-shadow:0 22px 70px rgba(0,0,0,.42),0 0 34px rgba(37,99,235,.10)}
+.nova-logo-ring{position:relative;width:76px;height:76px;margin:0 auto 15px;display:grid;place-items:center;isolation:isolate}
+.nova-logo-ring:before{content:"";position:absolute;inset:2px;border:2px solid rgba(96,165,250,.15);border-top-color:#38bdf8;border-right-color:#2563eb;border-radius:50%;animation:novaRotate 1.05s linear infinite}
+.nova-logo-ring:after{content:"";position:absolute;inset:9px;border:1px solid rgba(56,189,248,.16);border-radius:50%;box-shadow:0 0 18px rgba(37,99,235,.13)}
+.nova-logo-ring img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;width:48px;height:48px;object-fit:contain;object-position:center;z-index:2;margin:0!important;padding:0!important;filter:drop-shadow(0 0 8px rgba(56,189,248,.22))}
+.nova-loader .nova-loading-brand{font-size:17px;line-height:1.25;font-weight:900;letter-spacing:.12em;color:#f8fbff}
+.nova-loader .nova-loading-message{margin-top:8px;font-size:12px;font-weight:700;color:#9fb2cc}
+.nova-loading-dots{display:flex;justify-content:center;gap:5px;margin-top:13px}
+.nova-loading-dots i{width:5px;height:5px;border-radius:50%;background:#38bdf8;animation:novaDot 1s ease-in-out infinite}
+.nova-loading-dots i:nth-child(2){animation-delay:.15s}.nova-loading-dots i:nth-child(3){animation-delay:.3s}
+@keyframes novaDot{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}
+@keyframes novaRotate{to{transform:rotate(360deg)}}
+body.light-theme #novaLoading{background:rgba(235,243,255,.76)}
+body.light-theme .nova-loader{background:linear-gradient(155deg,rgba(255,255,255,.98),rgba(239,246,255,.98));border-color:rgba(37,99,235,.18);box-shadow:0 22px 65px rgba(30,64,175,.16),0 0 28px rgba(37,99,235,.08)}
+body.light-theme .nova-loader .nova-loading-brand{color:#10213d}
+body.light-theme .nova-loader .nova-loading-message{color:#64748b}
 .nova-premium-card{border:1px solid rgba(93,139,218,.22);background:linear-gradient(145deg,rgba(17,29,49,.96),rgba(12,19,34,.98));box-shadow:0 12px 35px rgba(0,0,0,.15)}
 @media(min-width:1024px){
   body > main{width:100%;max-width:1560px;margin-left:auto;margin-right:auto;padding-left:28px;padding-right:28px}
@@ -417,7 +431,7 @@ body.light-theme a:focus-visible,body.light-theme button:focus-visible,body.ligh
 </head>
 <body class="min-h-screen flex flex-col justify-between pb-28 {% if active_store_campaign and active_store_campaign.layout_style == 'full' %}yn-campaign-full{% endif %}" {% if active_store_campaign %}style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }}"{% endif %}>
 <script>document.body.classList.toggle('light-theme', document.documentElement.dataset.initialTheme === 'light');</script>
-<div id="novaLoading" aria-live="polite"><div class="nova-loader"><div class="nova-logo-ring"><img src="/assets/asset_ynova-logo.png" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"></div><div class="text-white text-sm font-black">YNOVA STORE</div><div class="text-slate-400 text-xs mt-2">جاري إتمام العملية...</div></div></div>
+<div id="novaLoading" aria-live="polite" role="status"><div class="nova-loader"><div class="nova-logo-ring"><img src="/assets/asset_ynova-logo.png" alt="شعار YNOVA STORE" width="320" height="320" loading="eager" decoding="async"></div><div class="nova-loading-brand">YNOVA STORE</div><div class="nova-loading-message">جاري إتمام العملية...</div><div class="nova-loading-dots" aria-hidden="true"><i></i><i></i><i></i></div></div></div>
 
 
     <div id="sidebarOverlay" onclick="toggleSidebar()"></div>
@@ -504,9 +518,9 @@ body.light-theme a:focus-visible,body.light-theme button:focus-visible,body.ligh
                 <button onclick="toggleSidebar()" class="text-gray-300 p-2 bg-gray-800 rounded-xl">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
-                <a href="/" class="text-sm font-black text-white flex items-center gap-1.5 min-w-0 shrink" aria-label="YNOVA - ينوفا ستور">
+                <a href="/" class="text-sm font-black text-white flex items-center gap-1.5 min-w-0 shrink" aria-label="YNOVA STORE - ينوفا ستور">
                     <img src="/assets/asset_ynova-logo.png" class="w-8 h-8 md:w-9 md:h-9 shrink-0 object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async">
-                    <span class="yn-header-brand-name">YNOVA</span>
+                    <span class="yn-header-brand-name">YNOVA STORE</span>
                     {% if current_user and current_user.is_verified %}
                     <svg class="w-4 h-4 text-cyan-400" fill="currentColor" viewBox="0 0 20 20"><path d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.25a.75.75 0 00-1.14-.976l-3.36 3.92-1.74-1.74a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.12-.08l4-4.5z"/></svg>
                     {% endif %}
@@ -783,4 +797,37 @@ body.light-theme main .product-validation,body.light-theme main #productValidati
 /* Avoid leftover dark translucent utility backgrounds on light pages */
 body.light-theme main [class*="bg-black/"],body.light-theme main [class*="bg-gray-900/"],body.light-theme main [class*="bg-gray-950/"],body.light-theme main [class*="bg-slate-900/"],body.light-theme main [class*="bg-slate-950/"]{background:#fff!important;background-image:none!important;color:#172033!important}
 body.light-theme main button[class*="bg-gray-"],body.light-theme main a[class*="bg-gray-"],body.light-theme main button[class*="bg-slate-"],body.light-theme main a[class*="bg-slate-"],body.light-theme main button[class*="bg-zinc-"],body.light-theme main a[class*="bg-zinc-"]{background:#eaf2ff!important;color:#173b80!important;border-color:#bfd2ef!important}
+
+/* YNOVA STORE final identity: deep black-navy + electric blue, with a clean daylight mode */
+:root{
+ --yn-blue:#1677ff;--yn-blue-hover:#0f62d6;--yn-blue-soft:#8dbbff;
+ --yn-bg:#080c15;--yn-panel:#101827;--yn-panel-2:#142136;--yn-border:#263a59;
+ --yn-text:#f3f7ff;--yn-muted:#9aaac1;
+}
+html:not(.light-theme-pending){color-scheme:dark}
+body:not(.light-theme){background:#080c15!important;color:#f3f7ff!important}
+body:not(.light-theme) header,body:not(.light-theme) nav.fixed{background:rgba(8,12,21,.96)!important;border-color:#1d2b42!important}
+body:not(.light-theme) #sidebarMenu{background:#070b13!important;border-color:#1d2b42!important}
+body:not(.light-theme) main [class*="bg-gray-950"],body:not(.light-theme) main [class*="bg-gray-900"],
+body:not(.light-theme) main [class*="bg-slate-950"],body:not(.light-theme) main [class*="bg-slate-900"]{background-color:#101827!important}
+body:not(.light-theme) main [class*="border-gray-8"],body:not(.light-theme) main [class*="border-gray-7"],
+body:not(.light-theme) main [class*="border-slate-8"],body:not(.light-theme) main [class*="border-slate-7"]{border-color:#263a59!important}
+body:not(.light-theme) button[class*="bg-blue-"],body:not(.light-theme) a[class*="bg-blue-"],
+body:not(.light-theme) button[class*="bg-cyan-"],body:not(.light-theme) a[class*="bg-cyan-"]{background:#1677ff!important;color:#fff!important}
+body:not(.light-theme) .yn-header-brand-name{color:#f7faff!important;font-weight:900;letter-spacing:.035em}
+body:not(.light-theme) .owj-category-card,body:not(.light-theme) .owj-subcategory-card{background:#101827!important;border-color:#263a59!important}
+body:not(.light-theme) .owj-category-card:hover,body:not(.light-theme) .owj-subcategory-card:hover{border-color:#398cff!important;box-shadow:0 8px 24px rgba(22,119,255,.14)!important}
+body.light-theme{
+ --yn-blue:#1769e8!important;--yn-blue-hover:#1055c4!important;--yn-blue-soft:#397ee8!important;
+ --yn-bg:#f4f7fc!important;--yn-panel:#ffffff!important;--yn-panel-2:#edf3fc!important;
+ --yn-border:#d8e2f0!important;--yn-text:#17243a!important;--yn-muted:#64748b!important;
+ background:#f4f7fc!important;color:#17243a!important;color-scheme:light;
+}
+body.light-theme header,body.light-theme nav.fixed{background:rgba(255,255,255,.97)!important;border-color:#d8e2f0!important}
+body.light-theme .yn-header-brand-name{color:#17243a!important;font-weight:900;letter-spacing:.035em}
+body.light-theme #sidebarMenu{background:#fff!important;border-color:#d8e2f0!important}
+body.light-theme main .owj-category-card,body.light-theme main .owj-subcategory-card{background:#fff!important;border-color:#d8e2f0!important;box-shadow:0 5px 18px rgba(23,55,105,.07)!important}
+body.light-theme main .owj-category-card:hover,body.light-theme main .owj-subcategory-card:hover{border-color:#8db8f5!important;box-shadow:0 8px 22px rgba(23,105,232,.11)!important}
+body.light-theme main input,body.light-theme main textarea,body.light-theme main select{border-color:#cbd9ec!important}
+@media(max-width:480px){.yn-header-brand-name{font-size:12px!important;white-space:nowrap}}
 </style>

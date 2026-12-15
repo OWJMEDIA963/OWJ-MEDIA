@@ -2061,6 +2061,7 @@ def create_store_partner():
     phone = (request.form.get('phone') or '').strip()
     contact_url = (request.form.get('contact_url') or '').strip()
     description = (request.form.get('description') or '').strip()
+    sort_order = request.form.get('sort_order', type=int) or 0
     if not name:
         flash('أدخل اسم العميل المميز.', 'error')
         return redirect(url_for('admin') + '#partners-center')
@@ -2076,11 +2077,43 @@ def create_store_partner():
         flash(str(exc), 'error')
         return redirect(url_for('admin') + '#partners-center')
     partner = StorePartner(name=name, logo_url=logo_url, phone=phone,
-                           contact_url=contact_url, description=description)
+                           contact_url=contact_url, description=description, sort_order=sort_order)
     db.session.add(partner)
     db.session.commit()
     flash('تمت إضافة العميل المميز.', 'success')
     return redirect(url_for('admin') + '#partners-center')
+
+@app.route('/admin/partners/<int:partner_id>/update', methods=['POST'])
+@admin_required
+def update_store_partner(partner_id):
+    partner = db.session.get(StorePartner, partner_id)
+    if not partner:
+        flash('العميل المميز غير موجود.', 'error')
+        return redirect(url_for('admin') + '#partners-center')
+    name = (request.form.get('name') or '').strip()
+    contact_url = (request.form.get('contact_url') or '').strip()
+    if not name:
+        flash('أدخل اسم العميل المميز.', 'error')
+        return redirect(url_for('admin') + '#partners-center')
+    if contact_url and not contact_url.startswith(('https://', 'http://', 'tel:')):
+        flash('رابط التواصل يجب أن يبدأ بـ https:// أو http:// أو tel:.', 'error')
+        return redirect(url_for('admin') + '#partners-center')
+    try:
+        uploaded_logo = save_uploaded_image('logo')
+    except ValueError as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('admin') + '#partners-center')
+    partner.name = name[:160]
+    partner.phone = (request.form.get('phone') or '').strip()[:60]
+    partner.contact_url = contact_url[:500]
+    partner.description = (request.form.get('description') or '').strip()[:500]
+    partner.sort_order = request.form.get('sort_order', type=int) or 0
+    if uploaded_logo:
+        partner.logo_url = uploaded_logo
+    db.session.commit()
+    flash('تم تحديث بيانات العميل المميز.', 'success')
+    return redirect(url_for('admin') + '#partners-center')
+
 
 @app.route('/admin/partners/<int:partner_id>/delete', methods=['POST'])
 @admin_required
@@ -2845,7 +2878,7 @@ def admin():
     all_categories = Category.query.all()
     ordered_categories = sorted(all_categories, key=lambda item: (0 if item.parent_id is None else item.parent_id, item.sort_order or 0, item.id))
     links = SocialLink.query.all()
-    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config(), maintenance_enabled=(get_site_setting('maintenance_mode', '0') == '1'), featured_service_ids=set(json.loads(get_site_setting('featured_service_ids', '[]') or '[]')) if get_site_setting('featured_service_ids', '[]') else set())
+    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config(), maintenance_enabled=(get_site_setting('maintenance_mode', '0') == '1'), partners=StorePartner.query.order_by(StorePartner.sort_order.asc(), StorePartner.id.desc()).all(), featured_service_ids=set(json.loads(get_site_setting('featured_service_ids', '[]') or '[]')) if get_site_setting('featured_service_ids', '[]') else set())
 
 
 @app.route('/admin/orders/status')

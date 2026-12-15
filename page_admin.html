@@ -81,24 +81,35 @@
   <section id="partners-center" class="rounded-2xl border border-amber-400/25 bg-gray-900 p-4 space-y-3">
   <div>
     <h2 class="text-sm font-black text-amber-300">⭐ العملاء المميزون</h2>
-    <p class="mt-1 text-xs leading-5 text-gray-400">أضف العملاء الذين تختارهم أنت. يمكنك إضافة العميل أو حذفه في أي وقت، وسيظهر للزوار ضمن صفحة العملاء المميزين.</p>
+    <p class="mt-1 text-xs leading-5 text-gray-400">أضف العملاء وعدّل أسماءهم وصورهم وروابطهم ورتّب ظهورهم أو احذفهم. التغييرات تظهر مباشرة في صفحة العملاء المميزين.</p>
   </div>
   <form method="post" action="/admin/partners/create" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-gray-800 bg-gray-950 p-3">
     <input name="name" required maxlength="160" placeholder="اسم العميل المميز" class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
-    <input name="phone" maxlength="60" placeholder="رقم التواصل" class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
+    <input name="phone" maxlength="60" placeholder="رقم التواصل (اختياري)" class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
     <input name="contact_url" maxlength="500" placeholder="رابط الموقع أو صفحة العميل (اختياري)" class="sm:col-span-2 rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
-    <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" required class="sm:col-span-2 w-full rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-gray-300">
+    <input name="sort_order" type="number" value="0" placeholder="ترتيب الظهور (الأصغر أولاً)" class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
+    <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" required class="w-full rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-gray-300">
     <textarea name="description" maxlength="500" rows="2" placeholder="وصف مختصر (اختياري)" class="sm:col-span-2 rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white"></textarea>
     <button class="sm:col-span-2 rounded-xl bg-amber-400 p-3 text-xs font-black text-gray-950">إضافة العميل المميز</button>
   </form>
-  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
     {% for partner in partners %}
-    <div class="rounded-xl border border-gray-800 bg-gray-950 p-3 text-center">
-      <img src="{{ partner.logo_url }}" alt="{{ partner.name }}" class="mx-auto mb-2 h-16 w-16 rounded-xl object-contain">
-      <p class="text-xs font-bold text-white">{{ partner.name }}</p>
-      <p class="mt-1 text-[10px] text-gray-400">{{ partner.phone }}</p>
-      <form method="post" action="/admin/partners/{{ partner.id }}/delete" onsubmit="return confirm('حذف هذا العميل المميز؟')">
-        <button class="mt-2 rounded-lg border border-red-500/30 px-3 py-1.5 text-[10px] text-red-300">حذف</button>
+    <div class="rounded-xl border border-gray-800 bg-gray-950 p-3">
+      <div class="mb-3 flex items-center gap-3">
+        <img src="{{ partner.logo_url }}" alt="{{ partner.name }}" class="h-16 w-16 shrink-0 rounded-xl border border-gray-700 bg-gray-900 object-contain p-1">
+        <div class="min-w-0"><p class="text-sm font-black text-white">{{ partner.name }}</p><p class="mt-1 text-[10px] text-gray-400">الترتيب الحالي: {{ partner.sort_order }}</p></div>
+      </div>
+      <form method="post" action="/admin/partners/{{ partner.id }}/update" enctype="multipart/form-data" class="grid grid-cols-1 gap-2">
+        <input name="name" required maxlength="160" value="{{ partner.name }}" placeholder="اسم العميل" class="rounded-lg border border-gray-700 bg-gray-900 p-2.5 text-xs text-white">
+        <input name="phone" maxlength="60" value="{{ partner.phone }}" placeholder="رقم التواصل" class="rounded-lg border border-gray-700 bg-gray-900 p-2.5 text-xs text-white">
+        <input name="contact_url" maxlength="500" value="{{ partner.contact_url }}" placeholder="الرابط" class="rounded-lg border border-gray-700 bg-gray-900 p-2.5 text-xs text-white">
+        <input name="sort_order" type="number" value="{{ partner.sort_order }}" placeholder="ترتيب الظهور" class="rounded-lg border border-gray-700 bg-gray-900 p-2.5 text-xs text-white">
+        <textarea name="description" maxlength="500" rows="2" placeholder="الوصف" class="rounded-lg border border-gray-700 bg-gray-900 p-2.5 text-xs text-white">{{ partner.description }}</textarea>
+        <label class="text-[10px] text-gray-400">تغيير الصورة (اتركه فارغاً للإبقاء على الحالية)<input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 p-2 text-xs text-gray-300"></label>
+        <button class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-black text-white">حفظ التعديلات</button>
+      </form>
+      <form method="post" action="/admin/partners/{{ partner.id }}/delete" onsubmit="return confirm('حذف هذا العميل المميز نهائياً؟')">
+        <button class="mt-2 w-full rounded-lg border border-red-500/30 px-3 py-2 text-xs font-bold text-red-300">حذف العميل</button>
       </form>
     </div>
     {% else %}
@@ -790,6 +801,7 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
  const remaining=children.filter(el=>el!==backup&&!taken.has(el)&&el.isConnected);
  if(remaining.length){const box=document.createElement('details');box.className='yn-admin-group';const sum=document.createElement('summary');sum.innerHTML='<span class="yn-group-icon">🧰</span><span>إدارة وأدوات إضافية<small class="yn-group-meta">بقية الوظائف الإدارية الموجودة في النظام</small></span>';const content=document.createElement('div');content.className='yn-group-content';box.append(sum,content);remaining.forEach(el=>content.appendChild(el));shell.append(box);}
  root.insertBefore(shell,root.children[1]||null);
+ document.body.classList.remove('ynova-admin-boot');
  // Enhance the maintenance panel if it exists in this template/version.
  root.querySelectorAll('section,article,div').forEach(el=>{if(el.children.length>12)return;const text=(el.innerText||'').trim();if(text.includes('وضع الصيانة')&&text.length<1800)el.classList.add('yn-maintenance-motion');});
 })();

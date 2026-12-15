@@ -41,6 +41,8 @@
       })();
     </script>
     <style>html.light-theme-pending body{background:#f5f7fb!important;color:#172033!important}</style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
     <style>
@@ -428,6 +430,82 @@ body.light-theme .owj-toast.info{background:#eff6ff!important;border-color:#93c5
 body.light-theme .owj-toast button{color:inherit!important}
 body.light-theme a:focus-visible,body.light-theme button:focus-visible,body.light-theme input:focus-visible,body.light-theme select:focus-visible,body.light-theme textarea:focus-visible{outline:3px solid #facc15!important;outline-offset:2px}
 </style>
+<style id="ynova-final-light-contrast-fix">
+/* Final requested light theme polish: remove translucent charcoal surfaces and improve wallet contrast */
+body.light-theme header a[href="/deposit"]{background:#eaf2ff!important;color:#173b80!important;border:1px solid #b9d0f2!important;box-shadow:0 3px 10px rgba(37,99,235,.08)!important}
+body.light-theme header a[href="/deposit"] span,body.light-theme header a[href="/deposit"] svg{color:#173b80!important}
+body.light-theme main .product-panel{background:#fff!important;color:#172033!important;border-color:#d5e0ef!important;box-shadow:0 10px 28px rgba(20,50,90,.08)!important}
+body.light-theme main .product-hero{background:#fff!important;color:#172033!important}
+body.light-theme main .product-name{color:#111827!important}
+body.light-theme main .product-description,body.light-theme main .product-meta,body.light-theme main .product-extra{background:#fff!important;color:#1f2937!important;border-color:#e2e8f0!important}
+body.light-theme main .product-meta b,body.light-theme main .product-extra summary{color:#111827!important}
+body.light-theme main .product-form{background:#fff!important;background-image:none!important;color:#111827!important;border-top:1px solid #e5eaf2!important}
+body.light-theme main .product-field{background:#f8fbff!important;background-image:none!important;border:1px solid #d9e4f2!important;color:#111827!important}
+body.light-theme main .product-label{color:#111827!important}
+body.light-theme main .product-field-number{background:#e6efff!important;color:#2457d6!important}
+body.light-theme main .product-input{background:#fff!important;color:#111827!important;border:1px solid #b8c9df!important;box-shadow:none!important}
+body.light-theme main .product-input::placeholder{color:#6b7280!important}
+body.light-theme main .product-price-box{background:#f8fbff!important;background-image:none!important;border:1px solid #d5e2f2!important;color:#111827!important}
+body.light-theme main .product-price-row span,body.light-theme main .product-price-row b{color:#27364d!important}
+body.light-theme main .product-total{border-color:#d7e2ef!important;color:#111827!important}
+body.light-theme main .product-total strong{color:#087f8c!important}
+body.light-theme main .product-submit{background:linear-gradient(135deg,#f6cf55,#f4b927)!important;color:#172033!important;border:1px solid #dfad1e!important}
+body.light-theme main .product-validation,body.light-theme main #productValidation{background:#fff1f2!important;color:#991b1b!important;border-color:#fecdd3!important}
+/* Avoid leftover dark translucent utility backgrounds on light pages */
+body.light-theme main [class*="bg-black/"],body.light-theme main [class*="bg-gray-900/"],body.light-theme main [class*="bg-gray-950/"],body.light-theme main [class*="bg-slate-900/"],body.light-theme main [class*="bg-slate-950/"]{background:#fff!important;background-image:none!important;color:#172033!important}
+body.light-theme main button[class*="bg-gray-"],body.light-theme main a[class*="bg-gray-"],body.light-theme main button[class*="bg-slate-"],body.light-theme main a[class*="bg-slate-"],body.light-theme main button[class*="bg-zinc-"],body.light-theme main a[class*="bg-zinc-"]{background:#eaf2ff!important;color:#173b80!important;border-color:#bfd2ef!important}
+
+/* YNOVA STORE final identity: deep black-navy + electric blue, with a clean daylight mode */
+:root{
+ --yn-blue:#1677ff;--yn-blue-hover:#0f62d6;--yn-blue-soft:#8dbbff;
+ --yn-bg:#080c15;--yn-panel:#101827;--yn-panel-2:#142136;--yn-border:#263a59;
+ --yn-text:#f3f7ff;--yn-muted:#9aaac1;
+}
+html:not(.light-theme-pending){color-scheme:dark}
+body:not(.light-theme){background:#080c15!important;color:#f3f7ff!important}
+body:not(.light-theme) header,body:not(.light-theme) nav.fixed{background:rgba(8,12,21,.96)!important;border-color:#1d2b42!important}
+body:not(.light-theme) #sidebarMenu{background:#070b13!important;border-color:#1d2b42!important}
+body:not(.light-theme) main [class*="bg-gray-950"],body:not(.light-theme) main [class*="bg-gray-900"],
+body:not(.light-theme) main [class*="bg-slate-950"],body:not(.light-theme) main [class*="bg-slate-900"]{background-color:#101827!important}
+body:not(.light-theme) main [class*="border-gray-8"],body:not(.light-theme) main [class*="border-gray-7"],
+body:not(.light-theme) main [class*="border-slate-8"],body:not(.light-theme) main [class*="border-slate-7"]{border-color:#263a59!important}
+body:not(.light-theme) button[class*="bg-blue-"],body:not(.light-theme) a[class*="bg-blue-"],
+body:not(.light-theme) button[class*="bg-cyan-"],body:not(.light-theme) a[class*="bg-cyan-"]{background:#1677ff!important;color:#fff!important}
+body:not(.light-theme) .yn-header-brand-name{color:#f7faff!important;font-weight:900;letter-spacing:.035em}
+body:not(.light-theme) .owj-category-card,body:not(.light-theme) .owj-subcategory-card{background:#101827!important;border-color:#263a59!important}
+body:not(.light-theme) .owj-category-card:hover,body:not(.light-theme) .owj-subcategory-card:hover{border-color:#398cff!important;box-shadow:0 8px 24px rgba(22,119,255,.14)!important}
+body.light-theme{
+ --yn-blue:#1769e8!important;--yn-blue-hover:#1055c4!important;--yn-blue-soft:#397ee8!important;
+ --yn-bg:#f4f7fc!important;--yn-panel:#ffffff!important;--yn-panel-2:#edf3fc!important;
+ --yn-border:#d8e2f0!important;--yn-text:#17243a!important;--yn-muted:#64748b!important;
+ background:#f4f7fc!important;color:#17243a!important;color-scheme:light;
+}
+body.light-theme header,body.light-theme nav.fixed{background:rgba(255,255,255,.97)!important;border-color:#d8e2f0!important}
+body.light-theme .yn-header-brand-name{color:#17243a!important;font-weight:900;letter-spacing:.035em}
+body.light-theme #sidebarMenu{background:#fff!important;border-color:#d8e2f0!important}
+body.light-theme main .owj-category-card,body.light-theme main .owj-subcategory-card{background:#fff!important;border-color:#d8e2f0!important;box-shadow:0 5px 18px rgba(23,55,105,.07)!important}
+body.light-theme main .owj-category-card:hover,body.light-theme main .owj-subcategory-card:hover{border-color:#8db8f5!important;box-shadow:0 8px 22px rgba(23,105,232,.11)!important}
+body.light-theme main input,body.light-theme main textarea,body.light-theme main select{border-color:#cbd9ec!important}
+@media(max-width:480px){.yn-header-brand-name{font-size:12px!important;white-space:nowrap}}
+</style>
+
+<style id="ynova-performance-lightweight">
+/* Reduce expensive compositing and decorative motion, especially on phones. */
+@media (max-width: 768px) {
+  #ynMobileNav { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  #sidebarMenu, #sidebarOverlay, .owj-toast { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  .yn-campaign-full:before, .yn-campaign-banner:before, .yn-campaign-banner:after,
+  .yn-campaign-banner .yn-campaign-inner, .yn-maintenance-motion,
+  .yn-maintenance-motion:before, .yn-maintenance-motion:after {
+    animation: none !important;
+  }
+  .yn-campaign-banner { box-shadow: 0 5px 14px rgba(0,0,0,.16) !important; }
+  .owj-category-card, .owj-subcategory-card, .owj-service-card { transition: border-color .15s ease, opacity .15s ease !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col justify-between pb-28 {% if active_store_campaign and active_store_campaign.layout_style == 'full' %}yn-campaign-full{% endif %}" {% if active_store_campaign %}style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }}"{% endif %}>
 <script>document.body.classList.toggle('light-theme', document.documentElement.dataset.initialTheme === 'light');</script>
@@ -773,61 +851,4 @@ body.light-theme main button[class*="bg-black"],body.light-theme main a[class*="
 body.light-theme main .text-emerald-300,body.light-theme main .text-cyan-300{color:#087f8c!important}
 </style>
 </body>
-</html><style id="ynova-final-light-contrast-fix">
-/* Final requested light theme polish: remove translucent charcoal surfaces and improve wallet contrast */
-body.light-theme header a[href="/deposit"]{background:#eaf2ff!important;color:#173b80!important;border:1px solid #b9d0f2!important;box-shadow:0 3px 10px rgba(37,99,235,.08)!important}
-body.light-theme header a[href="/deposit"] span,body.light-theme header a[href="/deposit"] svg{color:#173b80!important}
-body.light-theme main .product-panel{background:#fff!important;color:#172033!important;border-color:#d5e0ef!important;box-shadow:0 10px 28px rgba(20,50,90,.08)!important}
-body.light-theme main .product-hero{background:#fff!important;color:#172033!important}
-body.light-theme main .product-name{color:#111827!important}
-body.light-theme main .product-description,body.light-theme main .product-meta,body.light-theme main .product-extra{background:#fff!important;color:#1f2937!important;border-color:#e2e8f0!important}
-body.light-theme main .product-meta b,body.light-theme main .product-extra summary{color:#111827!important}
-body.light-theme main .product-form{background:#fff!important;background-image:none!important;color:#111827!important;border-top:1px solid #e5eaf2!important}
-body.light-theme main .product-field{background:#f8fbff!important;background-image:none!important;border:1px solid #d9e4f2!important;color:#111827!important}
-body.light-theme main .product-label{color:#111827!important}
-body.light-theme main .product-field-number{background:#e6efff!important;color:#2457d6!important}
-body.light-theme main .product-input{background:#fff!important;color:#111827!important;border:1px solid #b8c9df!important;box-shadow:none!important}
-body.light-theme main .product-input::placeholder{color:#6b7280!important}
-body.light-theme main .product-price-box{background:#f8fbff!important;background-image:none!important;border:1px solid #d5e2f2!important;color:#111827!important}
-body.light-theme main .product-price-row span,body.light-theme main .product-price-row b{color:#27364d!important}
-body.light-theme main .product-total{border-color:#d7e2ef!important;color:#111827!important}
-body.light-theme main .product-total strong{color:#087f8c!important}
-body.light-theme main .product-submit{background:linear-gradient(135deg,#f6cf55,#f4b927)!important;color:#172033!important;border:1px solid #dfad1e!important}
-body.light-theme main .product-validation,body.light-theme main #productValidation{background:#fff1f2!important;color:#991b1b!important;border-color:#fecdd3!important}
-/* Avoid leftover dark translucent utility backgrounds on light pages */
-body.light-theme main [class*="bg-black/"],body.light-theme main [class*="bg-gray-900/"],body.light-theme main [class*="bg-gray-950/"],body.light-theme main [class*="bg-slate-900/"],body.light-theme main [class*="bg-slate-950/"]{background:#fff!important;background-image:none!important;color:#172033!important}
-body.light-theme main button[class*="bg-gray-"],body.light-theme main a[class*="bg-gray-"],body.light-theme main button[class*="bg-slate-"],body.light-theme main a[class*="bg-slate-"],body.light-theme main button[class*="bg-zinc-"],body.light-theme main a[class*="bg-zinc-"]{background:#eaf2ff!important;color:#173b80!important;border-color:#bfd2ef!important}
-
-/* YNOVA STORE final identity: deep black-navy + electric blue, with a clean daylight mode */
-:root{
- --yn-blue:#1677ff;--yn-blue-hover:#0f62d6;--yn-blue-soft:#8dbbff;
- --yn-bg:#080c15;--yn-panel:#101827;--yn-panel-2:#142136;--yn-border:#263a59;
- --yn-text:#f3f7ff;--yn-muted:#9aaac1;
-}
-html:not(.light-theme-pending){color-scheme:dark}
-body:not(.light-theme){background:#080c15!important;color:#f3f7ff!important}
-body:not(.light-theme) header,body:not(.light-theme) nav.fixed{background:rgba(8,12,21,.96)!important;border-color:#1d2b42!important}
-body:not(.light-theme) #sidebarMenu{background:#070b13!important;border-color:#1d2b42!important}
-body:not(.light-theme) main [class*="bg-gray-950"],body:not(.light-theme) main [class*="bg-gray-900"],
-body:not(.light-theme) main [class*="bg-slate-950"],body:not(.light-theme) main [class*="bg-slate-900"]{background-color:#101827!important}
-body:not(.light-theme) main [class*="border-gray-8"],body:not(.light-theme) main [class*="border-gray-7"],
-body:not(.light-theme) main [class*="border-slate-8"],body:not(.light-theme) main [class*="border-slate-7"]{border-color:#263a59!important}
-body:not(.light-theme) button[class*="bg-blue-"],body:not(.light-theme) a[class*="bg-blue-"],
-body:not(.light-theme) button[class*="bg-cyan-"],body:not(.light-theme) a[class*="bg-cyan-"]{background:#1677ff!important;color:#fff!important}
-body:not(.light-theme) .yn-header-brand-name{color:#f7faff!important;font-weight:900;letter-spacing:.035em}
-body:not(.light-theme) .owj-category-card,body:not(.light-theme) .owj-subcategory-card{background:#101827!important;border-color:#263a59!important}
-body:not(.light-theme) .owj-category-card:hover,body:not(.light-theme) .owj-subcategory-card:hover{border-color:#398cff!important;box-shadow:0 8px 24px rgba(22,119,255,.14)!important}
-body.light-theme{
- --yn-blue:#1769e8!important;--yn-blue-hover:#1055c4!important;--yn-blue-soft:#397ee8!important;
- --yn-bg:#f4f7fc!important;--yn-panel:#ffffff!important;--yn-panel-2:#edf3fc!important;
- --yn-border:#d8e2f0!important;--yn-text:#17243a!important;--yn-muted:#64748b!important;
- background:#f4f7fc!important;color:#17243a!important;color-scheme:light;
-}
-body.light-theme header,body.light-theme nav.fixed{background:rgba(255,255,255,.97)!important;border-color:#d8e2f0!important}
-body.light-theme .yn-header-brand-name{color:#17243a!important;font-weight:900;letter-spacing:.035em}
-body.light-theme #sidebarMenu{background:#fff!important;border-color:#d8e2f0!important}
-body.light-theme main .owj-category-card,body.light-theme main .owj-subcategory-card{background:#fff!important;border-color:#d8e2f0!important;box-shadow:0 5px 18px rgba(23,55,105,.07)!important}
-body.light-theme main .owj-category-card:hover,body.light-theme main .owj-subcategory-card:hover{border-color:#8db8f5!important;box-shadow:0 8px 22px rgba(23,105,232,.11)!important}
-body.light-theme main input,body.light-theme main textarea,body.light-theme main select{border-color:#cbd9ec!important}
-@media(max-width:480px){.yn-header-brand-name{font-size:12px!important;white-space:nowrap}}
-</style>
+</html>

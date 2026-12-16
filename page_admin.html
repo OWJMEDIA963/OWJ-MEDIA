@@ -513,16 +513,16 @@
     <!-- مزودو SMM API -->
     <section id="smm-api-providers" class="bg-gray-900 border border-gray-800 rounded-3xl p-6 shadow-xl space-y-4">
         <h2 class="text-sm font-black text-white">إعدادات مزوّدي SMM API</h2>
-        <p class="text-xs text-gray-400 leading-6">يدعم 3lwan Store وSyria Market ومزوّدي SMM التقليديين. أدخل عنوان API والتوكن، اختبر الاتصال، ثم استورد المنتجات واربط المنتج المطلوب. المفتاح محفوظ مشفّراً ولا يظهر للزوار.</p>
+        <p class="text-xs text-gray-400 leading-6">يدعم SamaCard و3lwan Store وSyria Market ومزوّدي SMM التقليديين. أدخل عنوان API والتوكن، اختبر الاتصال، ثم استورد المنتجات واربط المنتج المطلوب. المفتاح محفوظ مشفّراً ولا يظهر للزوار.</p>
         <form action="/admin/add_smm_provider" method="POST" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input name="provider_name" required placeholder="اسم المزوّد (مثلاً: سوريا ماركت)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
-            <select name="api_protocol" id="smmApiProtocol" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="alwan_store">3lwan Store API</option><option value="serva">Serva Digital API</option><option value="syria_market">Syria Market REST API</option><option value="legacy">SMM / PerfectPanel التقليدي</option></select>
-            <input name="api_url" id="smmApiUrl" type="url" placeholder="https://3lwan-store.com" value="https://3lwan-store.com" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
+            <select name="api_protocol" id="smmApiProtocol" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="samacard">SamaCard API</option><option value="alwan_store">3lwan Store API</option><option value="serva">Serva Digital API</option><option value="syria_market">Syria Market REST API</option><option value="legacy">SMM / PerfectPanel التقليدي</option></select>
+            <input name="api_url" id="smmApiUrl" type="url" placeholder="https://api.samacard.com" value="https://api.samacard.com" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
             <input name="test_api_key" type="password" autocomplete="new-password" placeholder="مفتاح التجربة (اختياري)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><input name="live_api_key" type="password" required autocomplete="new-password" placeholder="المفتاح الفعلي (Live)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white">
             <button class="sm:col-span-2 bg-cyan-500 text-gray-950 font-black py-3 rounded-xl text-xs">حفظ مزوّد API</button>
         </form>
         <script>
-        (function(){const p=document.getElementById('smmApiProtocol'),u=document.getElementById('smmApiUrl');if(p&&u){p.addEventListener('change',()=>{u.value=p.value==='syria_market'?'https://api.syrimarket.com/client/api/v1':(p.value==='alwan_store'?'https://3lwan-store.com':'');u.placeholder=p.value==='syria_market'?'https://api.syrimarket.com/client/api/v1':(p.value==='alwan_store'?'https://3lwan-store.com':'رابط API الكامل للمزوّد التقليدي');u.required=true;});}})();
+        (function(){const p=document.getElementById('smmApiProtocol'),u=document.getElementById('smmApiUrl');if(p&&u){const defaults={samacard:'https://api.samacard.com',syria_market:'https://api.syrimarket.com/client/api/v1',alwan_store:'https://3lwan-store.com'};p.addEventListener('change',()=>{u.value=defaults[p.value]||'';u.placeholder=defaults[p.value]||'رابط API الكامل للمزوّد التقليدي';u.required=true;});}})();
         </script>
         {% if smm_providers %}
         <div class="space-y-2">

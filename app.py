@@ -300,7 +300,7 @@ class SMMProvider(db.Model):
     api_key = db.Column(db.Text, nullable=False)  # encrypted live key (legacy field)
     test_api_key = db.Column(db.Text, default='')
     live_api_key = db.Column(db.Text, default='')
-    api_protocol = db.Column(db.String(30), default='legacy')  # legacy, syria_market, alwan_store
+    api_protocol = db.Column(db.String(30), default='legacy')  # legacy, syria_market, alwan_store, samacard
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -1540,7 +1540,14 @@ def public_api_create_order():
         if not provider or not service.api_service_id:
             return jsonify(success=False, error='provider_not_configured', message='الخدمة غير مربوطة بمزوّد بشكل صحيح.'), 409
         try:
-            if provider.api_protocol == 'alwan_store':
+            if provider.api_protocol == 'samacard':
+                result = samacard_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params',
+                    {'qty': int(quantity), 'playerId': link, 'order_uuid': str(uuid.uuid4())}, timeout=35)
+                body = result.get('data', result) if isinstance(result, dict) else {}
+                remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
+                if isinstance(body, dict) and str(body.get('status', '')).lower() in ('reject', 'failed', 'error'):
+                    raise ValueError('SamaCard رفض الطلب.')
+            elif provider.api_protocol == 'alwan_store':
                 result = alwan_store_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params/',
                     {'qty': int(quantity), 'playerId': link, 'order_uuid': str(uuid.uuid4())}, timeout=35)
                 body = result.get('data', result) if isinstance(result, dict) else {}
@@ -1696,6 +1703,10 @@ def refresh_api_order_status(order):
             payload = payload.get(str(order.provider_order_id), payload) if isinstance(payload, dict) else {}
             if isinstance(payload, dict) and payload.get('delivery'):
                 order.delivery_details = str(payload.get('delivery'))[:10000]
+        elif provider.api_protocol == 'samacard':
+            checked = samacard_request(provider, 'GET', 'client/api/check', params={'orders': json.dumps([str(order.provider_order_id)]), 'uuid': 1}, timeout=10)
+            rows = checked.get('data', checked) if isinstance(checked, dict) else checked
+            payload = rows[0] if isinstance(rows, list) and rows else (rows if isinstance(rows, dict) else {})
         elif provider.api_protocol == 'alwan_store':
             checked = alwan_store_request(provider, 'GET', 'client/api/check/', params={'orders': json.dumps([str(order.provider_order_id)])}, timeout=8)
             rows = checked.get('data', checked) if isinstance(checked, dict) else checked
@@ -1944,6 +1955,16 @@ def place_order(service_id):
                 remote_id = api_result.get('order') if isinstance(api_result, dict) else None
                 if isinstance(api_result, dict) and api_result.get('test'):
                     raise ValueError('تم استخدام مفتاح التجربة؛ لا يمكن اعتماد طلب حقيقي.')
+            elif provider.api_protocol == 'samacard':
+                sama_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
+                if link:
+                    sama_payload['playerId'] = link
+                api_result = samacard_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params',
+                    sama_payload, timeout=40)
+                body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
+                remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
+                if isinstance(body, dict) and str(body.get('status', '')).lower() in ('reject', 'failed', 'error'):
+                    raise ValueError('SamaCard رفض الطلب.')
             elif provider.api_protocol == 'alwan_store':
                 alwan_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
                 if link:
@@ -3306,6 +3327,34 @@ def syria_market_request(provider, method, path, payload=None, timeout=25):
     return data
 
 
+def samacard_request(provider, method, path, payload=None, params=None, timeout=25):
+    """Call SamaCard client API; token is kept server-side and sent in api-token header."""
+    base = (provider.api_url or 'https://api.samacard.com').rstrip('/')
+    token = reveal_api_key(provider.api_key)
+    response = requests.request(method.upper(), base + '/' + path.lstrip('/'),
+        headers={'api-token': token, 'Accept': 'application/json',
+                 'Content-Type': 'application/json'},
+        json=payload if method.upper() in ('POST', 'PUT', 'PATCH') else None,
+        params=params, timeout=timeout)
+    response.raise_for_status()
+    try:
+        data = response.json()
+    except ValueError:
+        raise ValueError('استجابة SamaCard ليست JSON صالحاً.')
+    if isinstance(data, dict):
+        status = str(data.get('status', '')).lower()
+        if data.get('success') is False or data.get('error') or status in ('error', 'failed'):
+            raise ValueError(str(data.get('message') or data.get('error') or 'رفض SamaCard الطلب'))
+        try:
+            code = int(data.get('code'))
+        except (TypeError, ValueError):
+            code = None
+        if code in (100, 105, 106, 107, 108, 109, 110, 111, 112, 120, 121, 122, 123, 130):
+            labels = {100:'الرصيد غير كافٍ',105:'الكمية غير متوفرة',106:'الكمية غير مسموحة',107:'معرّف اللاعب محظور',108:'مطلوب تحقق بخطوتين',109:'المنتج محذوف أو غير موجود',110:'المنتج غير متاح الآن',111:'أعد المحاولة لاحقاً',112:'الكمية صغيرة جداً',120:'مفتاح API مطلوب',121:'مفتاح API خاطئ',122:'استخدام API غير مسموح',123:'عنوان IP غير مسموح',130:'الموقع تحت الصيانة'}
+            raise ValueError(f"{labels.get(code, 'خطأ SamaCard')} ({code})")
+    return data
+
+
 def alwan_store_request(provider, method, path, payload=None, params=None, timeout=25):
     """Call 3lwan Store API. The API token is sent only from the server."""
     base = (provider.api_url or 'https://3lwan-store.com').rstrip('/')
@@ -3380,6 +3429,8 @@ def add_smm_provider():
         api_url = 'https://api.syrimarket.com/client/api/v1'
     if protocol == 'alwan_store' and not api_url:
         api_url = 'https://3lwan-store.com'
+    if protocol == 'samacard' and not api_url:
+        api_url = 'https://api.samacard.com'
     if protocol == 'serva' and not api_url:
         api_url = 'https://serva-s.com/api/v1'
     test_key = request.form.get('test_api_key', '').strip()
@@ -3407,6 +3458,12 @@ def test_smm_provider(provider_id):
             profile = serva_api_request(provider, {'action': 'balance'})
             balance = profile.get('balance', 'غير متاح') if isinstance(profile, dict) else 'غير متاح'
             currency = profile.get('currency', 'USD') if isinstance(profile, dict) else 'USD'
+        elif provider.api_protocol == 'samacard':
+            profile = samacard_request(provider, 'GET', 'client/api/profile')
+            while isinstance(profile, dict) and isinstance(profile.get('data'), dict):
+                profile = profile['data']
+            balance = profile.get('balance', profile.get('wallet_balance', 'غير متاح')) if isinstance(profile, dict) else 'غير متاح'
+            currency = profile.get('currency', 'USD') if isinstance(profile, dict) else 'USD'
         elif provider.api_protocol == 'alwan_store':
             profile = alwan_store_request(provider, 'GET', 'client/api/profile/')
             while isinstance(profile, dict) and isinstance(profile.get('data'), dict):
@@ -3428,7 +3485,10 @@ def test_smm_provider(provider_id):
 def fetch_smm_services(provider_id):
     provider = SMMProvider.query.get_or_404(provider_id)
     try:
-        if provider.api_protocol == 'alwan_store':
+        if provider.api_protocol == 'samacard':
+            data = samacard_request(provider, 'GET', 'client/api/products')
+            items = unwrap_api_list(data, 'products', 'items', 'data')
+        elif provider.api_protocol == 'alwan_store':
             data = alwan_store_request(provider, 'GET', 'client/api/products/')
             items = unwrap_api_list(data, 'products', 'items', 'data')
         elif provider.api_protocol == 'syria_market':
@@ -3470,7 +3530,7 @@ def fetch_smm_services(provider_id):
             except (TypeError,ValueError): minimum,maximum=1,10000
             db.session.add(SMMCatalogService(provider_id=provider.id, service_code=str(code),
                 name=str(item.get('name') or item.get('title') or code),
-                category_name=str(item.get('category_name') or item.get('category') or ''),
+                category_name=str(item.get('category_name') or item.get('category') or item.get('categoryName') or ''),
                 rate=rate, min_quantity=minimum, max_quantity=maximum))
             imported_count += 1
         if not imported_count: raise ValueError('لم تتضمن الاستجابة معرّفات منتجات صالحة.')

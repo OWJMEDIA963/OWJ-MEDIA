@@ -756,6 +756,7 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
   const nodes=[];
   g.keys.forEach(k=>{const el=findNode(k);if(el&&!taken.has(el)){nodes.push(el);taken.add(el);}});
   children.forEach(el=>{if(el===backup||taken.has(el)||!el.isConnected)return;if(matches(el,g.tests)){nodes.push(el);taken.add(el);}});
+  if(!nodes.length){box.remove();return;}
   nodes.forEach(el=>content.appendChild(el));
  });
  root.insertBefore(shell,root.children[1]||null);

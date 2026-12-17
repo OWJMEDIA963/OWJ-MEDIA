@@ -1,22 +1,33 @@
 {% extends "page_base.html" %}
-{% block title %}لوحة التحكم الإدارية{% endblock %}
+{% block title %}لوحة التحكم الإدارية | YNOVA STORE{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-4xl px-4 py-6" dir="rtl">
-  <section class="rounded-3xl border border-slate-700 bg-slate-900/95 p-4 sm:p-6 shadow-xl">
-    <h1 class="mb-4 text-xl font-black text-sky-300">لوحة التحكم الإدارية</h1>
-    <div class="grid grid-cols-2 gap-3">
-      <a href="/admin/orders" class="rounded-2xl bg-blue-600 px-3 py-4 text-center text-sm font-black text-white">📦 الطلبات والأرشيف</a>
-      <a href="/admin/accounts" class="rounded-2xl bg-slate-800 px-3 py-4 text-center text-sm font-black text-white">👥 إدارة الحسابات</a>
-      <a href="/admin/digital-accounts" class="rounded-2xl bg-slate-800 px-3 py-4 text-center text-sm font-black text-white">🎮 الحسابات الرقمية</a>
-      <a href="/admin/analytics" class="rounded-2xl bg-slate-800 px-3 py-4 text-center text-sm font-black text-white">📊 الإحصائيات</a>
-      <a href="/admin/support" class="rounded-2xl bg-slate-800 px-3 py-4 text-center text-sm font-black text-white">🎧 الدعم الفني</a>
-      <a href="/admin/requests-extra" class="rounded-2xl bg-slate-800 px-3 py-4 text-center text-sm font-black text-white">🧾 الطلبات الإضافية</a>
-      <a href="/admin/social-rewards" class="rounded-2xl bg-slate-800 px-3 py-4 text-center text-sm font-black text-white">🎁 المكافآت</a>
-      <a href="/admin/catalog/manage" class="rounded-2xl bg-indigo-600 px-3 py-4 text-center text-sm font-black text-white">🔌 API وإضافة المنتجات</a>
-      <a href="/admin/catalog/categories" class="rounded-2xl border border-emerald-500/40 bg-slate-950 px-3 py-4 text-center text-sm font-bold text-white">🗂️ إدارة الأقسام</a>
-      <a href="/admin/catalog/products" class="rounded-2xl border border-sky-500/40 bg-slate-950 px-3 py-4 text-center text-sm font-bold text-white">↕️ تعديل وترتيب المنتجات</a>
-    </div>
-    <div class="mt-4 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-3 text-xs leading-6 text-emerald-100">كل زر يفتح صفحة مستقلة ومنظمة: API وإضافة المنتجات، إدارة الأقسام، وتعديل وترتيب المنتجات.</div>
-  </section>
+<div class="mx-auto max-w-5xl px-4 py-6 pb-28" dir="rtl">
+  <header class="mb-5 rounded-3xl border border-sky-400/20 bg-gradient-to-br from-slate-900 to-slate-950 p-5 shadow-xl">
+    <div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs font-bold text-sky-300">YNOVA STORE</p><h1 class="mt-1 text-2xl font-black text-white">لوحة التحكم الإدارية</h1><p class="mt-2 text-sm text-slate-400">اختر الأداة المطلوبة؛ كل زر يفتح صفحة مستقلة ومباشرة.</p></div><a href="/notifications" class="rounded-xl bg-blue-600 px-4 py-3 text-xs font-black text-white">🔔 إشعارات الإدارة</a></div>
+  </header>
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <a href="/admin/catalog/manage" class="admin-action"><span>🔌</span><b>مزودو API وإضافة المنتجات</b><i>←</i></a>
+    <a href="/admin/catalog/categories" class="admin-action"><span>🗂️</span><b>إدارة الأقسام الرئيسية والفرعية</b><i>←</i></a>
+    <a href="/admin/catalog/products" class="admin-action"><span>↕️</span><b>تعديل وترتيب المنتجات</b><i>←</i></a>
+    <a href="/admin/digital-accounts" class="admin-action"><span>🎮</span><b>الحسابات الرقمية</b><i>←</i></a>
+    <a href="/admin/orders" class="admin-action"><span>📦</span><b>الطلبات والأرشيف</b><i>←</i></a>
+    <a href="/admin/deposits" class="admin-action"><span>💳</span><b>طلبات شحن الرصيد والتحويلات</b><i>←</i></a>
+    <a href="/admin/wallet" class="admin-action"><span>💰</span><b>إضافة وسحب وإرسال الرصيد</b><i>←</i></a>
+    <a href="/admin/analytics" class="admin-action"><span>📊</span><b>الإحصائيات</b><i>←</i></a>
+    <a href="/admin/accounts" class="admin-action"><span>👥</span><b>إدارة العملاء والحسابات</b><i>←</i></a>
+    <a href="/admin/social-rewards" class="admin-action"><span>🎁</span><b>المكافآت والنقاط</b><i>←</i></a>
+    <a href="/admin/requests-extra" class="admin-action"><span>🧾</span><b>طلبات التجار وAPI</b><i>←</i></a>
+    <a href="/admin/support" class="admin-action"><span>🎧</span><b>الدعم الفني والشكاوى</b><i>←</i></a>
+    <a href="/admin/catalog/manage#site-settings" class="admin-action"><span>⚙️</span><b>إعدادات الموقع والعروض</b><i>←</i></a>
+    <a href="/admin/coupons" class="admin-action"><span>🎟️</span><b>الكوبونات والخصومات</b><i>←</i></a>
+    <a href="/admin/backup" class="admin-action"><span>🗄️</span><b>النسخ الاحتياطي والاستعادة</b><i>←</i></a>
+    <a href="/admin/catalog/manage#maintenance" class="admin-action"><span>🛠️</span><b>الصيانة والمنتجات المميزة</b><i>←</i></a>
+    <a href="/admin/quick-product" class="admin-action"><span>⚡</span><b>إضافة منتج سريع</b><i>←</i></a>
+  </div>
 </div>
+<style>
+.admin-action{display:flex;align-items:center;gap:12px;min-width:0;min-height:68px;border:1px solid #263b5b;border-radius:17px;background:linear-gradient(135deg,#11223b,#0b1424);padding:13px 15px;color:#f8fafc;box-shadow:0 6px 18px #0002;transition:border-color .18s,background .18s}
+.admin-action:hover{border-color:#38bdf8;background:linear-gradient(135deg,#17365a,#0d1b30)}.admin-action>span{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:13px;background:#1c3c62;font-size:21px}.admin-action b{min-width:0;flex:1;font-size:14px;font-weight:900;line-height:1.6}.admin-action i{color:#7dd3fc;font-style:normal;font-size:19px;font-weight:900}
+body.light-theme .admin-action{background:linear-gradient(135deg,#fff,#f1f7ff);border-color:#cbdced;color:#10223b}
+</style>
 {% endblock %}

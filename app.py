@@ -2843,22 +2843,22 @@ def create_coupon():
         max_uses = max(0, int(request.form.get('max_uses') or 0))
     except (TypeError, ValueError):
         flash('تحقق من قيم الكوبون.', 'error')
-        return redirect(url_for('admin') + '#coupon-center')
+        return redirect(url_for('admin_coupons_page'))
 
     merchant_id_raw = (request.form.get('merchant_user_id') or '').strip()
     merchant = None
     if merchant_id_raw:
         if not merchant_id_raw.isdigit():
             flash('أدخل رقم حساب التاجر الداخلي بشكل صحيح.', 'error')
-            return redirect(url_for('admin') + '#coupon-center')
+            return redirect(url_for('admin_coupons_page'))
         merchant = User.query.filter_by(id=int(merchant_id_raw), is_trusted_merchant=True).first()
         if not merchant:
             flash('لم يتم العثور على تاجر معتمد بهذا الرقم الداخلي.', 'error')
-            return redirect(url_for('admin') + '#coupon-center')
+            return redirect(url_for('admin_coupons_page'))
 
     if not code or ((percent <= 0 and fixed <= 0) and not merchant) or Coupon.query.filter_by(code=code).first():
         flash('أدخل كوداً جديداً وخصماً صحيحاً، أو حدد تاجر وأسعار المنتجات.', 'error')
-        return redirect(url_for('admin') + '#coupon-center')
+        return redirect(url_for('admin_coupons_page'))
 
     expires = None
     expiry = (request.form.get('expires_at') or '').strip()
@@ -2867,12 +2867,12 @@ def create_coupon():
             expires = datetime.strptime(expiry, '%Y-%m-%d') + timedelta(days=1)
         except ValueError:
             flash('تاريخ انتهاء الكوبون غير صحيح.', 'error')
-            return redirect(url_for('admin') + '#coupon-center')
+            return redirect(url_for('admin_coupons_page'))
 
     selected_ids = {int(x) for x in request.form.getlist('service_ids') if str(x).isdigit()}
     if merchant and not selected_ids:
         flash('حدد المنتجات التي يسمح لهذا التاجر باستخدام الكوبون عليها.', 'error')
-        return redirect(url_for('admin') + '#coupon-center')
+        return redirect(url_for('admin_coupons_page'))
 
     service_rows = []
     if merchant:
@@ -2880,7 +2880,7 @@ def create_coupon():
             service = db.session.get(Service, service_id)
             if not service:
                 flash('أحد المنتجات المحددة غير موجود. حدّث الصفحة وحاول مجدداً.', 'error')
-                return redirect(url_for('admin') + '#coupon-center')
+                return redirect(url_for('admin_coupons_page'))
             raw_price = (request.form.get(f'merchant_final_price_{service_id}') or '').strip()
             try:
                 final_price = float(raw_price)
@@ -2888,7 +2888,7 @@ def create_coupon():
                 final_price = -1
             if not math.isfinite(final_price) or final_price < 0:
                 flash(f'أدخل السعر النهائي الصحيح للمنتج: {service.name}.', 'error')
-                return redirect(url_for('admin') + '#coupon-center')
+                return redirect(url_for('admin_coupons_page'))
             service_rows.append((service, final_price))
 
     coupon = Coupon(code=code, discount_percent=percent, discount_fixed=fixed,
@@ -2903,13 +2903,13 @@ def create_coupon():
     db.session.commit()
     flash('تم إنشاء كوبون الخصم.' + (' الخاص بالتاجر المحدد بالرقم الداخلي والمنتجات المختارة.' if merchant else ''),
           'success')
-    return redirect(url_for('admin') + '#coupon-center')
+    return redirect(url_for('admin_coupons_page'))
 
 @app.route('/admin/coupons/<int:coupon_id>/toggle', methods=['POST'])
 @admin_required
 def toggle_coupon(coupon_id):
     coupon = Coupon.query.get_or_404(coupon_id); coupon.is_active = not coupon.is_active
-    db.session.commit(); flash('تم تحديث حالة الكوبون.', 'success'); return redirect(url_for('admin'))
+    db.session.commit(); flash('تم تحديث حالة الكوبون.', 'success'); return redirect(url_for('admin_coupons_page'))
 
 @app.route('/order/<int:order_id>/review', methods=['POST'])
 @login_required
@@ -2955,6 +2955,27 @@ def update_site_settings():
     flash('تم حفظ المظهر الافتراضي للموقع.', 'success')
     return redirect(url_for('admin') + '#site-appearance')
 
+
+@app.route('/admin/wallet')
+@admin_required
+def admin_wallet_page():
+    return render_template('page_admin_wallet.html')
+
+@app.route('/admin/deposits')
+@admin_required
+def admin_deposits_page():
+    deposits = DepositRequest.query.order_by(DepositRequest.id.desc()).limit(200).all()
+    return render_template('page_admin_deposits.html', deposits=deposits)
+
+@app.route('/admin/backup')
+@admin_required
+def admin_backup_page():
+    return render_template('page_admin_backup.html')
+
+@app.route('/admin/coupons')
+@admin_required
+def admin_coupons_page():
+    return render_template('page_admin_coupons.html', coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()})
 
 @app.route('/admin')
 @admin_required
@@ -3202,12 +3223,12 @@ def handle_deposit(deposit_id):
     action = request.form.get('action', '').strip()
     if deposit.status != 'قيد المراجعة':
         flash('تمت معالجة طلب التحويل هذا سابقاً.', 'error')
-        return redirect(url_for('admin'))
+        return redirect(url_for('admin_deposits_page'))
     if action == 'approve':
         user = db.session.get(User, deposit.user_id)
         if not user:
             flash('تعذر العثور على حساب صاحب الطلب.', 'error')
-            return redirect(url_for('admin'))
+            return redirect(url_for('admin_deposits_page'))
         user.balance_usd = (user.balance_usd or 0) + (deposit.amount or 0)
         deposit.status = 'مقبول'
         deposit.rejection_reason = ''
@@ -3218,7 +3239,7 @@ def handle_deposit(deposit_id):
         reason = request.form.get('reject_reason', '').strip()
         if not reason:
             flash('اكتب سبب رفض التحويل ليظهر للمستخدم.', 'error')
-            return redirect(url_for('admin'))
+            return redirect(url_for('admin_deposits_page'))
         deposit.status = 'مرفوض'
         deposit.rejection_reason = reason[:500]
         send_user_notification(deposit.user_id, 'تم رفض طلب الشحن', f'سبب الرفض: {deposit.rejection_reason}', url_for('deposit'))
@@ -3226,7 +3247,7 @@ def handle_deposit(deposit_id):
         flash(f'تم رفض طلب الشحن #{deposit.id} مع حفظ سبب الرفض.', 'success')
     else:
         flash('الإجراء غير معروف.', 'error')
-    return redirect(url_for('admin'))
+    return redirect(url_for('admin_deposits_page'))
 
 @app.route('/admin/order/<int:order_id>/status', methods=['POST'])
 @admin_required
@@ -3322,7 +3343,7 @@ def withdraw_balance():
             f'تم سحب ${format_money(amount)} من رصيدك. السبب: {reason[:350]}', url_for('profile'))
         db.session.commit()
         flash(f'تم سحب ${format_money(amount)} من حساب #{user.id} وإرسال إشعار له.', 'success')
-    return redirect(url_for('admin'))
+    return redirect(url_for('admin_wallet_page'))
 
 
 @app.route('/admin/send_balance', methods=['POST'])
@@ -3331,7 +3352,7 @@ def send_balance():
     user=User.query.get(request.form.get('user_id',type=int)); amount=request.form.get('amount',type=float)
     if not user or amount is None or amount <= 0: flash('تحقق من ID والمبلغ.', 'error')
     else: user.balance_usd += amount; db.session.commit(); flash('تم إرسال الرصيد.', 'success')
-    return redirect(url_for('admin'))
+    return redirect(url_for('admin_wallet_page'))
 
 @app.route('/admin/add_employee', methods=['POST'])
 @admin_required
@@ -4274,7 +4295,7 @@ def import_backup():
     uploaded = request.files.get('backup_file')
     if not uploaded or not uploaded.filename:
         flash('اختر ملف النسخة الاحتياطية أولاً.', 'error')
-        return redirect(url_for('admin'))
+        return redirect(url_for('admin_backup_page'))
 
     filename = uploaded.filename.lower()
     work_dir = None
@@ -4556,7 +4577,7 @@ def import_backup():
     finally:
         if work_dir and os.path.isdir(work_dir):
             shutil.rmtree(work_dir, ignore_errors=True)
-    return redirect(url_for('admin'))
+    return redirect(url_for('admin_backup_page'))
 
 with app.app_context():
     db.create_all()

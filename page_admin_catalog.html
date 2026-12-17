@@ -1,25 +1,30 @@
 {% extends "page_base.html" %}
-{% block title %}{% if catalog_view == 'products' %}تعديل وترتيب المنتجات{% else %}إدارة API والأقسام وإضافة المنتجات{% endif %}{% endblock %}
+{% block title %}{% if catalog_view == 'products' %}تعديل وترتيب المنتجات{% elif catalog_view == 'categories' %}إدارة الأقسام{% else %}إدارة API وإضافة المنتجات{% endif %}{% endblock %}
 {% block content %}
 <style>
-  /* Keep each workflow isolated while reusing the existing, fully working forms. */
+  /* كل مسار إداري يعرض أدواته فقط داخل صفحة مستقلة */
   .ynova-admin-catalog > .max-w-4xl > * { display:none !important; }
   {% if catalog_view == 'products' %}
   .ynova-admin-catalog > .max-w-4xl > #product-order,
   .ynova-admin-catalog > .max-w-4xl > #product-edit { display:block !important; }
+  {% elif catalog_view == 'categories' %}
+  .ynova-admin-catalog > .max-w-4xl > #add-main-category,
+  .ynova-admin-catalog > .max-w-4xl > #add-sub-category,
+  .ynova-admin-catalog > .max-w-4xl > #category-management { display:block !important; }
   {% else %}
   .ynova-admin-catalog > .max-w-4xl > #api-health-center,
   .ynova-admin-catalog > .max-w-4xl > #smm-api-providers,
-  .ynova-admin-catalog > .max-w-4xl > #add-main-category,
-  .ynova-admin-catalog > .max-w-4xl > #add-sub-category,
-  .ynova-admin-catalog > .max-w-4xl > #category-management,
   .ynova-admin-catalog > .max-w-4xl > #add-product { display:block !important; }
   {% endif %}
 </style>
 <div class="mx-auto max-w-4xl px-4 pt-4" dir="rtl">
   <a href="/admin" class="inline-flex rounded-xl border border-gray-700 bg-gray-900 px-4 py-3 text-sm font-black text-white">← العودة إلى لوحة الإدارة</a>
-  <div class="mt-3 rounded-2xl border border-sky-500/30 bg-gray-900 p-4"><h1 class="text-lg font-black text-sky-300">{% if catalog_view == 'products' %}↕️ تعديل وترتيب المنتجات{% else %}🔌 إدارة API والأقسام وإضافة المنتجات{% endif %}</h1><p class="mt-1 text-xs leading-6 text-gray-400">{% if catalog_view == 'products' %}صفحة مستقلة لتعديل المنتجات والتحكم بتوفرها وترتيب ظهورها.{% else %}إدارة مزوّدي API والأقسام الرئيسية والفرعية وإضافة المنتجات من مكان واحد.{% endif %}</p></div>
-  <div class="mt-3 grid grid-cols-2 gap-2"><a href="/admin/catalog/manage" class="rounded-xl px-3 py-3 text-center text-xs font-black {% if catalog_view != 'products' %}bg-sky-500 text-slate-950{% else %}border border-slate-700 bg-slate-900 text-white{% endif %}">🔌 API والأقسام والإضافة</a><a href="/admin/catalog/products" class="rounded-xl px-3 py-3 text-center text-xs font-black {% if catalog_view == 'products' %}bg-sky-500 text-slate-950{% else %}border border-slate-700 bg-slate-900 text-white{% endif %}">↕️ تعديل وترتيب المنتجات</a></div>
+  <div class="mt-3 rounded-2xl border border-sky-500/30 bg-gray-900 p-4"><h1 class="text-lg font-black text-sky-300">{% if catalog_view == 'products' %}↕️ تعديل وترتيب المنتجات{% elif catalog_view == 'categories' %}🗂️ إدارة الأقسام{% else %}🔌 إدارة API وإضافة المنتجات{% endif %}</h1><p class="mt-1 text-xs leading-6 text-gray-400">{% if catalog_view == 'products' %}صفحة مستقلة لتعديل المنتجات والتحكم بتوفرها وترتيب ظهورها.{% elif catalog_view == 'categories' %}صفحة مستقلة لإنشاء الأقسام الرئيسية والفرعية وتعديلها وترتيبها وصورها.{% else %}إدارة مزوّدي API وإضافة المنتجات وربطها بالمزوّد.{% endif %}</p></div>
+  <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
+    <a href="/admin/catalog/manage" class="rounded-xl px-3 py-3 text-center text-xs font-black {% if catalog_view == 'manage' %}bg-sky-500 text-slate-950{% else %}border border-slate-700 bg-slate-900 text-white{% endif %}">🔌 API وإضافة المنتجات</a>
+    <a href="/admin/catalog/categories" class="rounded-xl px-3 py-3 text-center text-xs font-black {% if catalog_view == 'categories' %}bg-sky-500 text-slate-950{% else %}border border-slate-700 bg-slate-900 text-white{% endif %}">🗂️ إدارة الأقسام</a>
+    <a href="/admin/catalog/products" class="rounded-xl px-3 py-3 text-center text-xs font-black {% if catalog_view == 'products' %}bg-sky-500 text-slate-950{% else %}border border-slate-700 bg-slate-900 text-white{% endif %}">↕️ تعديل وترتيب المنتجات</a>
+  </div>
 </div>
 <div class="ynova-admin-catalog">
 
@@ -734,12 +739,11 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
  const backup=children.find(el=>el.querySelector('a[href="/admin/export_backup"]'));
  if(backup){backup.classList.add('yn-admin-backup');root.insertBefore(backup,root.firstChild);}
  const groups=[
-  {title:'إدارة المتجر',icon:'🛍️',desc:'الأقسام والمنتجات والخدمات وربط API والكتالوج والترتيب',keys:['smm-api-providers','add-main-category','add-sub-category','add-product','product-order'],tests:['إدارة صور وترتيب الأقسام','إضافة وتعديل الخدمات وتخصيص حقول الإدخال','تعديل المنتجات وتغيير التوفر','حذف قسم أو خدمة']},
+  {title:'إدارة المنتجات وAPI',icon:'🛍️',desc:'ربط مزوّدي API وإضافة المنتجات',keys:['smm-api-providers','add-product'],tests:['إضافة وتعديل الخدمات وتخصيص حقول الإدخال']},
+  {title:'إدارة الأقسام',icon:'🗂️',desc:'إنشاء الأقسام الرئيسية والفرعية وتعديلها وترتيبها',keys:['add-main-category','add-sub-category','category-management'],tests:['إدارة صور وترتيب الأقسام']},
   {title:'الطلبات والمدفوعات',icon:'📦',desc:'متابعة الطلبات والشحن والتوثيق وطرق الدفع',keys:[],tests:['طلبات تحويل وشحن المحفظة','جميع الطلبات — يدوي وتلقائي عبر API','طلبات توثيق الحسابات المعلقة','إضافة طريقة دفع / باركود']},
   {title:'إدارة العملاء والحسابات',icon:'👥',desc:'الحسابات والأرصدة والتجار والعملاء المميزون والموظفون',keys:['partners-center','employee-management'],tests:['إنشاء حساب موظف بصلاحيات محدودة','استرجاع الحسابات وإدارة الحظر','إرسال رصيد أو مكافأة','سحب رصيد من حساب زبون','إدارة حسابات التجار الموثوقين']},
   {title:'إعدادات الموقع والعروض',icon:'⚙️',desc:'المظهر والعروض والكوبونات والهوية وروابط التواصل',keys:['site-appearance','campaign-center','coupon-center','social-accounts'],tests:['مناسبات وعروض تغيّر شكل المتجر','إدارة كوبونات الخصم','روابط حسابات YNOVA STORE الاجتماعية']},
-  {title:'الأنظمة والتكاملات',icon:'🔌',desc:'المساعد الذكي ومراقبة API ومزوّدو الخدمات',keys:['ai-assistant-center','api-health-center'],tests:['إعداد ربط مزوّد الأرقام الوهمية عبر API','إعدادات مزوّدي SMM API']},
-  {title:'التواصل والدعم والوكلاء',icon:'💬',desc:'الإشعارات الجماعية والدعم والوكلاء المعتمدون',keys:['broadcast-center'],tests:['إرسال إشعار لجميع العملاء','إدارة الوكلاء المعتمدين','روابط حساباتنا']}
  ];
  const taken=new Set([backup]);
  const findNode=(key)=>root.querySelector('#'+CSS.escape(key));
@@ -754,9 +758,6 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
   children.forEach(el=>{if(el===backup||taken.has(el)||!el.isConnected)return;if(matches(el,g.tests)){nodes.push(el);taken.add(el);}});
   nodes.forEach(el=>content.appendChild(el));
  });
- // Any remaining administrative tools are still grouped, never scattered beneath the dashboard.
- const remaining=children.filter(el=>el!==backup&&!taken.has(el)&&el.isConnected);
- if(remaining.length){const box=document.createElement('details');box.className='yn-admin-group';const sum=document.createElement('summary');sum.innerHTML='<span class="yn-group-icon">🧰</span><span>إدارة وأدوات إضافية<small class="yn-group-meta">بقية الوظائف الإدارية الموجودة في النظام</small></span>';const content=document.createElement('div');content.className='yn-group-content';box.append(sum,content);remaining.forEach(el=>content.appendChild(el));shell.append(box);}
  root.insertBefore(shell,root.children[1]||null);
  document.body.classList.remove('ynova-admin-boot');
  // Enhance the maintenance panel if it exists in this template/version.

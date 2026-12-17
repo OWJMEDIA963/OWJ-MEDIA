@@ -18,12 +18,40 @@
       <label class="text-sm text-slate-300">سعر الزبون ($)<input name="price" type="number" min="0.01" step="0.01" required placeholder="مثال: 8.50" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-white"></label>
       <label class="text-sm text-slate-300">سعر التاجر ($)<input name="merchant_price" type="number" min="0" step="0.01" value="0" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-white"></label>
       <label class="text-sm text-slate-300">سعر تاجر الجملة ($)<input name="wholesale_price" type="number" min="0" step="0.01" value="0" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-white"></label>
-      <label class="text-sm text-slate-300">صورة المنتج<input name="image_file" type="file" accept="image/png,image/jpeg,image/webp" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-xs text-white"></label>
-      <label class="text-sm text-slate-300 sm:col-span-2">أو رابط الصورة<input name="image_url" type="url" placeholder="https://..." class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-white"></label>
+      <div class="sm:col-span-2 rounded-2xl border border-cyan-500/25 bg-slate-900/80 p-4">
+        <label for="ghProductImage" class="block text-sm font-bold text-white">📷 اختيار صورة المنتج من الاستديو</label>
+        <p class="mt-1 text-xs leading-6 text-slate-400">اختر صورة من معرض الهاتف أو ملفات الجهاز. سيتم تحسينها تلقائياً بصيغة WebP وحجم مناسب للموقع (المستهدف نحو 200KB).</p>
+        <input id="ghProductImage" name="image_file" type="file" accept="image/*" class="mt-3 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-white">
+        <div id="ghImagePreviewWrap" class="mt-3 hidden items-center gap-3 rounded-xl bg-slate-950 p-3">
+          <img id="ghImagePreview" alt="معاينة صورة المنتج" class="h-20 w-20 rounded-xl border border-slate-700 object-contain bg-slate-900">
+          <span id="ghImageName" class="min-w-0 break-all text-xs text-slate-300"></span>
+        </div>
+      </div>
+      <label class="text-sm text-slate-300 sm:col-span-2">أو رابط الصورة (اختياري)<input name="image_url" type="url" placeholder="https://..." class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-white"></label>
       <label class="text-sm text-slate-300 sm:col-span-2">وصف المنتج<textarea name="description" rows="3" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-white" placeholder="وصف مختصر يظهر في المتجر"></textarea></label>
       <div class="sm:col-span-2 rounded-xl bg-slate-900 p-3 text-sm text-slate-400">سيتم ربط المنتج بهذه الباقة تلقائياً. حقول اللاعب أو الحساب ستُطلب من الزبون حسب متطلبات GH Store، والطلب سيُرسل للمزوّد عند الشراء.</div>
       <button class="sm:col-span-2 rounded-xl bg-emerald-600 px-4 py-4 font-black text-white">نشر المنتج وربطه بهذه الباقة</button>
     </form>
   </section>
 </div>
+<script>
+(() => {
+  const input = document.getElementById('ghProductImage');
+  const wrap = document.getElementById('ghImagePreviewWrap');
+  const preview = document.getElementById('ghImagePreview');
+  const name = document.getElementById('ghImageName');
+  if (!input || !wrap || !preview || !name) return;
+  let oldUrl = '';
+  input.addEventListener('change', () => {
+    const file = input.files && input.files[0];
+    if (oldUrl) URL.revokeObjectURL(oldUrl);
+    if (!file) { wrap.classList.add('hidden'); return; }
+    oldUrl = URL.createObjectURL(file);
+    preview.src = oldUrl;
+    name.textContent = file.name + ' · ' + (file.size / 1024).toFixed(0) + ' KB';
+    wrap.classList.remove('hidden');
+    wrap.classList.add('flex');
+  });
+})();
+</script>
 {% endblock %}

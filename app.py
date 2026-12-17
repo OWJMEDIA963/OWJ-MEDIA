@@ -28,6 +28,7 @@ from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from cryptography.fernet import Fernet, InvalidToken
+from PIL import Image, ImageOps
 
 app = Flask(__name__, template_folder='.', static_folder='static')
 _configured_secret_key = os.environ.get('SECRET_KEY')
@@ -126,16 +127,51 @@ def save_deposit_proof_image(field_name):
 
 
 def save_uploaded_image(field_name):
+    """Save gallery uploads as optimized WebP images suitable for mobile product cards."""
     file = request.files.get(field_name)
     if not file or not file.filename:
         return ''
-    filename = secure_filename(file.filename)
-    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
+    original_name = secure_filename(file.filename)
+    ext = original_name.rsplit('.', 1)[-1].lower() if '.' in original_name else ''
     if ext not in ALLOWED_IMAGE_EXTENSIONS:
         raise ValueError('صيغة الصورة غير مدعومة. استخدم PNG أو JPG أو WEBP أو GIF.')
+    raw = file.read(5 * 1024 * 1024 + 1)
+    if not raw or len(raw) > 5 * 1024 * 1024:
+        raise ValueError('حجم الصورة يجب ألا يتجاوز 5 ميغابايت.')
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-    filename = f"{datetime.utcnow().strftime('%Y%m%d%H%M%S%f')}_{filename}"
-    file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+    stamp = datetime.utcnow().strftime('%Y%m%d%H%M%S%f')
+    # Preserve animated GIFs; convert ordinary photos/graphics to compressed WebP.
+    if ext == 'gif':
+        filename = f'{stamp}_{original_name}'
+        with open(os.path.join(app.config['UPLOAD_FOLDER'], filename), 'wb') as output:
+            output.write(raw)
+    else:
+        try:
+            image = Image.open(io.BytesIO(raw))
+            image = ImageOps.exif_transpose(image)
+            if image.mode not in ('RGB', 'RGBA'):
+                image = image.convert('RGBA' if 'transparency' in image.info else 'RGB')
+            image.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
+            if image.mode == 'RGBA':
+                # WebP supports alpha transparency.
+                pass
+            quality = 86
+            buffer = io.BytesIO()
+            image.save(buffer, format='WEBP', quality=quality, method=6)
+            while buffer.tell() > 200 * 1024 and quality > 48:
+                quality -= 6
+                buffer = io.BytesIO()
+                image.save(buffer, format='WEBP', quality=quality, method=6)
+            while buffer.tell() > 200 * 1024 and max(image.size) > 640:
+                new_size = (max(1, int(image.width * .85)), max(1, int(image.height * .85)))
+                image = image.resize(new_size, Image.Resampling.LANCZOS)
+                buffer = io.BytesIO()
+                image.save(buffer, format='WEBP', quality=max(45, quality), method=6)
+            filename = f'{stamp}_{os.path.splitext(original_name)[0]}.webp'
+            with open(os.path.join(app.config['UPLOAD_FOLDER'], filename), 'wb') as output:
+                output.write(buffer.getvalue())
+        except Exception as exc:
+            raise ValueError('تعذّر قراءة الصورة. اختر صورة JPG أو PNG أو WEBP صالحة من الاستديو.') from exc
     return '/static/uploads/' + filename
 
 
@@ -3882,7 +3918,7 @@ def publish_gh_package(catalog_id):
     service.requires_customer_input = bool(field_labels)
     service.image_url = image_url
     service.description = description
-    service.start_time = 'تنفيذ تلقائي عبر GH Store'
+    service.start_time = ''  # Keep provider identity/internal automation details hidden from customers and merchants.
     service.is_available = True
     db.session.add(service)
     db.session.commit()
@@ -4197,21 +4233,42 @@ def toggle_service(service_id):
     flash('تم تحديث حالة توفر المنتج.', 'success')
     return redirect(url_for('admin'))
 
+def _delete_service_preserving_history(service):
+    """Remove a catalog item while retaining old orders and coupon/order history."""
+    # Old orders keep their saved service_name and financial details.
+    Order.query.filter_by(service_id=service.id).update({Order.service_id: None}, synchronize_session=False)
+    CouponServiceAccess.query.filter_by(service_id=service.id).delete(synchronize_session=False)
+    db.session.delete(service)
+
 @app.route('/admin/delete_category', methods=['POST'])
 @admin_required
 def delete_category():
     cat=Category.query.get(request.form.get('category_id',type=int))
     if cat:
-        for s in list(cat.services): db.session.delete(s)
-        db.session.delete(cat); db.session.commit(); flash('تم حذف القسم وخدماته.', 'success')
-    return redirect(url_for('admin'))
+        # Delete child categories first, then their products. Preserve historical orders.
+        pending = [cat]
+        tree = []
+        while pending:
+            current = pending.pop()
+            tree.append(current)
+            pending.extend(list(current.subcategories))
+        for item in reversed(tree):
+            for service in list(item.services):
+                _delete_service_preserving_history(service)
+            db.session.delete(item)
+        db.session.commit()
+        flash('تم حذف القسم وأقسامه الفرعية ومنتجاته. بقي سجل الطلبات السابق محفوظاً.', 'success')
+    return redirect('/admin/catalog/categories')
 
 @app.route('/admin/delete_service', methods=['POST'])
 @admin_required
 def delete_service():
     service=Service.query.get(request.form.get('service_id',type=int))
-    if service: db.session.delete(service); db.session.commit(); flash('تم حذف الخدمة.', 'success')
-    return redirect(url_for('admin'))
+    if service:
+        _delete_service_preserving_history(service)
+        db.session.commit()
+        flash('تم حذف المنتج من المتجر مع الحفاظ على سجل الطلبات السابق.', 'success')
+    return redirect('/admin/catalog/products')
 
 @app.route('/admin/export_backup')
 @admin_required

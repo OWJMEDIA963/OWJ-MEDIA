@@ -537,6 +537,10 @@
           <input type="url" name="category_image_url" placeholder="رابط صورة جديد (اختياري)" class="sm:col-span-2 min-w-0 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-[10px] text-white">
           <div class="sm:col-span-1 flex flex-col gap-2"><label class="text-[10px] text-gray-400"><input type="checkbox" name="remove_category_image" value="1" class="ml-1"> حذف الصورة</label><button class="rounded-lg bg-violet-600 px-3 py-2 text-[10px] font-black text-white">حفظ</button><div class="flex gap-1"><button type="submit" formaction="/admin/move_category/{{ cat.id }}/up" formmethod="post" formnovalidate title="تحريك القسم للأعلى" class="flex-1 rounded-lg border border-blue-400/30 bg-blue-500/10 px-2 py-2 text-xs font-black text-blue-300">↑ فوق</button><button type="submit" formaction="/admin/move_category/{{ cat.id }}/down" formmethod="post" formnovalidate title="تحريك القسم للأسفل" class="flex-1 rounded-lg border border-blue-400/30 bg-blue-500/10 px-2 py-2 text-xs font-black text-blue-300">↓ تحت</button></div></div>
         </form>
+        <form action="/admin/delete_category" method="POST" class="mt-2 flex justify-end" onsubmit="return confirm('تأكيد حذف القسم «{{ cat.name|e }}»؟ سيتم حذف أقسامه الفرعية ومنتجاته أيضاً، مع الاحتفاظ بسجل الطلبات السابقة.')">
+          <input type="hidden" name="category_id" value="{{ cat.id }}">
+          <button type="submit" class="rounded-xl border border-rose-500/40 bg-rose-950/40 px-4 py-2 text-[11px] font-black text-rose-300">🗑️ حذف هذا القسم</button>
+        </form>
       {% else %}<p class="text-xs text-gray-500">لا توجد أقسام حتى الآن.</p>{% endfor %}
       </div>
     </section>
@@ -700,6 +704,10 @@
                 <button type="submit" class="w-full bg-cyan-500 text-gray-950 font-black py-3 rounded-xl text-xs">حفظ تعديلات {{ s.name }}</button>
             </form>
             <form action="/admin/toggle_service/{{ s.id }}" method="POST" class="mt-2"><button type="submit" class="w-full {% if s.is_available %}bg-rose-600{% else %}bg-emerald-600{% endif %} text-white font-bold py-2 rounded-xl text-xs">{% if s.is_available %}إيقاف المنتج وجعله غير متوفر{% else %}إعادة توفير المنتج{% endif %}</button></form>
+            <form action="/admin/delete_service" method="POST" class="mt-2" onsubmit="return confirm('تأكيد حذف المنتج «{{ s.name|e }}» نهائياً من المتجر؟ سيبقى سجل الطلبات السابقة محفوظاً.')">
+              <input type="hidden" name="service_id" value="{{ s.id }}">
+              <button type="submit" class="w-full rounded-xl border border-rose-500/40 bg-rose-950/40 py-3 text-xs font-black text-rose-300">🗑️ حذف المنتج نهائياً</button>
+            </form>
         </details>
         {% else %}<p class="text-xs text-gray-500">لا توجد منتجات بعد.</p>{% endfor %}
     </section>

@@ -1,14 +1,25 @@
 {% extends "page_base.html" %}
-{% block title %}مزوّدو API وإضافة المنتجات{% endblock %}
+{% block title %}{% if catalog_view == 'products' %}تعديل وترتيب المنتجات{% else %}إدارة API والأقسام وإضافة المنتجات{% endif %}{% endblock %}
 {% block content %}
 <style>
-  /* Focus this workspace on API providers and product publishing only. */
-  .ynova-admin-catalog section:not(#api-health-center):not(#smm-api-providers):not(#add-main-category):not(#add-product):not(#product-order),
-  .ynova-admin-catalog #add-sub-category { display:none !important; }
+  /* Keep each workflow isolated while reusing the existing, fully working forms. */
+  .ynova-admin-catalog > .max-w-4xl > * { display:none !important; }
+  {% if catalog_view == 'products' %}
+  .ynova-admin-catalog > .max-w-4xl > #product-order,
+  .ynova-admin-catalog > .max-w-4xl > #product-edit { display:block !important; }
+  {% else %}
+  .ynova-admin-catalog > .max-w-4xl > #api-health-center,
+  .ynova-admin-catalog > .max-w-4xl > #smm-api-providers,
+  .ynova-admin-catalog > .max-w-4xl > #add-main-category,
+  .ynova-admin-catalog > .max-w-4xl > #add-sub-category,
+  .ynova-admin-catalog > .max-w-4xl > #category-management,
+  .ynova-admin-catalog > .max-w-4xl > #add-product { display:block !important; }
+  {% endif %}
 </style>
 <div class="mx-auto max-w-4xl px-4 pt-4" dir="rtl">
   <a href="/admin" class="inline-flex rounded-xl border border-gray-700 bg-gray-900 px-4 py-3 text-sm font-black text-white">← العودة إلى لوحة الإدارة</a>
-  <div class="mt-3 rounded-2xl border border-sky-500/30 bg-gray-900 p-4"><h1 class="text-lg font-black text-sky-300">🔌 مزوّدو API وإضافة المنتجات</h1><p class="mt-1 text-xs leading-6 text-gray-400">إدارة مزوّدي API وربط المنتجات وإضافتها من الصفحة نفسها.</p></div>
+  <div class="mt-3 rounded-2xl border border-sky-500/30 bg-gray-900 p-4"><h1 class="text-lg font-black text-sky-300">{% if catalog_view == 'products' %}↕️ تعديل وترتيب المنتجات{% else %}🔌 إدارة API والأقسام وإضافة المنتجات{% endif %}</h1><p class="mt-1 text-xs leading-6 text-gray-400">{% if catalog_view == 'products' %}صفحة مستقلة لتعديل المنتجات والتحكم بتوفرها وترتيب ظهورها.{% else %}إدارة مزوّدي API والأقسام الرئيسية والفرعية وإضافة المنتجات من مكان واحد.{% endif %}</p></div>
+  <div class="mt-3 grid grid-cols-2 gap-2"><a href="/admin/catalog/manage" class="rounded-xl px-3 py-3 text-center text-xs font-black {% if catalog_view != 'products' %}bg-sky-500 text-slate-950{% else %}border border-slate-700 bg-slate-900 text-white{% endif %}">🔌 API والأقسام والإضافة</a><a href="/admin/catalog/products" class="rounded-xl px-3 py-3 text-center text-xs font-black {% if catalog_view == 'products' %}bg-sky-500 text-slate-950{% else %}border border-slate-700 bg-slate-900 text-white{% endif %}">↕️ تعديل وترتيب المنتجات</a></div>
 </div>
 <div class="ynova-admin-catalog">
 
@@ -505,7 +516,7 @@
     <div id="add-sub-category" class="bg-gray-900 border border-gray-800 rounded-3xl p-6 shadow-xl space-y-4"><h2 class="text-sm font-black text-white">إضافة قسم فرعي</h2><form action="/admin/add_subcategory" method="POST" enctype="multipart/form-data" class="space-y-3"><select name="parent_id" required class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white"><option value="">اختر القسم الرئيسي</option>{% for cat in categories if not cat.parent_id %}<option value="{{ cat.id }}">{{ cat.name }}</option>{% endfor %}</select><input name="subcategory_name" required placeholder="اسم القسم الفرعي" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white"><label class="block text-[11px] font-bold text-gray-300">صورة القسم الفرعي (اختياري)</label><input type="file" name="subcategory_image_file" accept="image/png,image/jpeg,image/webp,image/gif" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><input type="url" name="subcategory_image_url" placeholder="أو رابط صورة القسم الفرعي" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><button class="w-full rounded-2xl bg-cyan-500 py-3 text-xs font-black text-gray-950">إنشاء القسم الفرعي</button></form></div>
 
     <!-- إدارة صور وترتيب الأقسام الرئيسية والفرعية -->
-    <section class="bg-gray-900 border border-violet-500/30 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+    <section id="category-management" class="bg-gray-900 border border-violet-500/30 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
       <div><h2 class="text-base font-black text-violet-300">إدارة صور وترتيب الأقسام</h2><p class="mt-1 text-xs text-gray-400">عدّل اسم القسم وصورته الرئيسية أو الفرعية واستخدم زري «فوق» و«تحت» لتحريك القسم مباشرة، أو غيّر رقم الترتيب يدوياً. كل قسم يتحرك ضمن مستواه فقط (رئيسي أو فرعي).</p></div>
       <div class="space-y-3">
       {% for cat in ordered_categories %}
@@ -642,7 +653,7 @@
     })();</script>
 
     <!-- تعديل المنتجات الحالية وتغيير التوفر -->
-    <section class="bg-gray-900 border border-gray-800 rounded-3xl p-5 shadow-xl space-y-4">
+    <section id="product-edit" class="bg-gray-900 border border-gray-800 rounded-3xl p-5 shadow-xl space-y-4">
         <h2 class="text-sm font-black text-white">تعديل المنتجات وتغيير التوفر</h2>
         <p class="text-[11px] text-gray-400">يمكنك تعديل السعر والحدود والوصف ونوع المنتج، أو إيقافه مؤقتاً ليظهر للزبون كغير متوفر.</p>
         {% for s in services %}

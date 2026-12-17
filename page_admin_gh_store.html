@@ -8,20 +8,44 @@
     <div class="flex flex-wrap gap-3 mt-5">
       <form method="post" action="/admin/test_smm_provider/{{ provider.id }}"><button class="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold">اختبار الرصيد والاتصال</button></form>
       <form method="post" action="/admin/fetch_smm_services/{{ provider.id }}"><button class="rounded-xl bg-cyan-600 px-4 py-3 text-sm font-bold">تحديث الباقات</button></form>
+      <a href="/admin/quick-product" class="rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold">＋ إضافة منتج يدوي سريع</a>
     </div>
   </div>
-  <div class="mt-6 grid gap-4">
+  <form method="get" class="mt-6 flex flex-col sm:flex-row gap-2 rounded-2xl border border-slate-700 bg-slate-900 p-3">
+    <input type="search" name="q" value="{{ search_text }}" placeholder="ابحث باسم الباقة أو اللعبة أو Package ID..." class="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white" />
+    <button class="rounded-xl bg-blue-600 px-5 py-3 font-black text-white">بحث</button>
+    {% if search_text %}<a href="/admin/gh-store/{{ provider.id }}" class="rounded-xl bg-slate-700 px-5 py-3 text-center font-bold text-white">مسح</a>{% endif %}
+  </form>
+  <p class="mt-2 text-xs text-slate-400">{% if search_text %}نتائج البحث عن «{{ search_text }}» · {% endif %}{{ total_packages }} باقة</p>
+  <div class="mt-4 grid gap-4">
   {% for row in packages %}
     <article class="rounded-2xl border border-slate-700 bg-slate-900 p-4">
       <div class="flex flex-wrap justify-between gap-2">
-        <div><h2 class="font-bold">{{ row.category_name }} / {{ row.name }}</h2><p class="text-xs text-slate-400 mt-1">Package ID: <code>{{ row.service_code }}</code></p></div>
+        <div class="min-w-0"><h2 class="font-bold">{{ row.category_name }} / {{ row.display_name_ar or row.name }}</h2><p class="text-xs text-slate-400 mt-1 break-all">Package ID: <code>{{ row.service_code }}</code></p><p class="text-xs text-slate-500 mt-1">الاسم الأصلي: {{ row.name }}</p></div>
         <div class="text-cyan-300 font-black">${{ '%.2f'|format(row.rate) }}</div>
       </div>
-      <p class="text-xs text-slate-400 mt-3">الحد الأعلى: {{ row.max_quantity }} · حقول الباقة محفوظة ضمن بيانات الاستيراد.</p>
+      <form method="post" action="/admin/gh-store/package/{{ row.id }}/arabic-name" class="mt-3 flex flex-col sm:flex-row gap-2">
+        <input name="display_name_ar" value="{{ row.display_name_ar or '' }}" placeholder="اسم الباقة بالعربي" required class="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white">
+        <button class="rounded-xl bg-amber-500 px-4 py-3 text-sm font-black text-slate-950">حفظ الاسم العربي</button>
+      </form>
+      {% if row.service_code in published_ids %}
+        <div class="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-3 text-sm font-bold text-emerald-300">✓ هذه الباقة مضافة بالفعل إلى منتجات المتجر</div>
+      {% else %}
+        <a href="/admin/gh-store/package/{{ row.id }}/publish" class="mt-4 block rounded-xl bg-emerald-600 px-4 py-3 text-center font-black text-white">＋ اختيار هذه الباقة وإضافة منتج مربوط بها</a>
+      {% endif %}
+      <p class="mt-3 text-xs text-slate-400">الحد الأعلى: {{ row.max_quantity }} · حقول الباقة محفوظة.</p>
       <details class="mt-3"><summary class="cursor-pointer text-sm text-cyan-300">عرض بيانات الباقة الخام</summary><pre class="mt-2 whitespace-pre-wrap break-all rounded-xl bg-black/40 p-3 text-xs text-slate-300">{{ row.package_json }}</pre></details>
-      <p class="mt-3 text-xs text-amber-300">لربطها كخدمة في المتجر: استخدم Package ID أعلاه في api_service_id، واضبط حقول الطلبات حسب حقول الباقة الظاهرة في بياناتها.</p>
     </article>
   {% else %}<p class="text-slate-400">لم يتم استيراد باقات بعد. اضغط «تحديث الباقات».</p>{% endfor %}
   </div>
+  {% if pages > 1 %}
+  <div class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm">
+    <span class="text-slate-400">عرض {{ packages|length }} من {{ total_packages }} باقة · الصفحة {{ page }} من {{ pages }}</span>
+    <div class="flex gap-2">
+      {% if page > 1 %}<a class="rounded-lg bg-slate-700 px-4 py-2 font-bold text-white" href="?page={{ page - 1 }}{% if search_text %}&q={{ search_text|urlencode }}{% endif %}">السابق</a>{% endif %}
+      {% if page < pages %}<a class="rounded-lg bg-cyan-600 px-4 py-2 font-bold text-white" href="?page={{ page + 1 }}{% if search_text %}&q={{ search_text|urlencode }}{% endif %}">التالي</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

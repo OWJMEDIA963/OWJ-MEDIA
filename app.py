@@ -317,6 +317,7 @@ class SMMCatalogService(db.Model):
     min_quantity = db.Column(db.Integer, default=1)
     max_quantity = db.Column(db.Integer, default=10000)
     package_json = db.Column(db.Text, default='{}')  # GH Store package fields and metadata
+    display_name_ar = db.Column(db.String(240), default='')  # admin Arabic display override
     provider = db.relationship('SMMProvider', backref=db.backref('catalog_services', cascade='all, delete-orphan'))
 
 class Coupon(db.Model):
@@ -2001,10 +2002,12 @@ def place_order(service_id):
                             raise ValueError('صيغة أحد الحقول غير صحيحة.')
                         submitted[key] = value
                 qty = int(quantity) if package.get('maxQuantity', 1) > 1 else 1
-                amount = package.get('amount')
+                amount_mode = package.get('amount') is not None
                 gh_payload = {'packageId': str(service.api_service_id), 'fields': submitted}
-                if amount is not None:
-                    gh_payload['amount'] = amount
+                if amount_mode:
+                    # In GH Store, amount is the requested number of units; package.amount
+                    # only marks that this package uses amount-based purchasing.
+                    gh_payload['amount'] = qty
                 else:
                     gh_payload['quantity'] = qty
                 gh_reference = f'ynova-{user.id}-{uuid.uuid4().hex}'
@@ -2961,7 +2964,22 @@ def admin():
     all_categories = Category.query.all()
     ordered_categories = sorted(all_categories, key=lambda item: (0 if item.parent_id is None else item.parent_id, item.sort_order or 0, item.id))
     links = SocialLink.query.all()
-    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=Order.query.order_by(Order.id.desc()).all(), verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config(), maintenance_enabled=(get_site_setting('maintenance_mode', '0') == '1'), partners=StorePartner.query.order_by(StorePartner.sort_order.asc(), StorePartner.id.desc()).all(), featured_service_ids=set(json.loads(get_site_setting('featured_service_ids', '[]') or '[]')) if get_site_setting('featured_service_ids', '[]') else set())
+    # Keep the dashboard lightweight: only seven recent orders are loaded here.
+    recent_orders = Order.query.order_by(Order.id.desc()).limit(7).all()
+    return render_template('page_admin.html', employees=User.query.filter_by(role='employee').order_by(User.id.desc()).all(), orders=recent_orders, verification_requests=VerificationRequest.query.filter_by(status='pending').all(), categories=all_categories, ordered_categories=ordered_categories, services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), deposits=DepositRequest.query.filter_by(status='قيد المراجعة').order_by(DepositRequest.id.desc()).all(), payment_methods=PaymentMethod.query.order_by(PaymentMethod.id.desc()).all(), agents=Agent.query.order_by(Agent.id.desc()).all(), sms_number_providers=SMSNumberProvider.query.order_by(SMSNumberProvider.id.desc()).all(), smm_providers=SMMProvider.query.order_by(SMMProvider.id.desc()).all(), smm_catalog_services=SMMCatalogService.query.order_by(SMMCatalogService.name.asc()).all(), support_count=SupportTicket.query.filter(SupportTicket.status != 'مغلقة').count(), account_lookup=account_lookup, account_lookup_id=account_lookup_id, social_links={x.platform:x.url for x in links}, social_usernames={x.platform:x.username for x in links}, coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), campaigns=StoreCampaign.query.order_by(StoreCampaign.id.desc()).all(), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()}, ai_config=get_ai_assistant_config(), maintenance_enabled=(get_site_setting('maintenance_mode', '0') == '1'), partners=StorePartner.query.order_by(StorePartner.sort_order.asc(), StorePartner.id.desc()).all(), featured_service_ids=set(json.loads(get_site_setting('featured_service_ids', '[]') or '[]')) if get_site_setting('featured_service_ids', '[]') else set())
+
+
+@app.route('/admin/orders')
+@admin_required
+def admin_orders_page():
+    page = max(1, request.args.get('page', 1, type=int) or 1)
+    per_page = 25
+    query = Order.query.order_by(Order.id.desc())
+    total_orders = query.count()
+    pages = max(1, (total_orders + per_page - 1) // per_page)
+    page = min(page, pages)
+    orders = query.offset((page - 1) * per_page).limit(per_page).all()
+    return render_template('page_admin_orders.html', orders=orders, page=page, pages=pages, total_orders=total_orders)
 
 
 @app.route('/admin/orders/status')
@@ -2982,7 +3000,7 @@ def admin_orders_status_api():
         refresh_api_order_status(order)
     return jsonify(next_cursor=next_cursor, orders=[{'id': order.id, 'status': order.status, 'refunded': bool(order.refunded),
                             'status_note': order.status_note or '', 'admin_status_override': bool(order.admin_status_override)}
-                           for order in Order.query.order_by(Order.id.desc()).all()])
+                           for order in active_api_orders])
 
 
 @app.route('/employee')
@@ -3220,7 +3238,7 @@ def update_order_status(order_id):
     elif action == 'reject':
         if not reason:
             flash('اكتب سبب رفض الطلب ليظهر للمستخدم.', 'error')
-            return redirect(url_for('admin'))
+            return redirect(url_for('admin_orders_page'))
         order.status = 'مرفوض'
         order.admin_status_override = True
         refund_order_once(order, 'سبب الرفض: ' + reason)
@@ -3235,13 +3253,13 @@ def update_order_status(order_id):
         message = 'تم استرداد المبلغ وإضافته إلى رصيد المستخدم.' if not was_refunded else 'المبلغ مسترد سابقاً؛ لم تتم إضافته مرة ثانية.'
     else:
         flash('الإجراء المحدد غير صالح.', 'error')
-        return redirect(url_for('admin'))
+        return redirect(url_for('admin_orders_page'))
     send_user_notification(order.user_id, f'تحديث حالة الطلب #{order.id}',
         f'تم تحديث حالة طلب {order.service_name} من «{previous}» إلى «{order.status}». ' + (('التفاصيل: ' + reason[:300]) if reason else ''),
         url_for('my_orders'))
     db.session.commit()
     flash(message, 'success')
-    return redirect(url_for('admin'))
+    return redirect(url_for('admin_orders_page'))
 
 
 @app.route('/admin/complete_order/<int:order_id>', methods=['POST'])
@@ -3256,7 +3274,7 @@ def complete_order(order_id):
     send_user_notification(order.user_id, f'تحديث حالة الطلب #{order.id}', f'تم تحديد طلب {order.service_name} كمكتمل.', url_for('my_orders'))
     db.session.commit()
     flash('تم تحديث حالة الطلب.', 'success')
-    return redirect(url_for('admin'))
+    return redirect(url_for('admin_orders_page'))
 
 @app.route('/admin/handle_verification/<int:req_id>', methods=['POST'])
 @admin_required
@@ -3438,13 +3456,39 @@ def gh_store_request(provider, method, path, payload=None, params=None, timeout=
 
 
 def gh_unwrap(data, *keys):
+    """Unwrap GH Store response envelopes without assuming one wrapper layout."""
+    wanted = tuple(keys) or ('data', 'products', 'items', 'results', 'catalog')
     current = data
-    for key in keys:
-        if isinstance(current, dict) and key in current:
-            current = current[key]
-            if isinstance(current, dict) and 'data' in current:
-                current = current['data']
+    # APIs may return {products:[...]}, {data:{products:[...]}},
+    # {data:{items:[...]}}, or an additional {result:...} envelope.
+    for _ in range(6):
+        if isinstance(current, list):
+            return current
+        if not isinstance(current, dict):
+            return current
+        found = False
+        for key in wanted + ('data', 'result', 'catalog', 'items', 'results'):
+            value = current.get(key)
+            if isinstance(value, (list, dict)):
+                current = value
+                found = True
+                break
+        if not found:
+            return current
     return current
+
+
+def gh_extract_products(data):
+    """Find product arrays in the documented GH Store JSON envelope variants."""
+    value = gh_unwrap(data, 'products', 'items', 'results', 'catalog', 'data')
+    if isinstance(value, list):
+        return value
+    if isinstance(value, dict):
+        for key in ('products', 'items', 'results', 'catalog'):
+            candidate = value.get(key)
+            if isinstance(candidate, list):
+                return candidate
+    return None
 
 
 def samacard_request(provider, method, path, payload=None, params=None, timeout=25):
@@ -3613,9 +3657,10 @@ def fetch_smm_services(provider_id):
     try:
         if provider.api_protocol == 'gh_store':
             data = gh_store_request(provider, 'GET', 'products')
-            products = gh_unwrap(data, 'products')
-            if not isinstance(products, list):
-                raise ValueError('صيغة كتالوج GH Store غير متوقعة.')
+            products = gh_extract_products(data)
+            if products is None:
+                shape = ', '.join(list(data.keys())[:12]) if isinstance(data, dict) else type(data).__name__
+                raise ValueError(f'استجابة كتالوج GH Store لا تحتوي قائمة منتجات معروفة (مفاتيح الاستجابة: {shape}).')
             # Preserve package hierarchy and fields. Do not wipe old imported rows if refresh fails.
             imported_count = 0
             for product in products:
@@ -3709,8 +3754,163 @@ def admin_gh_store(provider_id):
     provider = SMMProvider.query.get_or_404(provider_id)
     if provider.api_protocol != 'gh_store':
         abort(404)
-    rows = SMMCatalogService.query.filter_by(provider_id=provider.id).order_by(SMMCatalogService.category_name, SMMCatalogService.name).all()
-    return render_template('page_admin_gh_store.html', provider=provider, packages=rows)
+    page = max(1, request.args.get('page', 1, type=int) or 1)
+    search_text = (request.args.get('q') or '').strip()[:120]
+    per_page = 40
+    base_query = SMMCatalogService.query.filter_by(provider_id=provider.id)
+    if search_text:
+        like = f'%{search_text}%'
+        base_query = base_query.filter(db.or_(
+            SMMCatalogService.name.ilike(like),
+            SMMCatalogService.display_name_ar.ilike(like),
+            SMMCatalogService.category_name.ilike(like),
+            SMMCatalogService.service_code.ilike(like)
+        ))
+    base_query = base_query.order_by(SMMCatalogService.category_name, SMMCatalogService.name)
+    total_packages = base_query.count()
+    pages = max(1, (total_packages + per_page - 1) // per_page)
+    page = min(page, pages)
+    rows = base_query.offset((page - 1) * per_page).limit(per_page).all()
+    categories = Category.query.order_by(Category.parent_id.isnot(None), Category.sort_order, Category.name).all()
+    published_ids = {str(x.api_service_id) for x in Service.query.filter_by(api_provider_id=provider.id).all() if x.api_service_id}
+    return render_template('page_admin_gh_store.html', provider=provider, packages=rows, categories=categories, published_ids=published_ids, page=page, pages=pages, total_packages=total_packages, search_text=search_text)
+
+
+@app.route('/admin/gh-store/package/<int:catalog_id>/publish', methods=['GET'])
+@admin_required
+def publish_gh_package_form(catalog_id):
+    row = SMMCatalogService.query.get_or_404(catalog_id)
+    provider = SMMProvider.query.get_or_404(row.provider_id)
+    if provider.api_protocol != 'gh_store' or not provider.is_active:
+        abort(404)
+    already_published = Service.query.filter_by(api_provider_id=provider.id, api_service_id=row.service_code).first()
+    if already_published:
+        flash('هذه الباقة منشورة مسبقاً. يمكنك تعديل المنتج من إدارة المنتجات.', 'info')
+        return redirect(url_for('admin_gh_store', provider_id=provider.id))
+    raw = json.loads(row.package_json or '{}')
+    package = raw.get('package') if isinstance(raw, dict) else {}
+    package = package if isinstance(package, dict) else {}
+    categories = Category.query.order_by(Category.parent_id.isnot(None), Category.sort_order, Category.name).all()
+    labels = []
+    for item in package.get('fields') or []:
+        if isinstance(item, dict) and item.get('key'):
+            label = item.get('label') or {}
+            labels.append({'key': item['key'], 'label': label.get('ar') or label.get('en') or item['key'], 'required': bool(item.get('required', True))})
+    return render_template('page_admin_gh_publish_package.html', row=row, provider=provider, categories=categories, package=package, field_labels=labels)
+
+
+@app.route('/admin/gh-store/package/<int:catalog_id>/publish', methods=['POST'])
+@admin_required
+def publish_gh_package(catalog_id):
+    row = SMMCatalogService.query.get_or_404(catalog_id)
+    provider = SMMProvider.query.get_or_404(row.provider_id)
+    if provider.api_protocol != 'gh_store' or not provider.is_active:
+        abort(404)
+    category = Category.query.get(request.form.get('category_id', type=int))
+    name = (request.form.get('name') or row.display_name_ar or row.name or '').strip()[:160]
+    description = (request.form.get('description') or '').strip()
+    try:
+        public_price = float(request.form.get('price') or 0)
+        merchant_price = max(0.0, float(request.form.get('merchant_price') or 0))
+        wholesale_price = max(0.0, float(request.form.get('wholesale_price') or 0))
+        image_url = save_uploaded_image('image_file') or (request.form.get('image_url') or '').strip()
+        raw = json.loads(row.package_json or '{}')
+    except (TypeError, ValueError) as exc:
+        flash(f'تحقق من الأسعار والبيانات: {str(exc)[:120]}', 'error')
+        return redirect(url_for('admin_gh_store', provider_id=provider.id))
+    package = raw.get('package') if isinstance(raw, dict) else {}
+    package = package if isinstance(package, dict) else {}
+    if not category or not name or public_price <= 0:
+        flash('اختر القسم واكتب اسم المنتج وحدد سعر البيع أكبر من صفر.', 'error')
+        return redirect(url_for('admin_gh_store', provider_id=provider.id))
+    fields = package.get('fields') or []
+    field_labels = []
+    for item in fields:
+        if not isinstance(item, dict) or not item.get('key'):
+            continue
+        label = item.get('label') or {}
+        field_labels.append(str(label.get('ar') or label.get('en') or item['key']))
+    max_qty = max(1, int(package.get('maxQuantity') or 1))
+    is_amount = package.get('amount') is not None
+    # Prevent duplicate publication of the same provider package.
+    service = Service.query.filter_by(api_provider_id=provider.id, api_service_id=row.service_code).first()
+    if service is None:
+        service = Service(api_provider_id=provider.id, api_service_id=row.service_code)
+    service.name = name
+    service.category_id = category.id
+    # The store's SMM quantity calculator divides rate by 1000; scale the
+    # per-unit GH selling prices so a quantity of 1 charges exactly this price.
+    service.price = public_price * 1000.0
+    service.price_per_1000 = public_price * 1000.0
+    service.merchant_price = merchant_price * 1000.0
+    service.wholesale_price = wholesale_price * 1000.0
+    service.service_type = 'smm' if (is_amount or max_qty > 1) else 'smm_fixed'
+    service.min_quantity = 1
+    service.max_quantity = max_qty
+    service.order_fields = json.dumps(field_labels, ensure_ascii=False)
+    service.input_label = 'أدخل البيانات التالية كل حقل في سطر مستقل: ' + '، '.join(field_labels) if field_labels else ''
+    service.requires_customer_input = bool(field_labels)
+    service.image_url = image_url
+    service.description = description
+    service.start_time = 'تنفيذ تلقائي عبر GH Store'
+    service.is_available = True
+    db.session.add(service)
+    db.session.commit()
+    flash('تمت إضافة باقة GH Store إلى منتجات المتجر وربطها تلقائياً. يمكنك تعديلها لاحقاً من إدارة المنتجات.', 'success')
+    return redirect(url_for('admin_gh_store', provider_id=provider.id))
+
+
+@app.route('/admin/gh-store/package/<int:catalog_id>/arabic-name', methods=['POST'])
+@admin_required
+def save_gh_package_arabic_name(catalog_id):
+    row = SMMCatalogService.query.get_or_404(catalog_id)
+    provider = SMMProvider.query.get_or_404(row.provider_id)
+    if provider.api_protocol != 'gh_store':
+        abort(404)
+    arabic_name = request.form.get('display_name_ar', '').strip()[:240]
+    if not arabic_name:
+        flash('اكتب الاسم العربي قبل الحفظ.', 'error')
+    else:
+        row.display_name_ar = arabic_name
+        db.session.commit()
+        flash('تم حفظ الاسم العربي للباقة.', 'success')
+    return redirect(url_for('admin_gh_store', provider_id=provider.id))
+
+
+@app.route('/admin/quick-product', methods=['GET'])
+@admin_required
+def admin_quick_product():
+    categories = Category.query.order_by(Category.parent_id.isnot(None), Category.sort_order, Category.name).all()
+    return render_template('page_admin_quick_product.html', categories=categories)
+
+
+@app.route('/admin/quick-product', methods=['POST'])
+@admin_required
+def create_quick_product():
+    name = request.form.get('name', '').strip()
+    category_id = request.form.get('category_id', type=int)
+    try:
+        price = float(request.form.get('price') or 0)
+        image_url = save_uploaded_image('image_file') or request.form.get('image_url', '').strip()
+    except (ValueError, TypeError) as exc:
+        flash(str(exc) or 'تحقق من السعر والصورة.', 'error')
+        return redirect(url_for('admin_quick_product'))
+    description = request.form.get('description', '').strip()
+    category = Category.query.get(category_id) if category_id else None
+    if not name or not category or price <= 0:
+        flash('أدخل اسم المنتج واختر القسم وحدد سعراً أكبر من صفر.', 'error')
+        return redirect(url_for('admin_quick_product'))
+    service = Service(
+        name=name, category_id=category.id, price=price, price_per_1000=price,
+        merchant_price=0, wholesale_price=0, min_quantity=1, max_quantity=1,
+        input_label='', order_fields='[]', service_type='manual',
+        requires_customer_input=False, image_url=image_url, description=description,
+        start_time='تنفيذ يدوي', is_available=True
+    )
+    db.session.add(service)
+    db.session.commit()
+    flash('تم نشر المنتج بنجاح، وأصبح ظاهراً في المتجر بسعره وصورته ووصفه.', 'success')
+    return redirect(url_for('admin_quick_product'))
 
 
 @app.route('/admin/delete_smm_provider/<int:provider_id>', methods=['POST'])
@@ -4385,6 +4585,15 @@ with app.app_context():
         social_columns = {column['name'] for column in inspect(db.engine).get_columns('social_link')}
         if 'username' not in social_columns:
             db.session.execute(db.text("ALTER TABLE social_link ADD COLUMN username VARCHAR(120) DEFAULT ''"))
+            db.session.commit()
+    except Exception:
+        db.session.rollback()
+    # Add editable Arabic display names for imported GH Store packages.
+    try:
+        from sqlalchemy import inspect
+        catalog_columns = {column['name'] for column in inspect(db.engine).get_columns('smm_catalog_service')}
+        if 'display_name_ar' not in catalog_columns:
+            db.session.execute(db.text("ALTER TABLE smm_catalog_service ADD COLUMN display_name_ar VARCHAR(240) DEFAULT ''"))
             db.session.commit()
     except Exception:
         db.session.rollback()

@@ -23,13 +23,25 @@
     <!-- Quick navigation added without changing the existing dashboard theme or removing sections -->
     <nav aria-label="اختصارات لوحة الإدارة" class="rounded-2xl border border-gray-800 bg-gray-900 p-3">
       <p class="mb-2 text-xs font-black text-cyan-300">وصول سريع — اختر المهمة مباشرة</p>
+      <div class="mb-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <a href="/admin/orders" class="rounded-xl bg-cyan-700 px-3 py-3 text-center text-xs font-black text-white">📦 الطلبات والأرشيف</a>
+        <a href="/admin/accounts" class="rounded-xl bg-slate-800 px-3 py-3 text-center text-xs font-bold text-white">👥 إدارة الحسابات</a>
+        <a href="/admin/analytics" class="rounded-xl bg-slate-800 px-3 py-3 text-center text-xs font-bold text-white">📊 الإحصائيات</a>
+        <a href="/admin/digital-accounts" class="rounded-xl bg-slate-800 px-3 py-3 text-center text-xs font-bold text-white">🎮 الحسابات الرقمية</a>
+        <a href="/admin/requests-extra" class="rounded-xl bg-slate-800 px-3 py-3 text-center text-xs font-bold text-white">🧾 الطلبات الإضافية</a>
+        <a href="/admin/support" class="rounded-xl bg-slate-800 px-3 py-3 text-center text-xs font-bold text-white">🎧 الدعم الفني</a>
+        <a href="/admin/social-rewards" class="rounded-xl bg-slate-800 px-3 py-3 text-center text-xs font-bold text-white">🎁 المكافآت</a>
+        <a href="#api-health-center" class="rounded-xl bg-slate-800 px-3 py-3 text-center text-xs font-bold text-white">🔌 مزودو API</a>
+      </div>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         <a href="#add-main-category" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-emerald-400">＋ قسم رئيسي</a>
         <a href="#add-sub-category" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-cyan-400">＋ قسم فرعي</a>
         <a href="#add-product" class="rounded-xl border border-sky-500/40 bg-sky-950/40 px-3 py-3 text-center text-xs font-bold text-sky-200 hover:border-sky-300">＋ منتج / خدمة + ربط API</a>
+        <a href="/admin/quick-product" class="rounded-xl border border-emerald-500/40 bg-emerald-950/30 px-3 py-3 text-center text-xs font-black text-emerald-200">⚡ إضافة منتج سريع</a>
         <a href="#partners-center" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-amber-400">⭐ العملاء المميزون</a>
         <a href="#product-order" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-violet-400">ترتيب المنتجات</a>
         <a href="#social-accounts" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-pink-400">روابط حساباتنا</a>
+        <a href="/admin/orders" class="rounded-xl border border-cyan-500/40 bg-cyan-950/30 px-3 py-3 text-center text-xs font-bold text-cyan-200">📦 الطلبات والأرشيف</a>
         <a href="/admin/accounts" class="rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-center text-xs font-bold text-white hover:border-violet-400">إدارة الحسابات</a>
       </div>
     </nav>
@@ -310,47 +322,11 @@
         {% else %}<p class="py-3 text-center text-xs text-gray-500">لا توجد طلبات شحن قيد المراجعة حالياً.</p>{% endif %}
     </section>
 
-    <!-- جميع الطلبات: السعر المعتمد من الموقع، مزامنة API، وتحكم الإدارة -->
-    <div class="bg-gray-900 border border-gray-800 rounded-3xl p-6 shadow-xl space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-sm font-black text-white">جميع الطلبات — يدوي وتلقائي عبر API</h2>
-            <span class="rounded-lg bg-cyan-500/10 px-3 py-1 text-[10px] font-bold text-cyan-300">{{ orders|length }} طلب</span>
-        </div>
-        <p class="text-[11px] leading-6 text-gray-400">تتم مزامنة حالات الطلبات التلقائية مع المزوّد عند فتح لوحة الإدارة. السعر المعروض هو السعر المحفوظ في YNOVA STORE وليس سعر المزوّد.</p>
-        {% if orders %}
-            <div class="space-y-3">
-                {% for ord in orders %}
-                <div class="bg-gray-950 border border-gray-800 rounded-2xl p-4 space-y-3">
-                    <div class="flex flex-col sm:flex-row justify-between items-start gap-3">
-                        <div class="space-y-1 text-xs text-gray-300 min-w-0">
-                            <p class="font-bold text-white">{{ ord.service_name }} <span class="text-cyan-300">(#{{ ord.id }})</span></p>
-                            <p>العميل: {{ ord.user.username if ord.user else 'حساب غير متاح' }} {% if ord.user %}(#{{ ord.user_id }}){% endif %}</p>
-                            <p class="break-all">المطلوب/الرابط: {% if ord.link.startswith('http://') or ord.link.startswith('https://') %}<a href="{{ ord.link }}" target="_blank" rel="noopener" class="text-cyan-400 underline">{{ ord.link }}</a>{% else %}{{ ord.link }}{% endif %}</p>
-                            <p>الكمية: {{ ord.quantity }} · <strong class="text-white">سعر الموقع: ${{ ord.total_price|money }}</strong></p>
-                            {% if ord.provider_order_id %}<p class="text-[10px] text-gray-500">رقم طلب المزوّد: <span dir="ltr">{{ ord.provider_order_id }}</span> · تلقائي عبر API</p>{% else %}<p class="text-[10px] text-gray-500">طلب يدوي أو غير مرتبط برقم طلب لدى المزوّد</p>{% endif %}
-                            <p>الحالة: <span id="admin-order-status-{{ ord.id }}" class="inline-block rounded-lg px-2 py-1 text-[10px] {% if ord.status == 'مكتمل' %}bg-emerald-500/15 text-emerald-300{% elif ord.status in ('فشل الطلب', 'مرفوض') %}bg-rose-500/15 text-rose-300{% elif ord.status == 'تم استرداد المبلغ' %}bg-violet-500/15 text-violet-300{% else %}bg-amber-500/15 text-amber-300{% endif %}">{{ ord.status }}</span>{% if ord.refunded %}<span class="mr-1 text-[10px] text-violet-300">· المبلغ مسترد</span>{% endif %}</p>
-                            {% if ord.status_note %}<p class="rounded-lg border border-gray-800 bg-gray-900 p-2 text-[11px] text-gray-400">ملاحظة: {{ ord.status_note }}</p>{% endif %}
-                        </div>
-                        <div class="w-full sm:w-64 shrink-0 space-y-2 border-t border-gray-800 pt-3 sm:border-t-0 sm:pt-0">
-                            <form action="{{ url_for('update_order_status', order_id=ord.id) }}" method="POST" class="space-y-2">
-                                <textarea name="delivery_details" rows="3" maxlength="10000" placeholder="بيانات التسليم للزبون (تعمل للطلبات اليدوية والتلقائية)" class="w-full rounded-lg border border-emerald-700/50 bg-gray-950 px-3 py-2 text-[11px] text-white">{{ ord.delivery_details or '' }}</textarea>
-                                <input name="reason" maxlength="1000" placeholder="سبب الرفض أو ملاحظة (مطلوب للرفض)" class="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-[11px] text-white">
-                                <div class="grid grid-cols-3 gap-1.5">
-                                    <button name="action" value="complete" type="submit" class="rounded-lg bg-emerald-600 px-2 py-2 text-[10px] font-black text-white" onclick="return confirm('تعيين الطلب كمكتمل؟')">مكتمل</button>
-                                    <button name="action" value="reject" type="submit" class="rounded-lg bg-rose-600 px-2 py-2 text-[10px] font-black text-white" onclick="return confirm('رفض الطلب وإعادة المبلغ مرة واحدة؟')">رفض + رد</button>
-                                    <button name="action" value="refund" type="submit" class="rounded-lg bg-violet-600 px-2 py-2 text-[10px] font-black text-white" onclick="return confirm('استرداد مبلغ الطلب إلى محفظة العميل؟')">استرداد</button>
-                                </div>
-                            </form>
-                            {% if ord.admin_status_override %}<p class="text-[10px] text-amber-300">الحالة مثبتة يدوياً ولن يستبدلها تحديث API.</p>{% endif %}
-                        </div>
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
-        {% else %}
-            <p class="text-xs text-gray-500 text-center py-3">لا توجد طلبات واردة حالياً.</p>
-        {% endif %}
-    </div>
+    <!-- الطلبات الحديثة فقط؛ الأرشيف الكامل في صفحة مستقلة لتخفيف لوحة الإدارة -->
+    <section class="rounded-3xl border border-cyan-500/25 bg-gray-900 p-5 shadow-xl space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2"><div><h2 class="text-sm font-black text-white">📦 آخر 7 طلبات</h2><p class="mt-1 text-[11px] text-gray-400">تظهر هنا أحدث سبعة طلبات فقط. بقية الطلبات محفوظة في الأرشيف.</p></div><a href="/admin/orders" class="rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-black text-gray-950">مراجعة كل الطلبات والأرشيف ←</a></div>
+      {% for ord in orders %}<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-800 bg-gray-950 p-3 text-xs"><div class="min-w-0"><b class="text-white">#{{ ord.id }} · {{ ord.service_name }}</b><p class="mt-1 text-gray-400">{{ ord.user.username if ord.user else 'حساب غير متاح' }} · {{ ord.created_at.strftime('%Y-%m-%d %H:%M') if ord.created_at else '' }}</p></div><span class="rounded-lg bg-amber-500/10 px-3 py-1 text-amber-300">{{ ord.status }}</span></div>{% else %}<p class="text-center text-xs text-gray-500">لا توجد طلبات بعد.</p>{% endfor %}
+    </section>
 
     <!-- طلبات توثيق الحسابات المعلقة -->
     <div class="bg-gray-900 border border-gray-800 rounded-3xl p-6 shadow-xl space-y-4">

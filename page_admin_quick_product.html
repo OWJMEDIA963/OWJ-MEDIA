@@ -1,0 +1,19 @@
+{% extends 'page_base.html' %}
+{% block content %}
+<div class="mx-auto max-w-2xl px-4 py-8 text-white">
+ <a href="/admin" class="text-sm text-cyan-300">← العودة إلى لوحة الإدارة</a>
+ <section class="mt-5 rounded-3xl border border-blue-500/20 bg-slate-950 p-5 sm:p-7">
+  <div class="mb-5"><h1 class="text-2xl font-black">إضافة منتج سريع</h1><p class="mt-2 text-sm leading-6 text-slate-400">أدخل الصورة والاسم والسعر والوصف، ثم انشر المنتج مباشرة في القسم الذي تختاره.</p></div>
+  <form method="post" action="/admin/quick-product" enctype="multipart/form-data" class="space-y-4">
+   <label class="block text-sm font-bold">صورة المنتج<input type="file" name="image_file" accept="image/png,image/jpeg,image/webp,image/gif" class="mt-2 block w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm"></label>
+   <input type="url" name="image_url" placeholder="أو رابط الصورة (اختياري)" class="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-white">
+   <label class="block text-sm font-bold">اسم المنتج<input name="name" required maxlength="160" placeholder="مثال: بطاقة شحن 10 دولار" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-white"></label>
+   <label class="block text-sm font-bold">القسم<select name="category_id" required class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-white"><option value="">اختر القسم الذي سيظهر فيه المنتج</option>{% for cat in categories %}<option value="{{ cat.id }}">{% if cat.parent_id %}{{ cat.parent.name }} / {% else %}قسم رئيسي / {% endif %}{{ cat.name }}</option>{% endfor %}</select></label>
+   <label class="block text-sm font-bold">السعر بالدولار<input type="number" name="price" min="0.01" step="0.01" required placeholder="مثال: 5.00" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-white"></label>
+   <label class="block text-sm font-bold">وصف المنتج<textarea name="description" rows="4" maxlength="2000" placeholder="اكتب وصفاً مختصراً للمنتج..." class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-white"></textarea></label>
+   <div class="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-6 text-amber-200">سيُنشر المنتج بسعر ثابت، دون طلب بيانات إضافية من الزبون. الطلبات ستظهر في لوحة الإدارة لتتولى تنفيذها يدوياً.</div>
+   <button class="w-full rounded-xl bg-blue-600 px-5 py-4 font-black text-white">نشر المنتج في المتجر</button>
+  </form>
+ </section>
+</div>
+{% endblock %}

@@ -1,4 +1,30 @@
 {% extends "page_base.html" %}{% block title %}النسخ الاحتياطي والاستعادة{% endblock %}{% block content %}
 <div class="mx-auto max-w-3xl space-y-4 px-4 py-6 pb-28" dir="rtl"><div class="flex items-center justify-between gap-3"><div><h1 class="text-2xl font-black text-white">النسخ الاحتياطي والاستعادة</h1><p class="mt-1 text-xs text-slate-400">احفظ نسخة كاملة من بيانات المتجر والملفات المرفوعة.</p></div><a href="/admin" class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-bold text-white">لوحة الإدارة</a></div>
-<section class="rounded-3xl border border-cyan-500/30 bg-slate-900 p-5"><h2 class="text-lg font-black text-cyan-300">⬇️ تنزيل نسخة احتياطية كاملة</h2><p class="my-3 text-sm leading-7 text-slate-300">تتضمن النسخة بيانات قاعدة البيانات والملفات المرفوعة والهوية البصرية للموقع.</p><a href="/admin/export_backup" class="block rounded-xl bg-cyan-500 p-4 text-center text-sm font-black text-slate-950">تنزيل النسخة الاحتياطية ZIP</a></section>
-<section class="rounded-3xl border border-amber-500/30 bg-slate-900 p-5"><h2 class="text-lg font-black text-amber-300">⬆️ استعادة نسخة احتياطية</h2><p class="my-3 rounded-xl bg-rose-500/10 p-3 text-xs leading-6 text-rose-200">تنبيه: الاستعادة تستبدل بيانات الموقع الحالية بالبيانات الموجودة في النسخة. نزّل نسخة حديثة قبل المتابعة وتأكد من اختيار الملف الصحيح.</p><form action="/admin/import_backup" method="post" enctype="multipart/form-data" class="space-y-3"><input type="file" name="backup_file" accept=".zip,.csv,application/zip,text/csv" required class="block w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-slate-200"><button onclick="return confirm('سيتم استبدال بيانات الموقع الحالية. هل أخذت نسخة احتياطية حديثة وتريد المتابعة؟')" class="w-full rounded-xl bg-amber-400 p-3 text-sm font-black text-slate-950">استعادة النسخة المحددة</button></form></section></div>{% endblock %}
+<section class="rounded-3xl border border-cyan-500/30 bg-slate-900 p-5"><h2 class="text-lg font-black text-cyan-300">⬇️ تنزيل نسخة احتياطية كاملة</h2><p class="my-3 text-sm leading-7 text-slate-300">تتضمن النسخة قاعدة البيانات كاملة، والمنتجات والأقسام والحسابات والطلبات والأرصدة والإعدادات، إضافة إلى الصور والملفات المرفوعة والشعار والأيقونات. سيتم تفعيل وضع الصيانة تلقائياً أثناء تجهيز النسخة ثم إعادته إلى حالته السابقة.</p><a id="backupDownload" href="/admin/export_backup" class="block rounded-xl bg-cyan-500 p-4 text-center text-sm font-black text-slate-950">تنزيل النسخة الاحتياطية ZIP</a></section>
+<section class="rounded-3xl border border-amber-500/30 bg-slate-900 p-5"><h2 class="text-lg font-black text-amber-300">⬆️ استعادة نسخة احتياطية</h2><p class="my-3 rounded-xl bg-rose-500/10 p-3 text-xs leading-6 text-rose-200">تنبيه: الاستعادة تستبدل بيانات الموقع الحالية بالبيانات الموجودة في النسخة. نزّل نسخة حديثة قبل المتابعة وتأكد من اختيار الملف الصحيح. سيتم تفعيل وضع الصيانة قبل رفع الملف وأثناء الاستعادة، ثم إيقافه تلقائياً إذا لم يكن مفعلاً قبل العملية.</p><form id="backupRestoreForm" action="/admin/import_backup" method="post" enctype="multipart/form-data" class="space-y-3"><input type="file" name="backup_file" accept=".zip,.csv,application/zip,text/csv" required class="block w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-slate-200"><button onclick="return confirm('سيتم استبدال بيانات الموقع الحالية. هل أخذت نسخة احتياطية حديثة وتريد المتابعة؟')" class="w-full rounded-xl bg-amber-400 p-3 text-sm font-black text-slate-950">استعادة النسخة المحددة</button></form></section><div id="backupProgress" class="hidden rounded-2xl border border-cyan-400/30 bg-cyan-950/40 p-4 text-center text-sm font-bold text-cyan-200" role="status" aria-live="polite">⏳ تم تفعيل وضع الصيانة. يرجى الانتظار حتى اكتمال العملية وعدم إغلاق الصفحة.</div></div><script>
+(async function(){
+ const startUrl="/admin/backup/maintenance/start";
+ const progress=document.getElementById("backupProgress");
+ async function startMaintenance(){
+   const response=await fetch(startUrl,{method:"POST",credentials:"same-origin",headers:{"X-Requested-With":"XMLHttpRequest"}});
+   if(!response.ok) throw new Error("تعذر تفعيل وضع الصيانة");
+   return response.json();
+ }
+ const download=document.getElementById("backupDownload");
+ download?.addEventListener("click",async function(event){
+   event.preventDefault(); download.style.pointerEvents="none"; download.textContent="⏳ جارٍ تجهيز النسخة الكاملة..."; progress.classList.remove("hidden");
+   try{await startMaintenance(); window.location.href=download.href;}
+   catch(error){progress.classList.add("hidden"); download.style.pointerEvents="auto"; download.textContent="تنزيل النسخة الاحتياطية ZIP"; alert("تعذر بدء النسخ الاحتياطي. حاول مجدداً.");}
+ });
+ const form=document.getElementById("backupRestoreForm");
+ form?.addEventListener("submit",async function(event){
+   if(form.dataset.ready==="1") return;
+   event.preventDefault();
+   const button=form.querySelector("button[type=submit],button:not([type])");
+   if(button){button.disabled=true;button.textContent="⏳ جارٍ تجهيز الاستعادة...";}
+   progress.classList.remove("hidden");
+   try{await startMaintenance(); form.dataset.ready="1"; form.submit();}
+   catch(error){progress.classList.add("hidden");if(button){button.disabled=false;button.textContent="استعادة النسخة المحددة";}alert("تعذر تفعيل وضع الصيانة. لم يتم رفع النسخة.");}
+ });
+})();
+</script>{% endblock %}

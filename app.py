@@ -3008,6 +3008,27 @@ def admin_deposits_page():
 def admin_backup_page():
     return render_template('page_admin_backup.html')
 
+
+def _set_backup_maintenance(enabled):
+    row = SiteSetting.query.filter_by(key='maintenance_mode').first()
+    if row is None:
+        row = SiteSetting(key='maintenance_mode', value='1' if enabled else '0')
+        db.session.add(row)
+    else:
+        row.value = '1' if enabled else '0'
+    db.session.commit()
+
+
+@app.route('/admin/backup/maintenance/start', methods=['POST'])
+@admin_required
+def start_backup_maintenance():
+    # Remember the site's original state for this admin session. The backup flow
+    # restores it automatically after download or restore, including failures.
+    if 'backup_maintenance_previous' not in session:
+        session['backup_maintenance_previous'] = get_site_setting('maintenance_mode', '0') == '1'
+    _set_backup_maintenance(True)
+    return jsonify({'ok': True, 'message': 'تم تفعيل وضع الصيانة مؤقتاً لحماية البيانات أثناء النسخ.'})
+
 @app.route('/admin/coupons')
 @admin_required
 def admin_coupons_page():
@@ -4273,8 +4294,20 @@ def delete_service():
 @app.route('/admin/export_backup')
 @admin_required
 def export_backup():
-    """Download the familiar full backup, now as ZIP with DB CSV + uploaded files."""
-    from flask import Response
+    """Download a full ZIP backup while the public site is temporarily in maintenance."""
+    from flask import Response, after_this_request
+
+    previous_maintenance = session.pop('backup_maintenance_previous', get_site_setting('maintenance_mode', '0') == '1')
+    _set_backup_maintenance(True)
+
+    @after_this_request
+    def restore_maintenance_after_download(response):
+        try:
+            _set_backup_maintenance(bool(previous_maintenance))
+        except Exception:
+            db.session.rollback()
+            app.logger.exception('Could not restore maintenance mode after backup download')
+        return response
 
     out = io.StringIO(newline='')
     writer = csv.writer(out)
@@ -4289,6 +4322,8 @@ def export_backup():
             data = {}
             for column in mapper.columns:
                 value = getattr(obj, column.key)
+                if model.__tablename__ == 'site_setting' and getattr(obj, 'key', None) == 'maintenance_mode':
+                    value = '1' if previous_maintenance else '0'
                 if isinstance(value, datetime):
                     value = value.isoformat()
                 data[column.key] = value
@@ -4362,6 +4397,8 @@ def import_backup():
     public_assets_written = []
     zip_upload_count = 0
     is_zip_backup = filename.endswith('.zip')
+    previous_maintenance = session.pop('backup_maintenance_previous', get_site_setting('maintenance_mode', '0') == '1')
+    _set_backup_maintenance(True)
 
     try:
         raw_file = uploaded.read()
@@ -4634,6 +4671,11 @@ def import_backup():
     finally:
         if work_dir and os.path.isdir(work_dir):
             shutil.rmtree(work_dir, ignore_errors=True)
+        try:
+            _set_backup_maintenance(bool(previous_maintenance))
+        except Exception:
+            db.session.rollback()
+            app.logger.exception('Could not restore maintenance mode after backup restore')
     return redirect(url_for('admin_backup_page'))
 
 with app.app_context():

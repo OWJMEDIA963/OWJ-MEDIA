@@ -176,6 +176,7 @@ class User(db.Model):
     referral_rewarded = db.Column(db.Boolean, default=False, nullable=False)
     is_verified = db.Column(db.Boolean, default=False)
     is_trusted_merchant = db.Column(db.Boolean, default=False)
+    merchant_tier = db.Column(db.String(20), default='merchant', nullable=False)  # merchant or wholesale
     is_banned = db.Column(db.Boolean, default=False)
     # Firebase identity is additive; legacy username/password accounts remain unchanged.
     firebase_uid = db.Column(db.String(128), nullable=True)
@@ -273,7 +274,8 @@ class Service(db.Model):
     category_id = db.Column(db.Integer, db.ForeignKey('category.id'), nullable=False)
     price = db.Column(db.Float, default=1.0) # price per 1000 for SMM, fixed price for manual
     price_per_1000 = db.Column(db.Float, default=1.0)
-    merchant_price = db.Column(db.Float, default=0.0)  # merchant-specific store price; 0 means use public price
+    merchant_price = db.Column(db.Float, default=0.0)  # standard merchant price; 0 means use public price
+    wholesale_price = db.Column(db.Float, default=0.0)  # wholesale merchant price; 0 means use public price
     discount_percent = db.Column(db.Float, default=0.0)
     discount_active = db.Column(db.Boolean, default=False)
     min_quantity = db.Column(db.Integer, default=10)
@@ -300,7 +302,7 @@ class SMMProvider(db.Model):
     api_key = db.Column(db.Text, nullable=False)  # encrypted live key (legacy field)
     test_api_key = db.Column(db.Text, default='')
     live_api_key = db.Column(db.Text, default='')
-    api_protocol = db.Column(db.String(30), default='legacy')  # legacy, syria_market, alwan_store, samacard
+    api_protocol = db.Column(db.String(30), default='legacy')  # legacy, syria_market, alwan_store, samacard, gh_store
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -314,6 +316,7 @@ class SMMCatalogService(db.Model):
     rate = db.Column(db.Float, default=0)
     min_quantity = db.Column(db.Integer, default=1)
     max_quantity = db.Column(db.Integer, default=10000)
+    package_json = db.Column(db.Text, default='{}')  # GH Store package fields and metadata
     provider = db.relationship('SMMProvider', backref=db.backref('catalog_services', cascade='all, delete-orphan'))
 
 class Coupon(db.Model):
@@ -678,11 +681,23 @@ def campaign_price(base, user, service=None):
     return base * (1.0 - discount / 100.0), discount
 
 
+def service_price_for(user, service, quantity_rate=False):
+    """Return the configured price for the user's merchant tier; zero falls back to public."""
+    public_price = (service.price_per_1000 or service.price or 0) if quantity_rate else (service.price or 0)
+    if not user or not getattr(user, 'is_trusted_merchant', False):
+        return public_price
+    if getattr(user, 'merchant_tier', 'merchant') == 'wholesale':
+        tier_price = getattr(service, 'wholesale_price', 0) or 0
+    else:
+        tier_price = getattr(service, 'merchant_price', 0) or 0
+    return tier_price if tier_price > 0 else public_price
+
+
 @app.context_processor
 def inject_globals():
     user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
     unread_count = Notification.query.filter_by(user_id=user.id, is_read=False).count() if user else 0
-    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service)}
+    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service), 'service_price_for': service_price_for}
 
 def login_required(fn):
     @wraps(fn)
@@ -1515,7 +1530,7 @@ def public_api_create_order():
         return jsonify(success=False, error='missing_link', message='حقل link مطلوب.'), 400
     if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'):
         quantity = 1
-        total = float((service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price) or 0)
+        total = float(service_price_for(user, service) or 0)
     else:
         try:
             quantity = int(data.get('quantity', service.min_quantity or 1))
@@ -1524,7 +1539,7 @@ def public_api_create_order():
         minimum, maximum = int(service.min_quantity or 1), int(service.max_quantity or 10000)
         if quantity < minimum or quantity > maximum:
             return jsonify(success=False, error='quantity_out_of_range', minimum=minimum, maximum=maximum), 400
-        rate = service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else (service.price_per_1000 or service.price or 0)
+        rate = service_price_for(user, service, quantity_rate=True)
         total = float(rate) * quantity / 1000
     if service.discount_active:
         pct = max(0.0, min(100.0, float(service.discount_percent or 0)))
@@ -1698,7 +1713,12 @@ def refresh_api_order_status(order):
     if not provider:
         return
     try:
-        if provider.api_protocol == 'serva':
+        if provider.api_protocol == 'gh_store':
+            checked = gh_store_request(provider, 'GET', f'orders/{order.provider_order_id}', timeout=12)
+            payload = gh_unwrap(checked, 'order')
+            if isinstance(payload, dict) and payload.get('delivery'):
+                order.delivery_details = json.dumps(payload.get('delivery'), ensure_ascii=False)[:10000]
+        elif provider.api_protocol == 'serva':
             payload = serva_api_request(provider, {'action': 'status', 'order': str(order.provider_order_id)}, timeout=12)
             payload = payload.get(str(order.provider_order_id), payload) if isinstance(payload, dict) else {}
             if isinstance(payload, dict) and payload.get('delivery'):
@@ -1727,6 +1747,7 @@ def refresh_api_order_status(order):
             'completed': 'مكتمل', 'complete': 'مكتمل', 'success': 'مكتمل',
             'partial': 'مكتمل جزئياً', 'canceled': 'فشل الطلب', 'cancelled': 'فشل الطلب',
             'failed': 'فشل الطلب', 'failure': 'فشل الطلب', 'reject': 'فشل الطلب', 'refunded': 'تم استرداد المبلغ',
+            'delivered': 'مكتمل',
         }
         new_status = status_map.get(raw)
         if not new_status:
@@ -1789,14 +1810,14 @@ def preview_coupon(service_id):
         quantity = 0
     if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'):
         public_total = float(service.price or 0)
-        base_total = (service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price) or 0
+        base_total = service_price_for(user, service) or 0
     else:
         minimum = service.min_quantity or 1
         maximum = service.max_quantity or 10000
         if quantity < minimum or quantity > maximum:
             return jsonify({'valid': False, 'message': f'الكمية يجب أن تكون بين {minimum} و{maximum}.'}), 400
         public_rate = service.price_per_1000 or service.price or 0
-        merchant_rate = service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else public_rate
+        merchant_rate = service_price_for(user, service, quantity_rate=True)
         public_total = float(public_rate or 0) * quantity / 1000
         base_total = (merchant_rate or 0) * quantity / 1000
     base_total = max(0.0, float(base_total))
@@ -1869,7 +1890,7 @@ def place_order(service_id):
         quantity = 1
         if service.requires_customer_input and not link:
             flash('أدخل البيانات المطلوبة.', 'error'); return redirect(url_for('product_page', service_id=service.id))
-        total = (service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else service.price)
+        total = service_price_for(user, service)
     else:
         try: quantity = int(request.form.get('quantity', service.min_quantity or 1))
         except ValueError: quantity = 0
@@ -1884,7 +1905,7 @@ def place_order(service_id):
         if quantity > maximum:
             flash(f'الكمية أكبر من الحد المسموح. الحد الأقصى هو {maximum}.', 'error')
             return redirect(url_for('product_page', service_id=service.id))
-        rate = service.merchant_price if user.is_trusted_merchant and (service.merchant_price or 0) > 0 else (service.price_per_1000 or service.price)
+        rate = service_price_for(user, service, quantity_rate=True)
         total = rate * quantity / 1000
     # Campaign discount is server-calculated and applies only to its selected audience/products.
     campaign_pct = campaign_discount_for(user, service)
@@ -1955,6 +1976,43 @@ def place_order(service_id):
                 remote_id = api_result.get('order') if isinstance(api_result, dict) else None
                 if isinstance(api_result, dict) and api_result.get('test'):
                     raise ValueError('تم استخدام مفتاح التجربة؛ لا يمكن اعتماد طلب حقيقي.')
+            elif provider.api_protocol == 'gh_store':
+                try:
+                    package_data = json.loads(next((x.package_json for x in SMMCatalogService.query.filter_by(provider_id=provider.id, service_code=str(service.api_service_id)).limit(1)), '{}') or '{}')
+                except (TypeError, ValueError):
+                    package_data = {}
+                package = package_data.get('package') or {}
+                raw_fields = package.get('fields') or []
+                submitted = {}
+                for i, field_def in enumerate(raw_fields):
+                    label_obj = field_def.get('label', {}) if isinstance(field_def, dict) else {}
+                    label = label_obj.get('ar') or label_obj.get('en') or field_def.get('key', '')
+                    key = str(field_def.get('key') or '')
+                    value = ''
+                    for line in (link or '').splitlines():
+                        if ':' in line:
+                            k, v = line.split(':', 1)
+                            if k.strip() in (str(label), key):
+                                value = v.strip(); break
+                    if field_def.get('required') and not value:
+                        raise ValueError('بيانات الباقة المطلوبة غير مكتملة.')
+                    if value:
+                        if field_def.get('pattern') and not re.fullmatch(str(field_def['pattern']), value):
+                            raise ValueError('صيغة أحد الحقول غير صحيحة.')
+                        submitted[key] = value
+                qty = int(quantity) if package.get('maxQuantity', 1) > 1 else 1
+                amount = package.get('amount')
+                gh_payload = {'packageId': str(service.api_service_id), 'fields': submitted}
+                if amount is not None:
+                    gh_payload['amount'] = amount
+                else:
+                    gh_payload['quantity'] = qty
+                gh_reference = f'ynova-{user.id}-{uuid.uuid4().hex}'
+                api_result = gh_store_request(provider, 'POST', 'orders', gh_payload, timeout=40, reference=gh_reference)
+                gh_body = gh_unwrap(api_result, 'order')
+                remote_id = gh_body.get('id') or gh_body.get('number') if isinstance(gh_body, dict) else None
+                if not remote_id:
+                    raise ValueError('GH Store لم يرجع رقم الطلب.')
             elif provider.api_protocol == 'samacard':
                 sama_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
                 if link:
@@ -2000,7 +2058,11 @@ def place_order(service_id):
     user.balance_usd -= total
     initial_delivery = ''
     if service.service_type in ('smm', 'smm_fixed') and provider and isinstance(api_result, dict):
-        if provider.api_protocol == 'serva':
+        if provider.api_protocol == 'gh_store':
+            body = gh_unwrap(api_result, 'order')
+            if isinstance(body, dict) and body.get('delivery'):
+                initial_delivery = json.dumps(body.get('delivery'), ensure_ascii=False)[:10000]
+        elif provider.api_protocol == 'serva':
             initial_delivery = str(api_result.get('delivery') or '')
         elif provider.api_protocol == 'alwan_store':
             body = api_result.get('data', api_result)
@@ -3065,14 +3127,34 @@ def admin_account_action():
         else:
             user.role = 'merchant'
             user.is_trusted_merchant = True
+            user.merchant_tier = 'merchant'
             db.session.commit()
-            flash(f'تم تحويل الحساب #{user.id} إلى تاجر موثوق.', 'success')
+            flash(f'تم تحويل الحساب #{user.id} إلى تاجر عادي.', 'success')
+    elif action == 'make_wholesale_merchant':
+        if user.role == 'admin':
+            flash('لا يمكن تغيير نوع حساب المدير.', 'error')
+        else:
+            user.role = 'merchant'
+            user.is_trusted_merchant = True
+            user.merchant_tier = 'wholesale'
+            db.session.commit()
+            flash(f'تم تحويل الحساب #{user.id} إلى تاجر جملة.', 'success')
+    elif action == 'set_standard_merchant':
+        if user.role == 'admin':
+            flash('لا يمكن تغيير نوع حساب المدير.', 'error')
+        else:
+            user.role = 'merchant'
+            user.is_trusted_merchant = True
+            user.merchant_tier = 'merchant'
+            db.session.commit()
+            flash(f'تم تحديد الحساب #{user.id} كتاجر عادي.', 'success')
     elif action == 'remove_merchant':
         if user.role == 'admin':
             flash('لا يمكن تغيير نوع حساب المدير.', 'error')
         elif user.is_trusted_merchant or user.role == 'merchant':
             user.role = 'user'
             user.is_trusted_merchant = False
+            user.merchant_tier = 'merchant'
             db.session.commit()
             flash(f'تم إرجاع الحساب #{user.id} إلى حساب عام وإلغاء السعر الخاص بالتاجر.', 'success')
         else:
@@ -3327,6 +3409,44 @@ def syria_market_request(provider, method, path, payload=None, timeout=25):
     return data
 
 
+def gh_store_request(provider, method, path, payload=None, params=None, timeout=25, reference=None):
+    """GH Store v1 JSON client. API keys remain server-side and are never exposed to templates."""
+    base = (provider.api_url or 'https://api.gh-store.me/v1').rstrip('/')
+    if not base.endswith('/v1'):
+        base += '/v1'
+    key = reveal_api_key(provider.live_api_key or provider.api_key)
+    headers = {'Authorization': f'Bearer {key}', 'Accept': 'application/json'}
+    if payload is not None:
+        headers['Content-Type'] = 'application/json'
+    if reference:
+        payload = dict(payload or {})
+        payload['reference'] = str(reference)
+    response = requests.request(method.upper(), f"{base}/{path.lstrip('/')}", headers=headers,
+                                json=payload if payload is not None else None,
+                                params=params, timeout=timeout)
+    if response.status_code == 304:
+        return {'_not_modified': True}
+    try:
+        data = response.json()
+    except ValueError:
+        data = {'error': {'code': 'invalid_json'}}
+    if response.status_code >= 400:
+        error = data.get('error', {}) if isinstance(data, dict) else {}
+        code = error.get('code', 'http_error') if isinstance(error, dict) else str(error)
+        raise ValueError(f'GH Store {response.status_code}: {code}')
+    return data if isinstance(data, dict) else {'data': data}
+
+
+def gh_unwrap(data, *keys):
+    current = data
+    for key in keys:
+        if isinstance(current, dict) and key in current:
+            current = current[key]
+            if isinstance(current, dict) and 'data' in current:
+                current = current['data']
+    return current
+
+
 def samacard_request(provider, method, path, payload=None, params=None, timeout=25):
     """Call SamaCard client API; token is kept server-side and sent in api-token header."""
     base = (provider.api_url or 'https://api.samacard.com').rstrip('/')
@@ -3433,6 +3553,8 @@ def add_smm_provider():
         api_url = 'https://api.samacard.com'
     if protocol == 'serva' and not api_url:
         api_url = 'https://serva-s.com/api/v1'
+    if protocol == 'gh_store' and not api_url:
+        api_url = 'https://api.gh-store.me/v1'
     test_key = request.form.get('test_api_key', '').strip()
     live_key = request.form.get('live_api_key', '').strip() or request.form.get('api_key', '').strip()
     if not name or not api_url.startswith(('https://', 'http://')) or not live_key:
@@ -3449,7 +3571,11 @@ def add_smm_provider():
 def test_smm_provider(provider_id):
     provider = SMMProvider.query.get_or_404(provider_id)
     try:
-        if provider.api_protocol == 'syria_market':
+        if provider.api_protocol == 'gh_store':
+            profile = gh_store_request(provider, 'GET', 'balance')
+            balance = int(profile.get('balanceCents', 0)) / 100
+            currency = profile.get('currency', 'USD')
+        elif provider.api_protocol == 'syria_market':
             data = syria_market_request(provider, 'GET', 'profile')
             profile = data.get('data', data) if isinstance(data, dict) else {}
             balance = profile.get('balance', profile.get('wallet_balance', 'متصل')) if isinstance(profile, dict) else 'متصل'
@@ -3485,7 +3611,44 @@ def test_smm_provider(provider_id):
 def fetch_smm_services(provider_id):
     provider = SMMProvider.query.get_or_404(provider_id)
     try:
-        if provider.api_protocol == 'samacard':
+        if provider.api_protocol == 'gh_store':
+            data = gh_store_request(provider, 'GET', 'products')
+            products = gh_unwrap(data, 'products')
+            if not isinstance(products, list):
+                raise ValueError('صيغة كتالوج GH Store غير متوقعة.')
+            # Preserve package hierarchy and fields. Do not wipe old imported rows if refresh fails.
+            imported_count = 0
+            for product in products:
+                if not isinstance(product, dict):
+                    continue
+                product_name = product.get('name', {})
+                if isinstance(product_name, dict):
+                    product_name = product_name.get('ar') or product_name.get('en') or 'GH Store'
+                packages = product.get('packages') or []
+                for package in packages:
+                    if not isinstance(package, dict) or package.get('id') is None:
+                        continue
+                    package_name = package.get('name', {})
+                    if isinstance(package_name, dict):
+                        package_name = package_name.get('ar') or package_name.get('en') or str(package['id'])
+                    cents = int(package.get('priceCents') or 0)
+                    existing = SMMCatalogService.query.filter_by(provider_id=provider.id, service_code=str(package['id'])).first()
+                    row = existing or SMMCatalogService(provider_id=provider.id, service_code=str(package['id']))
+                    row.name = str(package_name)[:240]
+                    row.category_name = str(product_name)[:160]
+                    row.rate = cents / 100.0
+                    row.min_quantity = 1
+                    row.max_quantity = max(1, int(package.get('maxQuantity') or 1))
+                    row.package_json = json.dumps({'productId': product.get('id'), 'package': package}, ensure_ascii=False)
+                    if not existing:
+                        db.session.add(row)
+                    imported_count += 1
+            if not imported_count:
+                raise ValueError('لم يعِد GH Store أي باقات صالحة.')
+            db.session.commit()
+            flash(f'تم استيراد {imported_count} باقة من GH Store مع حقولها.', 'success')
+            return redirect(url_for('admin_gh_store', provider_id=provider.id))
+        elif provider.api_protocol == 'samacard':
             data = samacard_request(provider, 'GET', 'client/api/products')
             items = unwrap_api_list(data, 'products', 'items', 'data')
         elif provider.api_protocol == 'alwan_store':
@@ -3539,6 +3702,16 @@ def fetch_smm_services(provider_id):
     except Exception as exc:
         db.session.rollback(); flash(f'تعذر جلب خدمات API: {str(exc)[:220]}', 'error')
     return redirect(url_for('admin'))
+
+@app.route('/admin/gh-store/<int:provider_id>')
+@admin_required
+def admin_gh_store(provider_id):
+    provider = SMMProvider.query.get_or_404(provider_id)
+    if provider.api_protocol != 'gh_store':
+        abort(404)
+    rows = SMMCatalogService.query.filter_by(provider_id=provider.id).order_by(SMMCatalogService.category_name, SMMCatalogService.name).all()
+    return render_template('page_admin_gh_store.html', provider=provider, packages=rows)
+
 
 @app.route('/admin/delete_smm_provider/<int:provider_id>', methods=['POST'])
 @admin_required
@@ -3704,7 +3877,8 @@ def add_service():
     if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
         flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
-    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
+    wholesale_price=max(0.0, request.form.get('wholesale_price', type=float) or 0.0)
+    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, wholesale_price=wholesale_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
         db.session.add(service)
         db.session.commit()
@@ -3757,6 +3931,7 @@ def update_service(service_id):
     service.price = price
     service.price_per_1000 = price
     service.merchant_price = max(0.0, request.form.get('merchant_price', type=float) or 0.0)
+    service.wholesale_price = max(0.0, request.form.get('wholesale_price', type=float) or 0.0)
     service.discount_percent = max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0))
     service.discount_active = request.form.get('discount_active') == '1'
     service.min_quantity = minimum if typ in ('smm', 'manual_quantity') else 1
@@ -4232,6 +4407,11 @@ with app.app_context():
         service_columns = {column['name'] for column in inspect(db.engine).get_columns('service')}
         if 'merchant_price' not in service_columns:
             db.session.execute(db.text('ALTER TABLE service ADD COLUMN merchant_price FLOAT NOT NULL DEFAULT 0'))
+        if 'wholesale_price' not in service_columns:
+            db.session.execute(db.text('ALTER TABLE service ADD COLUMN wholesale_price FLOAT NOT NULL DEFAULT 0'))
+        user_columns = {column['name'] for column in inspect(db.engine).get_columns('user')}
+        if 'merchant_tier' not in user_columns:
+            db.session.execute(db.text("ALTER TABLE \"user\" ADD COLUMN merchant_tier VARCHAR(20) NOT NULL DEFAULT 'merchant'"))
         if 'discount_percent' not in service_columns:
             db.session.execute(db.text('ALTER TABLE service ADD COLUMN discount_percent FLOAT NOT NULL DEFAULT 0'))
         if 'discount_active' not in service_columns:
@@ -4391,6 +4571,9 @@ with app.app_context():
         db.session.rollback()
     try:
         from sqlalchemy import inspect
+        catalog_columns = {column['name'] for column in inspect(db.engine).get_columns('smm_catalog_service')}
+        if 'package_json' not in catalog_columns:
+            db.session.execute(db.text("ALTER TABLE smm_catalog_service ADD COLUMN package_json TEXT DEFAULT '{}'"))
         provider_columns = {column['name'] for column in inspect(db.engine).get_columns('smm_provider')}
         for col in ('test_api_key', 'live_api_key', 'api_protocol'):
             if col not in provider_columns:

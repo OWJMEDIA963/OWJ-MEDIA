@@ -38,7 +38,7 @@
       {% endif %}
       <div>
         <h1 class="product-name">{{ service.name }}</h1>
-        {% set shown_price = (service.merchant_price if current_user and current_user.is_trusted_merchant and (service.merchant_price or 0) > 0 else (service.price_per_1000 or service.price if service.service_type in ['smm', 'manual_quantity'] else service.price)) %}
+        {% set shown_price = service_price_for(current_user, service, quantity_rate=service.service_type in ['smm', 'manual_quantity']) %}
         {% set campaign_pct = campaign_discount_for(service) %}
         {% set product_pct = (service.discount_percent or 0) if service.discount_active else 0 %}
         {% set all_pct = 1 - (1 - campaign_pct / 100) * (1 - product_pct / 100) %}

@@ -47,7 +47,7 @@ body.light-theme .yn-order-meta-item b{color:#172033}
           <h2 class="yn-order-name">{{ ord.service_name }}</h2>
           <span class="yn-order-id">ORDER #{{ ord.id }}</span>
         </div>
-        <span id="order-status-{{ ord.id }}" class="yn-order-status shrink-0 {% if ord.status == 'مكتمل' %}bg-emerald-500/15 text-emerald-300 border-emerald-400/20{% elif ord.status in ['فشل الطلب', 'مرفوض', 'فشل'] %}bg-rose-500/15 text-rose-300 border-rose-400/20{% else %}bg-amber-500/15 text-amber-300 border-amber-400/20{% endif %}">{{ ord.status }}</span>
+        <span id="order-status-{{ ord.id }}" class="yn-order-status shrink-0 {% if ord.status == 'تنفيذ يدوي عاجل' %}bg-rose-500/20 text-rose-200 border-rose-400/40{% elif ord.status == 'مكتمل' %}bg-emerald-500/15 text-emerald-300 border-emerald-400/20{% elif ord.status in ['فشل الطلب', 'مرفوض', 'فشل'] %}bg-rose-500/15 text-rose-300 border-rose-400/20{% else %}bg-amber-500/15 text-amber-300 border-amber-400/20{% endif %}">{{ 'قيد التنفيذ اليدوي' if ord.status == 'تنفيذ يدوي عاجل' else ord.status }}</span>
       </div>
       <div class="yn-order-meta">
         <div class="yn-order-meta-item">الكمية: <b>{{ ord.quantity }}</b></div>

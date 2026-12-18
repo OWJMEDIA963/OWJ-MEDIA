@@ -234,11 +234,24 @@ body.light-theme .owj-service-card img{background:#f3f8fc!important}
   .owj-subcategory-grid { grid-template-columns:repeat(auto-fill,minmax(220px,260px))!important; }
 }
 </style>
+<style id="ynova-subcategory-description-fix">
+.ynova-subcategory-description{width:100%;box-sizing:border-box;border:1px solid rgba(56,189,248,.32);border-right:4px solid #38bdf8;border-radius:16px;padding:13px 16px;background:linear-gradient(135deg,#12243b 0%,#0e1b2d 100%);color:#eaf4ff;box-shadow:0 5px 18px rgba(0,0,0,.12)}
+.ynova-subcategory-description-label{font-size:12px;font-weight:900;color:#7dd3fc;margin-bottom:5px}
+.ynova-subcategory-description-text{font-size:13px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;color:#e5edf8}
+body.light-theme .ynova-subcategory-description{background:linear-gradient(135deg,#eff7ff 0%,#fff 100%);border-color:#c6dcf5;border-right-color:#1976e8;color:#172b4d;box-shadow:0 5px 16px rgba(23,55,105,.07)}
+body.light-theme .ynova-subcategory-description-label{color:#1768c5}
+body.light-theme .ynova-subcategory-description-text{color:#334155}
+</style>
 <div class="max-w-7xl mx-auto px-3 sm:px-5 py-5 sm:py-7 space-y-6">
     <div class="bg-gray-900 border border-gray-800 rounded-2xl py-3 px-4 text-center shadow">
         <h1 class="text-base sm:text-xl font-black text-white">{{ category.name }}</h1>
     </div>
-    {% if category.parent_id and category.description %}<div class="rounded-2xl border border-cyan-400/20 bg-slate-900/70 px-4 py-3 text-xs sm:text-sm leading-7 text-gray-200 whitespace-pre-line">{{ category.description }}</div>{% endif %}
+    {% if category.parent_id and category.description and category.description.strip() %}
+    <section class="ynova-subcategory-description" aria-label="وصف القسم">
+      <div class="ynova-subcategory-description-label">نبذة عن القسم</div>
+      <div class="ynova-subcategory-description-text">{{ category.description }}</div>
+    </section>
+    {% endif %}
 
     {% if subcategories %}
     <section class="space-y-3"><h2 class="text-base sm:text-lg font-black text-white">الأقسام الفرعية</h2><div class="owj-subcategory-grid grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">{% for sub in subcategories %}<a href="/category/{{ sub.id }}" class="owj-subcategory-card min-w-0 overflow-hidden rounded-xl sm:rounded-2xl text-center text-sm sm:text-base font-black text-white hover:border-cyan-400 transition">{% if sub.image_url %}<img src="{{ sub.image_url }}" alt="{{ sub.name }}" loading="lazy" class="block w-full aspect-square object-contain p-2 bg-gradient-to-br from-slate-800 to-gray-950">{% else %}<div class="flex w-full aspect-[4/3] items-center justify-center bg-gradient-to-br from-cyan-950 to-gray-900 text-2xl font-black text-cyan-300">{{ sub.name[:1] }}</div>{% endif %}<div class="p-2.5"><div class="line-clamp-2">{{ sub.name }}</div><p class="mt-1 text-[10px] font-normal text-cyan-300">{{ sub.services|length }} منتجات</p></div></a>{% endfor %}</div></section>

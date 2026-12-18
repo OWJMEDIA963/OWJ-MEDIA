@@ -2091,10 +2091,21 @@ def place_order(service_id):
             quantity = 1
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
-            notify_admins('تنبيه: مزوّد API غير متاح', f'تعذر تنفيذ طلب {service.name} للمستخدم {user.username} (#{user.id}) لأن مزوّد API غير مربوط أو متوقف. المنتج #{service.id}.', url_for('admin_catalog_page'))
+            reason = 'المزوّد غير مربوط أو متوقف أو لا يوجد رقم خدمة صالح.'
+            user.balance_usd -= total
+            order = Order(user_id=user.id, service_id=service.id, service_name=service.name,
+                link=link, quantity=quantity, total_price=total, status='تنفيذ يدوي عاجل',
+                provider_order_id='', status_note='تحويل تلقائي لليدوي: ' + reason)
+            db.session.add(order); db.session.flush()
+            if applied_coupon:
+                applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
+                db.session.add(CouponUse(coupon_id=applied_coupon.id, user_id=user.id, order_id=order.id, discount=discount))
+            notify_admins(f'🚨 تنفيذ يدوي عاجل - الطلب #{order.id}',
+                f'**هذا الطلب وصلني لازم حوّله يدوي وبسرعة**\nرقم الطلب: #{order.id}\nالعميل: {user.username} (ID: {user.id})\nالمنتج: {service.name}\nالبيانات: {link}\nالقيمة: ${format_money(total)}\nالسبب: {reason}',
+                url_for('admin_orders_page'))
             db.session.commit()
-            flash('هذه الخدمة التلقائية غير مربوطة بمزوّد API بشكل صحيح. تم تنبيه الإدارة.', 'error')
-            return redirect(url_for('product_page', service_id=service.id))
+            flash('تعذر التنفيذ التلقائي، تم تحويل طلبك للإدارة للتنفيذ اليدوي.', 'success')
+            return redirect(url_for('my_orders'))
         try:
             # SMM providers commonly expect application/x-www-form-urlencoded.
             # requests encodes the data dict accordingly; do not send JSON and form data together.
@@ -2185,12 +2196,24 @@ def place_order(service_id):
             if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
             provider_order_id = str(remote_id)
         except Exception as exc:
-            app.logger.warning('SMM provider order failed: %s', exc)
+            app.logger.warning('SMM provider order failed; queueing manual fulfillment: %s', exc)
             provider_label = provider.name if provider else f'المزوّد #{service.api_provider_id or "غير محدد"}'
-            notify_admins('فشل شحن عبر مزوّد API', f'فشل تنفيذ طلب المنتج «{service.name}» للمستخدم {user.username} (#{user.id}). المزوّد: {provider_label}. السبب التقني: {str(exc)[:280]}. لم يتم خصم رصيد الزبون.', url_for('admin_orders_page'))
+            reason = str(exc)[:280]
+            # Persist the customer's paid order in the manual queue instead of losing it.
+            user.balance_usd -= total
+            order = Order(user_id=user.id, service_id=service.id, service_name=service.name,
+                link=link, quantity=quantity, total_price=total, status='تنفيذ يدوي عاجل',
+                provider_order_id='', status_note=f'تحويل تلقائي لليدوي بعد فشل API ({provider_label}): {reason}')
+            db.session.add(order); db.session.flush()
+            if applied_coupon:
+                applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
+                db.session.add(CouponUse(coupon_id=applied_coupon.id, user_id=user.id, order_id=order.id, discount=discount))
+            notify_admins(f'🚨🚨 طلب يحتاج تنفيذ يدوي فوراً #{order.id}',
+                f'**هذا الطلب وصلني، لازم حوّله يدوي وبسرعة.**\nرقم الطلب: #{order.id}\nالعميل: {user.username} (ID: {user.id})\nالمنتج: {service.name}\nبيانات الشحن: {link}\nالكمية: {quantity}\nالقيمة: ${format_money(total)}\nالمزوّد: {provider_label}\nسبب التحويل: {reason}\nيرجى التحقق من لوحة المزود قبل التنفيذ إذا كان الخطأ بسبب انتهاء مهلة الاتصال، لتجنب الشحن المكرر.',
+                url_for('admin_orders_page'))
             db.session.commit()
-            flash('الخدمة غير متاحة حالياً، تم تنبيه الإدارة ولم يتم خصم رصيدك.', 'error')
-            return redirect(url_for('product_page', service_id=service.id))
+            flash('تعذر الشحن التلقائي، تم تسجيل طلبك وتحويله للإدارة للتنفيذ اليدوي.', 'success')
+            return redirect(url_for('my_orders'))
     user.balance_usd -= total
     initial_delivery = ''
     if service.service_type in ('smm', 'smm_fixed') and provider and isinstance(api_result, dict):
@@ -4192,13 +4215,16 @@ def update_category(category_id):
         uploaded = save_uploaded_image('category_image_file')
         image_url = uploaded or request.form.get('category_image_url', '').strip()
         category.name = name
+        # Save descriptions only for subcategories; preserve main-category data.
+        if category.parent_id:
+            category.description = request.form.get('category_description', '').strip()[:2000]
         if image_url:
             category.image_url = image_url
         elif request.form.get('remove_category_image') == '1':
             category.image_url = ''
         category.sort_order = max(0, min(request.form.get('sort_order', type=int) or 0, 1000000))
         db.session.commit()
-        flash('تم حفظ اسم القسم وصورته وترتيبه.', 'success')
+        flash('تم حفظ بيانات القسم ووصفه وصورته وترتيبه.', 'success')
     except ValueError as exc:
         db.session.rollback()
         flash(str(exc), 'error')

@@ -559,6 +559,7 @@
                 <option value="">اختر مزوّد API</option>
                 {% for provider in smm_providers %}<option value="{{ provider.id }}">{{ provider.name }}</option>{% endfor %}
               </select>
+              <div id="addProductSelectedProvider" class="sm:col-span-2 rounded-lg border border-cyan-500/30 bg-cyan-950/30 px-3 py-2 text-[11px] text-cyan-200" aria-live="polite">السيرفر المختار: لم يتم اختيار سيرفر بعد</div>
               <input name="api_service_id" id="addProductApiServiceId" placeholder="رقم الخدمة لدى المزوّد" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white">
               <p class="sm:col-span-2 text-[10px] text-gray-400">تظهر هذه الحقول عند اختيار خدمة تلقائية API. يمكنك إضافة مزوّد جديد من قسم مزوّدي API في لوحة الإدارة.</p>
             </div>
@@ -622,6 +623,7 @@
             <div class="api-settings grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div><label class="block text-[11px] font-bold text-gray-300 mb-1">مزوّد API للخدمة</label>
                     <select id="apiProviderSelect" name="api_provider_id" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="">-- اختر مزوّد API --</option>{% for provider in smm_providers %}<option value="{{ provider.id }}">{{ provider.name }}</option>{% endfor %}</select>
+                    <div id="selectedApiProviderName" class="mt-2 rounded-lg border border-cyan-500/30 bg-cyan-950/30 px-3 py-2 text-[11px] text-cyan-200" aria-live="polite">السيرفر المختار: لم يتم اختيار سيرفر بعد</div>
                 </div>
                 <div class="sm:col-span-2 rounded-xl border border-sky-500/30 bg-sky-950/20 p-3 space-y-2"><label class="block text-[11px] font-bold text-sky-300">اختيار خدمة جُلبت من API (اختياري)</label><select id="apiCatalogPicker" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="">اختر خدمة من الكتالوج المحفوظ</option>{% for item in smm_catalog_services %}<option value="{{ item.service_code }}" data-provider="{{ item.provider_id }}" data-name="{{ item.name|e }}" data-rate="{{ item.rate }}" data-min="{{ item.min_quantity }}" data-max="{{ item.max_quantity }}">{{ item.provider.name }} · #{{ item.service_code }} · {{ item.name }} · {{ item.rate }}$ / 1000</option>{% endfor %}</select><button type="button" id="useApiCatalogService" class="rounded-lg bg-sky-500 px-4 py-2 text-xs font-black text-gray-950">استخدام رقم الخدمة في نموذج المنتج</button><p class="text-[10px] text-gray-400">عند الاختيار يتم تعبئة رقم الخدمة والمزوّد والسعر والحدود تلقائياً.</p></div>
                 <div><label class="block text-[11px] font-bold text-gray-300 mb-1">رقم الخدمة لدى مزوّد SMM</label><input id="apiServiceIdInput" name="api_service_id" placeholder="Service ID من لوحة المزوّد" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"></div>
@@ -820,12 +822,16 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
    refresh();
  });
  // Product forms use the original normal POST flow to avoid stuck AJAX/loading states.
+ const providerNameLabel=document.getElementById('selectedApiProviderName');
+ const providerSelect=document.getElementById('apiProviderSelect');
+ const refreshProviderName=()=>{if(!providerNameLabel||!providerSelect)return;const opt=providerSelect.options[providerSelect.selectedIndex];providerNameLabel.textContent='السيرفر المختار: '+(providerSelect.value&&opt?opt.textContent.trim():'لم يتم اختيار سيرفر بعد');};
+ if(providerSelect){providerSelect.addEventListener('change',refreshProviderName);refreshProviderName();}
  const picker=document.getElementById('apiCatalogPicker'), useBtn=document.getElementById('useApiCatalogService');
  if(!picker||!useBtn)return;
  useBtn.addEventListener('click',()=>{
   const opt=picker.options[picker.selectedIndex]; if(!opt||!opt.value){alert('اختر خدمة من الكتالوج أولاً');return;}
   const form=picker.closest('form'), id=document.getElementById('apiServiceIdInput'), provider=document.getElementById('apiProviderSelect'), rate=document.getElementById('productApiRate'), min=document.getElementById('productApiMin'), max=document.getElementById('productApiMax'), name=form?form.querySelector('input[name="name"]'):null;
-  if(id)id.value=opt.value;if(provider)provider.value=opt.dataset.provider;if(rate)rate.value=opt.dataset.rate;if(min)min.value=opt.dataset.min;if(max)max.value=opt.dataset.max;if(name&&!name.value)name.value=opt.dataset.name;
+  if(id)id.value=opt.value;if(provider){provider.value=opt.dataset.provider;provider.dispatchEvent(new Event('change'));}if(rate)rate.value=opt.dataset.rate;if(min)min.value=opt.dataset.min;if(max)max.value=opt.dataset.max;if(name&&!name.value)name.value=opt.dataset.name;
   const type=document.querySelector('form[action="/admin/add_service"] select[name="service_type"]');if(type)type.value='smm';
   alert('تم تعبئة رقم الخدمة والمزوّد والسعر والحدود في نموذج المنتج.');
  });
@@ -860,7 +866,10 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
   const fields=document.getElementById('addProductApiFields');
   const provider=document.getElementById('addProductApiProvider');
   const serviceId=document.getElementById('addProductApiServiceId');
+  const providerLabel=document.getElementById('addProductSelectedProvider');
   if(!type || !fields) return;
+  function syncProviderName(){if(!providerLabel||!provider)return;const opt=provider.options[provider.selectedIndex];providerLabel.textContent='السيرفر المختار: '+(provider.value&&opt?opt.textContent.trim():'لم يتم اختيار سيرفر بعد');}
+  if(provider){provider.addEventListener('change',syncProviderName);syncProviderName();}
   function syncApiFields(){
     const active=['smm','smm_fixed'].includes(type.value);
     fields.classList.toggle('hidden',!active);

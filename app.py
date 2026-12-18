@@ -947,6 +947,12 @@ def maintenance_page():
     return render_template('page_maintenance.html'), 503
 
 
+@app.route('/admin/maintenance')
+@admin_required
+def admin_maintenance_page():
+    return render_template('page_admin_maintenance.html', maintenance_enabled=(get_site_setting('maintenance_mode', '0') == '1'))
+
+
 @app.route('/admin/maintenance/toggle', methods=['POST'])
 @admin_required
 def toggle_global_maintenance():
@@ -959,7 +965,7 @@ def toggle_global_maintenance():
         row.value = '1' if enabled else '0'
     db.session.commit()
     flash('تم تفعيل وضع الصيانة. لوحة الإدارة والنسخ الاحتياطي ما زالا متاحين.' if enabled else 'تم إيقاف وضع الصيانة وعودة المتجر للعمل.', 'success')
-    return redirect(url_for('admin'))
+    return redirect(url_for('admin_maintenance_page'))
 
 
 @app.route('/admin/featured_products', methods=['POST'])

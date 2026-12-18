@@ -1,0 +1,34 @@
+{% extends "page_base.html" %}
+{% block title %}وضع الصيانة | YNOVA STORE{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl space-y-5 px-4 py-7 pb-28" dir="rtl">
+  <header class="rounded-3xl border border-sky-400/25 bg-gradient-to-br from-slate-900 to-slate-950 p-5 shadow-xl">
+    <div class="flex items-center justify-between gap-3">
+      <div><p class="text-xs font-black tracking-wider text-sky-300">YNOVA STORE · ADMIN</p><h1 class="mt-2 text-2xl font-black text-white">🛠️ وضع الصيانة</h1><p class="mt-2 text-sm leading-7 text-slate-300">تحكم بتوقف المتجر أمام الزوار مع إبقاء لوحة الإدارة متاحة لك.</p></div>
+      <a href="/admin" class="shrink-0 rounded-xl border border-slate-600 px-3 py-2 text-xs font-bold text-white">لوحة الإدارة</a>
+    </div>
+  </header>
+  <section class="rounded-3xl border border-slate-700 bg-slate-900 p-5 shadow-lg">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div><p class="text-xs font-bold text-slate-400">الحالة الحالية للمتجر</p>
+        {% if maintenance_enabled %}<span class="mt-3 inline-flex rounded-full border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm font-black text-amber-300">● وضع الصيانة مفعّل</span>
+        {% else %}<span class="mt-3 inline-flex rounded-full border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-sm font-black text-emerald-300">● المتجر يعمل بشكل طبيعي</span>{% endif %}
+      </div>
+      <form method="post" action="/admin/maintenance/toggle" onsubmit="return confirm('{{ 'هل تريد إيقاف وضع الصيانة وإعادة فتح المتجر للزوار؟' if maintenance_enabled else 'هل تريد تفعيل وضع الصيانة وإخفاء المتجر عن الزوار؟' }}')">
+        <input type="hidden" name="enabled" value="{{ '0' if maintenance_enabled else '1' }}">
+        <button type="submit" class="rounded-2xl px-6 py-4 text-sm font-black shadow-lg {{ 'bg-emerald-500 text-slate-950' if maintenance_enabled else 'bg-amber-400 text-slate-950' }}">{{ 'إيقاف وضع الصيانة' if maintenance_enabled else 'تفعيل وضع الصيانة' }}</button>
+      </form>
+    </div>
+    <div class="mt-5 rounded-2xl border border-slate-700 bg-slate-950/70 p-4 text-sm leading-7 text-slate-300">
+      <p class="font-black text-sky-200">ماذا يحدث عند التفعيل؟</p>
+      <ul class="mt-2 list-inside list-disc space-y-1">
+        <li>تظهر صفحة الصيانة للزوار بدلاً من صفحات المتجر.</li>
+        <li>تبقى لوحة الإدارة متاحة لحساب المدير.</li>
+        <li>يمكنك إيقاف الصيانة من هذه الصفحة في أي وقت.</li>
+        <li>عمليات النسخ الاحتياطي والاستعادة تفعّل الصيانة مؤقتاً وتحاول إعادة الحالة السابقة بعد انتهائها.</li>
+      </ul>
+    </div>
+  </section>
+  <a href="/admin/backup" class="flex items-center justify-between gap-3 rounded-2xl border border-cyan-400/25 bg-cyan-500/10 p-4 text-sm font-black text-cyan-200"><span>🗄️ النسخ الاحتياطي والاستعادة</span><span>←</span></a>
+</div>
+{% endblock %}

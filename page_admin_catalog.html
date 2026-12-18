@@ -243,12 +243,7 @@
             </form>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <section class="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4 space-y-3">
-                <div><h2 class="text-sm font-black text-amber-300">وضع الصيانة العام</h2><p class="mt-1 text-[11px] leading-6 text-gray-400">يوقف صفحات وعمليات الزوار، مع إبقاء لوحة الإدارة والنسخ الاحتياطي والاستعادة متاحة للمدير.</p></div>
-                <div class="flex flex-wrap items-center gap-2"><span class="rounded-full px-3 py-1 text-[11px] font-black {{ 'bg-rose-500/15 text-rose-300' if maintenance_enabled else 'bg-emerald-500/15 text-emerald-300' }}">{{ 'الصيانة مفعّلة' if maintenance_enabled else 'المتجر يعمل' }}</span>
-                <form method="post" action="/admin/maintenance/toggle"><input type="hidden" name="enabled" value="{{ '0' if maintenance_enabled else '1' }}"><button class="rounded-xl px-4 py-2.5 text-xs font-black text-white {{ 'bg-emerald-600 hover:bg-emerald-500' if maintenance_enabled else 'bg-rose-600 hover:bg-rose-500' }}">{{ 'إيقاف الصيانة' if maintenance_enabled else 'تفعيل الصيانة' }}</button></form></div>
-            </section>
-            <section class="rounded-2xl border border-cyan-400/25 bg-cyan-500/5 p-4 space-y-3">
+                <section class="rounded-2xl border border-cyan-400/25 bg-cyan-500/5 p-4 space-y-3">
                 <div><h2 class="text-sm font-black text-cyan-300">المنتجات الأكثر طلباً</h2><p class="mt-1 text-[11px] text-gray-400">اختر المنتجات التي تظهر في الشريط المتحرك أعلى الأقسام.</p></div>
                 <form method="post" action="/admin/featured_products" class="space-y-2"><div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-auto rounded-xl border border-gray-700/70 p-2">
                 {% for service in services if service.is_available %}<label class="flex items-center gap-2 rounded-lg bg-gray-950/50 p-2 text-[11px] text-gray-200"><input type="checkbox" name="featured_service_ids" value="{{ service.id }}" {% if service.id in featured_service_ids %}checked{% endif %}><span class="truncate">{{ service.name }}</span></label>{% endfor %}

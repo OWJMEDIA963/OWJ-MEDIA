@@ -9,9 +9,10 @@
     <meta name="keywords" content="YNOVA STORE, YNOVA, YNOVASTORE, Y NOVA, ينوفا, ينوفا ستور, يانوفا ستور, متجر ينوفا, ينوفا سوريا, YNOVA Syria, شحن ألعاب سوريا, شحن تطبيقات, شحن فري فاير, فري فاير, شحن ببجي, ببجي, شدات ببجي, شحن جواهر, بطاقات ألعاب, أكواد ألعاب, خدمات رقمية سوريا">
     <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
     <link rel="canonical" href="{{ (config.get('SITE_URL') or 'https://ynovastore.com').rstrip('/') }}{{ request.path }}">
-    <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" sizes="192x192" href="/assets/asset_ynova-favicon-192.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/assets/asset_ynova-touch-180.png">
+    <link rel="icon" href="/favicon.ico?v=2" sizes="any">
+    <link rel="icon" type="image/png" sizes="48x48" href="/assets/asset_ynova-favicon-48.png?v=2">
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/asset_ynova-favicon-192.png?v=2">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/asset_ynova-touch-180.png?v=2">
     <meta name="theme-color" content="#071426">
     <meta property="og:type" content="website"><meta property="og:site_name" content="YNOVA STORE">
     <meta property="og:title" content="YNOVA STORE | ينوفا ستور - شحن ألعاب وخدمات رقمية">
@@ -27,7 +28,7 @@
     <meta name="twitter:image" content="{{ (config.get('SITE_URL') or 'https://ynovastore.com').rstrip('/') }}/assets/ynova-share-card-v10.webp">
     {% if seo_home %}
     <script type="application/ld+json">
-    {{ {'@context':'https://schema.org','@type':'OnlineStore','name':'YNOVA STORE','alternateName':['YNOVA','YNOVASTORE','ينوفا ستور','ينوفا سوريا','يانوفا ستور'],'url':'https://ynovastore.com/','logo':'https://ynovastore.com/assets/asset_ynova-logo.png','image':'https://ynovastore.com/assets/ynova-share-card-v10.webp','description':'متجر ينوفا سوريا للخدمات الرقمية وشحن الألعاب والتطبيقات، بما فيها ببجي وفري فاير.','areaServed':{'@type':'Country','name':'Syria'},'availableLanguage':['Arabic']}|tojson }}
+    {{ {'@context':'https://schema.org','@type':'OnlineStore','name':'YNOVA STORE','alternateName':['YNOVA','YNOVASTORE','ينوفا ستور','ينوفا سوريا','يانوفا ستور'],'url':'https://ynovastore.com/','logo':'https://ynovastore.com/assets/asset_ynova-favicon-192.png','image':'https://ynovastore.com/assets/ynova-share-card-v10.webp','description':'متجر ينوفا سوريا للخدمات الرقمية وشحن الألعاب والتطبيقات، بما فيها ببجي وفري فاير.','areaServed':{'@type':'Country','name':'Syria'},'availableLanguage':['Arabic']}|tojson }}
     </script>
     {% endif %}
     <meta name="theme-color" content="#0b0f19">
@@ -506,6 +507,34 @@ body.light-theme main input,body.light-theme main textarea,body.light-theme main
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 </style>
+
+<style id="ynova-contrast-and-upload-fix">
+/* Consistent, readable light/dark surfaces, especially in admin forms. */
+.yn-product-upload{display:block!important;border:1px dashed #6b91c7!important;border-radius:16px!important;padding:14px!important;background:#10233c!important;color:#edf4ff!important}
+.yn-product-upload .yn-upload-title{display:block;color:#eaf2ff!important;font-weight:900!important;margin-bottom:9px}
+.yn-product-upload .yn-upload-help{display:block;color:#c4d2e5!important;line-height:1.8!important;margin-top:9px}
+.yn-product-upload input[type=file]{display:block;width:100%;max-width:100%;padding:10px;border-radius:12px;background:#0a1729!important;color:#f4f7fb!important;border:1px solid #35516f!important}
+.yn-product-upload input[type=file]::file-selector-button{border:0;border-radius:9px;padding:9px 13px;margin-inline-end:10px;background:#2c70dc;color:#fff;font-weight:900}
+body.light-theme .yn-product-upload{background:#edf4ff!important;border-color:#9bb7dc!important;color:#17243a!important;box-shadow:0 4px 14px rgba(31,69,120,.07)!important}
+body.light-theme .yn-product-upload .yn-upload-title{color:#17345d!important}
+body.light-theme .yn-product-upload .yn-upload-help{color:#435875!important}
+body.light-theme .yn-product-upload input[type=file]{background:#fff!important;color:#17243a!important;border-color:#c2d2e7!important}
+body.light-theme .yn-product-upload input[type=file]::file-selector-button{background:#245fd0;color:#fff}
+body.light-theme main .text-blue-100,body.light-theme main .text-blue-200,body.light-theme main .text-blue-300,body.light-theme main .text-sky-100,body.light-theme main .text-sky-200,body.light-theme main .text-sky-300{color:#234b82!important}
+body.light-theme main .bg-blue-600,body.light-theme main .bg-blue-700,body.light-theme main .bg-blue-800,body.light-theme main .bg-cyan-500{color:#fff!important}
+body.light-theme main .profile-panel,body.light-theme main .profile-panel *{text-shadow:none!important}
+body.light-theme main .profile-panel .text-cyan-400{color:#176b88!important}
+body.light-theme main .profile-panel .text-amber-300{color:#8a5a08!important}
+.currency-switcher{background:#10233c!important;color:#f4f7fb!important;border:1px solid #345578!important}
+.profile-wallet-balance{background:linear-gradient(135deg,#123e83,#1765c9)!important;color:#fff!important}
+.profile-wallet-balance p{color:#fff!important}
+.profile-wallet-balance .text-cyan-400{color:#fff!important}
+body.light-theme .profile-wallet-balance{background:linear-gradient(135deg,#1d5fba,#2877df)!important;color:#fff!important}
+body.light-theme .profile-wallet-balance p{color:#fff!important}
+body.light-theme .currency-switcher{background:#fff!important;color:#17243a!important;border-color:#b9cbe3!important}
+body.light-theme .currency-switcher option{background:#fff;color:#17243a}
+</style>
+
 </head>
 <body class="min-h-screen flex flex-col justify-between pb-28 {% if active_store_campaign and active_store_campaign.layout_style == 'full' %}yn-campaign-full{% endif %}" {% if active_store_campaign %}style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }}"{% endif %}>
 <script>document.body.classList.toggle('light-theme', document.documentElement.dataset.initialTheme === 'light');</script>
@@ -533,7 +562,7 @@ body.light-theme main input,body.light-theme main textarea,body.light-theme main
             <button type="button" onclick="toggleTheme()" class="w-full flex items-center justify-between px-4 py-3 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-xs font-bold mb-4"><span>المظهر: ليلي / نهاري</span><span id="themeToggleIcon">☀️</span></button>
             <form method="post" action="/currency/set" class="mb-4 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3">
               <label for="storeCurrencyMenu" class="mb-2 block text-xs font-black text-sky-200">💱 عملة عرض الأسعار</label>
-              <select id="storeCurrencyMenu" name="currency" onchange="this.form.submit()" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-bold text-white">
+              <select id="storeCurrencyMenu" name="currency" onchange="this.form.submit()" class="currency-switcher w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-bold text-white">
                 <option value="USD" {% if store_currency == 'USD' %}selected{% endif %}>الدولار الأمريكي ($)</option>
                 <option value="SYP" {% if store_currency == 'SYP' %}selected{% endif %} {% if currency_rate <= 0 %}disabled{% endif %}>الليرة السورية (ل.س)</option>
               </select>
@@ -617,7 +646,7 @@ body.light-theme main input,body.light-theme main textarea,body.light-theme main
                 {% if current_user %}
                 <a href="/notifications" aria-label="الإشعارات" class="relative inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-700 bg-slate-800/70 text-blue-200"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>{% if unread_notification_count %}<span class="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-[9px] font-black text-white flex items-center justify-center">{{unread_notification_count}}</span>{% endif %}</a><a href="/deposit" aria-label="رصيدي وشحن المحفظة" class="inline-flex items-center gap-2 bg-blue-500/10 border border-blue-400/30 text-blue-300 px-3.5 py-1.5 rounded-xl text-xs font-black hover:bg-blue-500/15 transition-colors">
                     <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="2.5"/><path d="M3 9h18M16 14h2M6 6V4.8A1.8 1.8 0 017.8 3h10.4A1.8 1.8 0 0120 4.8V6"/></svg>
-                    <span>${{ "%.2f"|format(current_user.balance_usd) }}</span>
+                    <span>{{ current_user.balance_usd|display_balance }}</span>
                 </a>
                 {% if current_user.role == 'admin' %}
                 <a href="/admin" class="bg-amber-500 text-gray-950 px-3 py-1.5 rounded-xl text-xs font-black">لوحة التحكم</a>

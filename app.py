@@ -114,6 +114,7 @@ def display_currency_price(value):
 
 
 app.jinja_env.filters['display_price'] = display_currency_price
+app.jinja_env.filters['display_balance'] = display_currency_price
 
 
 def set_site_setting(key, value):
@@ -685,6 +686,28 @@ def notify_admins(title, message, url='/admin'):
     for admin_user in User.query.filter_by(role='admin').all():
         send_user_notification(admin_user.id, title, message, url)
     send_admin_email_notification(title, message, url)
+
+
+
+def notify_provider_outage(provider, title, message, cooldown_minutes=15):
+    """Notify admins of API outages, with a per-provider cooldown."""
+    provider_id = (provider if isinstance(provider, int) else (getattr(provider, 'id', None) or 0))
+    key = f'provider_alert_last_{provider_id}'
+    row = SiteSetting.query.filter_by(key=key).first()
+    now = datetime.utcnow()
+    if row:
+        try:
+            last = datetime.fromisoformat(row.value)
+            if now - last < timedelta(minutes=cooldown_minutes):
+                return False
+        except Exception:
+            pass
+        row.value = now.isoformat()
+    else:
+        db.session.add(SiteSetting(key=key, value=now.isoformat()))
+    notify_admins(title, message, url_for('admin_orders_page'))
+    db.session.commit()
+    return True
 
 
 def get_or_create_single_support_ticket(user_id):
@@ -1626,6 +1649,8 @@ def public_api_create_order():
     if service.service_type in ('smm', 'smm_fixed'):
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
+            notify_admins('تنبيه: مزوّد API غير متاح', f'طلب API خارجي للخدمة {service.name} تعذّر لأن المزوّد غير مربوط أو متوقف. حساب API المستخدم #{user.id}.', url_for('admin_catalog_page'))
+            db.session.commit()
             return jsonify(success=False, error='provider_not_configured', message='الخدمة غير مربوطة بمزوّد بشكل صحيح.'), 409
         try:
             if provider.api_protocol == 'samacard':
@@ -1660,7 +1685,10 @@ def public_api_create_order():
             provider_order_id = str(remote_id)
         except Exception as exc:
             app.logger.warning('API customer provider order failed: %s', exc)
-            return jsonify(success=False, error='provider_rejected', message='المزوّد لم يقبل الطلب. لم يتم خصم رصيدك.'), 502
+            provider_label = provider.name if provider else f'المزوّد #{service.api_provider_id or "غير محدد"}'
+            notify_admins('فشل طلب API خارجي', f'فشل تنفيذ طلب API للخدمة «{service.name}» من حساب المستخدم #{user.id}. المزوّد: {provider_label}. السبب: {str(exc)[:260]}. لم يتم خصم الرصيد.', url_for('admin_orders_page'))
+            db.session.commit()
+            return jsonify(success=False, error='provider_rejected', message='المزوّد لم يقبل الطلب. تم تنبيه الإدارة ولم يتم خصم رصيدك.'), 502
     # Recheck balance immediately before debit to reduce concurrent overspending.
     db.session.refresh(user)
     if float(user.balance_usd or 0) + 1e-9 < total:
@@ -1784,6 +1812,7 @@ def refresh_api_order_status(order):
         return
     provider = SMMProvider.query.filter_by(id=order.service.api_provider_id, is_active=True).first()
     if not provider:
+        notify_provider_outage(order.service.api_provider_id or 0, 'تنبيه: مزوّد API متوقف أو غير موجود', f'الطلب #{order.id} مرتبط بمزوّد API غير نشط أو محذوف. الخدمة: {order.service_name}. يرجى مراجعة إعدادات المزوّد.')
         return
     try:
         if provider.api_protocol == 'gh_store':
@@ -1838,6 +1867,10 @@ def refresh_api_order_status(order):
             return
         previous = order.status
         order.status = new_status
+        if new_status == 'فشل الطلب' and previous != 'فشل الطلب':
+            provider_label = provider.name if provider else 'مزوّد غير معروف'
+            refund_label = 'تم استرداد المبلغ تلقائياً' if refund_changed else 'يرجى مراجعة الرصيد'
+            notify_admins(f'فشل شحن الطلب #{order.id}', f'أعاد المزوّد {provider_label} حالة الطلب «{order.service_name}» إلى فشل. المستخدم #{order.user_id}. {refund_label}.', url_for('admin_orders_page'))
         send_user_notification(
             order.user_id,
             f'تحديث حالة الطلب #{order.id}',
@@ -1848,6 +1881,10 @@ def refresh_api_order_status(order):
     except Exception as exc:
         db.session.rollback()
         app.logger.warning('Could not refresh provider status for local order #%s: %s', order.id, exc)
+        try:
+            notify_provider_outage(provider, 'تنبيه: تعذّر الاتصال بمزوّد API', f'تعذّر فحص حالة الطلب #{order.id} لدى المزوّد {provider.name}. قد يكون API متوقفاً أو الاتصال متعثراً. التفاصيل: {str(exc)[:240]}')
+        except Exception:
+            app.logger.exception('Could not notify admins about provider outage')
 
 
 @app.route('/api/my_orders/status')
@@ -2035,7 +2072,9 @@ def place_order(service_id):
             quantity = 1
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
-            flash('هذه الخدمة التلقائية غير مربوطة بمزوّد API بشكل صحيح. تواصل مع الإدارة.', 'error')
+            notify_admins('تنبيه: مزوّد API غير متاح', f'تعذر تنفيذ طلب {service.name} للمستخدم {user.username} (#{user.id}) لأن مزوّد API غير مربوط أو متوقف. المنتج #{service.id}.', url_for('admin_catalog_page'))
+            db.session.commit()
+            flash('هذه الخدمة التلقائية غير مربوطة بمزوّد API بشكل صحيح. تم تنبيه الإدارة.', 'error')
             return redirect(url_for('product_page', service_id=service.id))
         try:
             # SMM providers commonly expect application/x-www-form-urlencoded.
@@ -2128,7 +2167,10 @@ def place_order(service_id):
             provider_order_id = str(remote_id)
         except Exception as exc:
             app.logger.warning('SMM provider order failed: %s', exc)
-            flash('الخدمة غير متاحة حاليا، حاول بعد 5 دقائق.', 'error')
+            provider_label = provider.name if provider else f'المزوّد #{service.api_provider_id or "غير محدد"}'
+            notify_admins('فشل شحن عبر مزوّد API', f'فشل تنفيذ طلب المنتج «{service.name}» للمستخدم {user.username} (#{user.id}). المزوّد: {provider_label}. السبب التقني: {str(exc)[:280]}. لم يتم خصم رصيد الزبون.', url_for('admin_orders_page'))
+            db.session.commit()
+            flash('الخدمة غير متاحة حالياً، تم تنبيه الإدارة ولم يتم خصم رصيدك.', 'error')
             return redirect(url_for('product_page', service_id=service.id))
     user.balance_usd -= total
     initial_delivery = ''
@@ -2172,9 +2214,19 @@ def deposit():
     payments = PaymentMethod.query.order_by(PaymentMethod.id.desc()).all()
     if request.method == 'POST':
         if not session.get('user_id'): return redirect(url_for('login'))
-        try: amount = float(request.form.get('amount', '0'))
-        except ValueError: amount = 0
-        if amount <= 0:
+        try: entered_amount = float(request.form.get('amount', '0'))
+        except (TypeError, ValueError): entered_amount = 0
+        currency = (session.get('store_currency') or 'USD').upper()
+        try: rate = float(get_site_setting('syp_per_usd', '0') or 0)
+        except (TypeError, ValueError): rate = 0.0
+        if currency == 'SYP':
+            if rate <= 0:
+                flash('سعر صرف الليرة غير مضبوط حالياً. اختر الدولار أو راجع الإدارة.', 'error')
+                return redirect(url_for('deposit'))
+            amount = entered_amount / rate
+        else:
+            amount = entered_amount
+        if entered_amount <= 0 or amount <= 0:
             flash('أدخل مبلغاً صحيحاً.', 'error')
         else:
             payment_id = request.form.get('payment_method_id', type=int)
@@ -2183,7 +2235,7 @@ def deposit():
                 flash('اختر طريقة الدفع المناسبة قبل إرسال الطلب.', 'error')
                 return redirect(url_for('deposit'))
             try:
-                proof_images = [save_deposit_proof_image(f'proof_image_{i}') for i in range(1, 4)]
+                proof_image = save_deposit_proof_image('proof_image')
             except ValueError as exc:
                 flash(str(exc), 'error')
                 return redirect(url_for('deposit'))
@@ -2196,7 +2248,8 @@ def deposit():
             )
             db.session.add(deposit_request)
             db.session.commit()
-            notify_admins(f'طلب شحن رصيد جديد #{deposit_request.id}', f'المستخدم {current_user().username} (#{current_user().id}) طلب شحن ${format_money(amount)} عبر {selected_payment.name}.', url_for('admin'))
+            entered_label = f'{format_money(entered_amount)} ل.س' if currency == 'SYP' else f'${format_money(entered_amount)}'
+            notify_admins(f'طلب شحن رصيد جديد #{deposit_request.id}', f'المستخدم {current_user().username} (#{current_user().id}) طلب شحن بقيمة {entered_label} (ما يعادل ${format_money(amount)} محاسبياً) عبر {selected_payment.name}.', url_for('admin_deposits_page'))
             db.session.commit()
             flash('تم إرسال طلب الشحن للمراجعة.', 'success')
             return redirect(url_for('deposit'))

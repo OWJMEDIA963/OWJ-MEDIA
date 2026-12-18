@@ -50,18 +50,18 @@ body.light-theme main .profile-section-title{color:#17243b!important}
       </div>
     </div>
 
-    <div class="mb-5 rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-4">
+    <div class="profile-wallet-balance mb-5 rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-4">
       <p class="text-xs text-gray-400">رصيد المحفظة</p>
-      <p class="mt-1 text-2xl font-black text-cyan-400">${{ user.balance_usd|money }}</p>
+      <p class="mt-1 text-2xl font-black text-cyan-400">{{ user.balance_usd|display_balance }}</p>
     </div>
     <form method="post" action="/currency/set" class="mb-5 rounded-2xl border border-sky-500/30 bg-sky-500/5 p-4">
-      <label for="storeCurrencyProfile" class="mb-2 block text-sm font-black text-sky-200">💱 عملة عرض أسعار المتجر</label>
-      <select id="storeCurrencyProfile" name="currency" onchange="this.form.submit()" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-bold text-white">
+      <label for="storeCurrencyProfile" class="mb-2 block text-sm font-black text-sky-200">💱 عملة المحفظة والشراء</label>
+      <select id="storeCurrencyProfile" name="currency" onchange="this.form.submit()" class="currency-switcher w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-bold text-white">
         <option value="USD" {% if store_currency == 'USD' %}selected{% endif %}>الدولار الأمريكي ($)</option>
         <option value="SYP" {% if store_currency == 'SYP' %}selected{% endif %} {% if currency_rate <= 0 %}disabled{% endif %}>الليرة السورية (ل.س)</option>
       </select>
       {% if currency_rate > 0 %}<p class="mt-2 text-[10px] text-gray-400">سعر الصرف الحالي: 1 دولار = {{ currency_rate|money }} ل.س</p>{% else %}<p class="mt-2 text-[10px] text-amber-300">سيظهر خيار الليرة بعد تحديد سعر الصرف من الإدارة.</p>{% endif %}
-      <p class="mt-2 text-[10px] text-gray-400">تغيير العملة يغيّر طريقة عرض أسعار المنتجات فقط، ولا يغيّر رصيد محفظتك أو قيمة الطلب المحاسبية بالدولار.</p>
+      <p class="mt-2 text-[10px] text-gray-400">تظهر المحفظة والأسعار بعملتك المختارة. تتم المحاسبة داخلياً بسعر الصرف المحدد من الإدارة لضمان دقة الرصيد والخصم.</p>
     </form>
 
     <details class="profile-panel group mb-5 overflow-hidden rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-400/10 to-blue-500/5">
@@ -201,40 +201,6 @@ body.light-theme main .profile-section-title{color:#17243b!important}
         </details>
       </div>
     </div>
-
-    <details class="profile-panel group mt-5 overflow-hidden rounded-2xl border border-amber-400/25 bg-amber-500/5">
-      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-black text-amber-200">
-        <span class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-lg">🔐</span> قفل الموقع بكلمة مرور</span>
-        <span class="text-lg transition-transform group-open:rotate-180">⌄</span>
-      </summary>
-      <div class="border-t border-amber-400/10 p-4">
-        {% if site_lock_enabled %}
-          <p class="mb-3 text-sm text-emerald-300">قفل الموقع مفعّل على حسابك. سيُطلب رمز القفل عند فتح الموقع بعد تسجيل الدخول.</p>
-          <form method="post" action="{{ url_for('configure_site_lock') }}" class="space-y-3">
-            <input type="hidden" name="action" value="disable">
-            <input name="account_password" type="password" autocomplete="current-password" required placeholder="كلمة مرور حسابك للتأكيد" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
-            <button class="w-full rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm font-black text-rose-300">إيقاف قفل الموقع</button>
-          </form>
-          <form method="post" action="{{ url_for('configure_site_lock') }}" class="mt-4 space-y-3">
-            <input type="hidden" name="action" value="enable">
-            <p class="text-xs text-gray-400">لتغيير كلمة مرور القفل، أدخل كلمة مرور حسابك ثم كلمة المرور الجديدة.</p>
-            <input name="account_password" type="password" autocomplete="current-password" required placeholder="كلمة مرور حسابك" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
-            <input name="site_password" type="password" minlength="8" autocomplete="new-password" required placeholder="كلمة مرور القفل الجديدة (8 أحرف على الأقل)" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
-            <input name="confirm_site_password" type="password" minlength="8" autocomplete="new-password" required placeholder="تأكيد كلمة مرور القفل" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
-            <button class="w-full rounded-xl bg-amber-500 p-3 text-sm font-black text-gray-950">تغيير كلمة مرور القفل</button>
-          </form>
-        {% else %}
-          <p class="mb-3 text-xs leading-6 text-gray-400">عند تفعيل القفل، لن تظهر صفحات المتجر بعد تسجيل الدخول حتى تدخل كلمة مرور القفل. كلمة المرور تُخزّن بشكل مشفّر تجزئياً على السيرفر.</p>
-          <form method="post" action="{{ url_for('configure_site_lock') }}" class="space-y-3">
-            <input type="hidden" name="action" value="enable">
-            <input name="account_password" type="password" autocomplete="current-password" required placeholder="كلمة مرور حسابك للتأكيد" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
-            <input name="site_password" type="password" minlength="8" autocomplete="new-password" required placeholder="كلمة مرور قفل الموقع (8 أحرف على الأقل)" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
-            <input name="confirm_site_password" type="password" minlength="8" autocomplete="new-password" required placeholder="تأكيد كلمة مرور القفل" class="w-full rounded-xl border border-gray-800 bg-gray-950 p-3 text-sm text-white">
-            <button class="w-full rounded-xl bg-amber-500 p-3 text-sm font-black text-gray-950">تفعيل قفل الموقع</button>
-          </form>
-        {% endif %}
-      </div>
-    </details>
 
     <a href="/store/accounts/my" class="mt-4 flex items-center justify-center gap-2 rounded-xl border border-slate-700 px-4 py-3 text-sm font-bold text-gray-300">مشتريات متجر الحسابات</a>
 

@@ -42,7 +42,7 @@
         {% set campaign_pct = campaign_discount_for(service) %}
         {% set product_pct = (service.discount_percent or 0) if service.discount_active else 0 %}
         {% set all_pct = 1 - (1 - campaign_pct / 100) * (1 - product_pct / 100) %}
-        <div class="product-price">{% if all_pct %}<span style="font-size:13px;text-decoration:line-through;opacity:.6;margin-inline-end:7px">${{ shown_price|money }}</span>${{ (shown_price * (1 - all_pct))|money }} <span style="font-size:10px;background:#dc2626;color:#fff;border-radius:7px;padding:3px 6px">{% if product_pct %}خصم {{ product_pct|money }}%{% else %}خصم {{ (all_pct * 100)|money }}%{% endif %}</span>{% else %}${{ shown_price|money }}{% endif %}{% if service.service_type in ['smm', 'manual_quantity'] %} <span style="font-size:10px;color:#9fb2c7">/ لكل 1000</span>{% endif %}</div>
+        <div class="product-price">{% if all_pct %}<span style="font-size:13px;text-decoration:line-through;opacity:.6;margin-inline-end:7px">{{ shown_price|display_price }}</span>{{ (shown_price * (1 - all_pct))|display_price }} <span style="font-size:10px;background:#dc2626;color:#fff;border-radius:7px;padding:3px 6px">{% if product_pct %}خصم {{ product_pct|money }}%{% else %}خصم {{ (all_pct * 100)|money }}%{% endif %}</span>{% else %}{{ shown_price|display_price }}{% endif %}{% if service.service_type in ['smm', 'manual_quantity'] %} <span style="font-size:10px;color:#9fb2c7">/ لكل 1000</span>{% endif %}</div>
         <div style="margin-top:7px;font-size:10px;font-weight:800;color:{% if service.is_available %}#5ee6bf{% else %}#fda4af{% endif %}">{% if service.is_available %}● متوفر للطلب{% else %}● غير متوفر حالياً{% endif %}</div>
       </div>
     </section>
@@ -78,9 +78,9 @@
         <div id="productCouponStatus" style="display:none;margin-top:6px;font-size:10px;font-weight:800"></div>
       </div>
       <div class="product-price-box" aria-live="polite">
-        <div class="product-price-row"><span style="color:#9fb2c7">السعر الأصلي</span><b id="productOriginal">${{ '%.2f'|format((shown_price or 0) * ((service.min_quantity or 1) / 1000) if service.service_type in ['smm', 'manual_quantity'] else (shown_price or 0)) }}</b></div>
-        <div class="product-price-row"><span style="color:#9fb2c7">قيمة الخصم</span><b id="productDiscount" style="color:#5ee6bf">$0.00</b></div>
-        <div class="product-price-row product-total"><span>السعر النهائي</span><strong id="productTotal">${{ '%.2f'|format((shown_price or 0) * ((service.min_quantity or 1) / 1000) if service.service_type in ['smm', 'manual_quantity'] else (shown_price or 0)) }}</strong></div>
+        <div class="product-price-row"><span style="color:#9fb2c7">السعر الأصلي</span><b id="productOriginal">{{ ((shown_price or 0) * ((service.min_quantity or 1) / 1000) if service.service_type in ['smm', 'manual_quantity'] else (shown_price or 0))|display_price }}</b></div>
+        <div class="product-price-row"><span style="color:#9fb2c7">قيمة الخصم</span><b id="productDiscount" style="color:#5ee6bf">{{ 0|display_price }}</b></div>
+        <div class="product-price-row product-total"><span>السعر النهائي</span><strong id="productTotal">{{ ((shown_price or 0) * ((service.min_quantity or 1) / 1000) if service.service_type in ['smm', 'manual_quantity'] else (shown_price or 0))|display_price }}</strong></div>
       </div>
       <button class="product-submit" id="productSubmit" type="submit">تأكيد وإرسال الطلب</button>
     </form>
@@ -101,8 +101,9 @@
  const publicPrice=Number({{ ((service.price_per_1000 or service.price) if service.service_type in ['smm','manual_quantity'] else service.price)|tojson }});
  const campaignPercent=1-(1-Number({{ campaign_discount_for(service)|tojson }})/100)*(1-Number({{ ((service.discount_percent or 0) if service.discount_active else 0)|tojson }})/100);
  const isMerchant={{ 'true' if current_user and current_user.is_trusted_merchant else 'false' }};
+ const storeCurrency={{ store_currency|tojson }}; const storeCurrencyRate=Number({{ currency_rate|tojson }})||0;
  let couponValid=true, timer=null, requestNo=0;
- function money(n){return '$'+Number(n||0).toFixed(2)}
+ function money(n){const v=Number(n||0);return storeCurrency==='SYP'&&storeCurrencyRate>0?Math.round(v*storeCurrencyRate).toLocaleString('en-US')+' ل.س':'$'+v.toFixed(2)}
  function baseRaw(){return (type==='smm'||type==='manual_quantity')?price*(Number(quantity&&quantity.value||minQty)/1000):price}
  function publicBase(){return (type==='smm'||type==='manual_quantity')?publicPrice*(Number(quantity&&quantity.value||minQty)/1000):publicPrice}
  function setBase(){let raw=baseRaw(), finalPrice=raw*(1-campaignPercent); original.textContent=money(isMerchant?publicBase():raw);discount.textContent='-'+money(Math.max(0,(isMerchant?publicBase():raw)-finalPrice));total.textContent=money(finalPrice);}

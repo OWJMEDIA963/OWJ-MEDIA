@@ -95,6 +95,34 @@ def format_money(value):
 
 
 app.jinja_env.filters['money'] = format_money
+
+
+def display_currency_price(value):
+    try:
+        amount = float(value or 0)
+    except (TypeError, ValueError):
+        amount = 0.0
+    currency = session.get('store_currency', 'USD')
+    if currency == 'SYP':
+        try:
+            rate = float(get_site_setting('syp_per_usd', '0') or 0)
+        except (TypeError, ValueError):
+            rate = 0
+        if rate > 0:
+            return f"{round(amount * rate):,} ل.س"
+    return f"${format_money(amount)}"
+
+
+app.jinja_env.filters['display_price'] = display_currency_price
+
+
+def set_site_setting(key, value):
+    row = SiteSetting.query.filter_by(key=key).first()
+    if row:
+        row.value = str(value)
+    else:
+        db.session.add(SiteSetting(key=key, value=str(value)))
+    db.session.commit()
 app.jinja_env.filters['local_datetime'] = lambda value: value.replace(tzinfo=timezone.utc).astimezone(ZoneInfo('Europe/Istanbul')).strftime('%Y-%m-%dT%H:%M') if value else ''
 app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'static', 'uploads')
 ALLOWED_IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp', 'gif'}
@@ -734,7 +762,15 @@ def service_price_for(user, service, quantity_rate=False):
 def inject_globals():
     user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
     unread_count = Notification.query.filter_by(user_id=user.id, is_read=False).count() if user else 0
-    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service), 'service_price_for': service_price_for}
+    try:
+        currency_rate = float(get_site_setting('syp_per_usd', '0') or 0)
+    except (TypeError, ValueError):
+        currency_rate = 0.0
+    store_currency = session.get('store_currency', 'USD')
+    if store_currency == 'SYP' and currency_rate <= 0:
+        store_currency = 'USD'
+        session['store_currency'] = 'USD'
+    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service), 'service_price_for': service_price_for, 'store_currency': store_currency, 'currency_rate': currency_rate}
 
 def login_required(fn):
     @wraps(fn)
@@ -3044,6 +3080,34 @@ def start_backup_maintenance():
 @admin_required
 def admin_coupons_page():
     return render_template('page_admin_coupons.html', coupons=Coupon.query.order_by(Coupon.id.desc()).all(), trusted_merchants=User.query.filter_by(is_trusted_merchant=True).order_by(User.id.asc()).all(), services=Service.query.order_by(Service.sort_order.asc(), Service.id.desc()).all(), coupon_uses=CouponUse.query.order_by(CouponUse.created_at.desc()).all(), coupon_discount_total=(db.session.query(db.func.coalesce(db.func.sum(CouponUse.discount), 0)).scalar() or 0), merchant_coupon_ids={x.coupon_id for x in CouponMerchantAccess.query.all()})
+
+@app.route('/currency/set', methods=['POST'])
+def set_store_currency():
+    currency = (request.form.get('currency') or 'USD').upper()
+    if currency not in ('USD', 'SYP'):
+        currency = 'USD'
+    try:
+        rate = float(get_site_setting('syp_per_usd', '0') or 0)
+    except (TypeError, ValueError):
+        rate = 0
+    if currency == 'SYP' and rate <= 0:
+        flash('لم تحدد الإدارة سعر صرف الليرة بعد. سيتم عرض الأسعار بالدولار حالياً.', 'info')
+        currency = 'USD'
+    session['store_currency'] = currency
+    return redirect(request.referrer or url_for('index'))
+
+
+@app.route('/admin/currency-rate', methods=['POST'])
+@admin_required
+def admin_currency_rate():
+    rate = request.form.get('syp_per_usd', type=float)
+    if rate is None or rate <= 0 or rate > 100000000:
+        flash('أدخل سعر صرف صحيحاً: عدد الليرات السورية مقابل دولار واحد.', 'error')
+    else:
+        set_site_setting('syp_per_usd', f'{rate:.4f}'.rstrip('0').rstrip('.'))
+        flash('تم حفظ سعر صرف الدولار مقابل الليرة السورية بنجاح.', 'success')
+    return redirect(url_for('admin'))
+
 
 @app.route('/admin')
 @admin_required

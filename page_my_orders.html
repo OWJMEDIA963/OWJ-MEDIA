@@ -51,7 +51,7 @@ body.light-theme .yn-order-meta-item b{color:#172033}
       </div>
       <div class="yn-order-meta">
         <div class="yn-order-meta-item">الكمية: <b>{{ ord.quantity }}</b></div>
-        <div class="yn-order-meta-item">التكلفة: <b class="text-cyan-300">${{ ord.total_price|money }}</b></div>
+        <div class="yn-order-meta-item">التكلفة: <b class="text-cyan-300">{{ ord.total_price|display_price }}</b></div>
       </div>
       <div class="yn-order-link"><span class="font-black text-slate-300">التفاصيل / الرابط:</span><div class="mt-1 break-all">{{ ord.link }}</div></div>
       {% if ord.status_note and (ord.status in ['مرفوض', 'فشل الطلب', 'فشل']) %}

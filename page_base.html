@@ -531,6 +531,14 @@ body.light-theme main input,body.light-theme main textarea,body.light-theme main
             </div>
             
             <button type="button" onclick="toggleTheme()" class="w-full flex items-center justify-between px-4 py-3 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-xs font-bold mb-4"><span>المظهر: ليلي / نهاري</span><span id="themeToggleIcon">☀️</span></button>
+            <form method="post" action="/currency/set" class="mb-4 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3">
+              <label for="storeCurrencyMenu" class="mb-2 block text-xs font-black text-sky-200">💱 عملة عرض الأسعار</label>
+              <select id="storeCurrencyMenu" name="currency" onchange="this.form.submit()" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-bold text-white">
+                <option value="USD" {% if store_currency == 'USD' %}selected{% endif %}>الدولار الأمريكي ($)</option>
+                <option value="SYP" {% if store_currency == 'SYP' %}selected{% endif %} {% if currency_rate <= 0 %}disabled{% endif %}>الليرة السورية (ل.س)</option>
+              </select>
+              {% if currency_rate > 0 %}<p class="mt-2 text-[10px] text-slate-400">1 دولار = {{ currency_rate|money }} ليرة سورية</p>{% else %}<p class="mt-2 text-[10px] text-amber-300">الليرة ستتوفر بعد تحديد سعر الصرف من الإدارة.</p>{% endif %}
+            </form>
             <div id="novaSortableMenu" class="space-y-4" aria-label="روابط القائمة">
                 <a href="/" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
                     <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>

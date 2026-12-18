@@ -54,6 +54,15 @@ body.light-theme main .profile-section-title{color:#17243b!important}
       <p class="text-xs text-gray-400">رصيد المحفظة</p>
       <p class="mt-1 text-2xl font-black text-cyan-400">${{ user.balance_usd|money }}</p>
     </div>
+    <form method="post" action="/currency/set" class="mb-5 rounded-2xl border border-sky-500/30 bg-sky-500/5 p-4">
+      <label for="storeCurrencyProfile" class="mb-2 block text-sm font-black text-sky-200">💱 عملة عرض أسعار المتجر</label>
+      <select id="storeCurrencyProfile" name="currency" onchange="this.form.submit()" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-bold text-white">
+        <option value="USD" {% if store_currency == 'USD' %}selected{% endif %}>الدولار الأمريكي ($)</option>
+        <option value="SYP" {% if store_currency == 'SYP' %}selected{% endif %} {% if currency_rate <= 0 %}disabled{% endif %}>الليرة السورية (ل.س)</option>
+      </select>
+      {% if currency_rate > 0 %}<p class="mt-2 text-[10px] text-gray-400">سعر الصرف الحالي: 1 دولار = {{ currency_rate|money }} ل.س</p>{% else %}<p class="mt-2 text-[10px] text-amber-300">سيظهر خيار الليرة بعد تحديد سعر الصرف من الإدارة.</p>{% endif %}
+      <p class="mt-2 text-[10px] text-gray-400">تغيير العملة يغيّر طريقة عرض أسعار المنتجات فقط، ولا يغيّر رصيد محفظتك أو قيمة الطلب المحاسبية بالدولار.</p>
+    </form>
 
     <details class="profile-panel group mb-5 overflow-hidden rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-400/10 to-blue-500/5">
       <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-black text-amber-200">

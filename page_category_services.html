@@ -262,9 +262,9 @@ body.light-theme .owj-service-card img{background:#f3f8fc!important}
                     {% set campaign_pct = campaign_discount_for(service) %}
                     {% set product_pct = (service.discount_percent or 0) if service.discount_active else 0 %}
                     {% set all_pct = 1 - (1 - campaign_pct / 100) * (1 - product_pct / 100) %}
-                    {% if all_pct %}<span class="text-[9px] sm:text-xs text-gray-400 line-through">${{ base_display_price|money }}</span><span class="owj-price-value">${{ (base_display_price * (1 - all_pct))|money }}</span>{% if product_pct %}<span class="rounded-md bg-red-600 px-1 py-0.5 text-[8px] font-black text-white">خصم {{ product_pct|money }}%</span>{% else %}<span class="rounded-md bg-rose-600 px-1 py-0.5 text-[8px] font-black text-white">-{{ (all_pct * 100)|money }}%</span>{% endif %}
-                    {% elif current_user and current_user.is_trusted_merchant and ((service.wholesale_price or 0) > 0 if current_user.merchant_tier == 'wholesale' else (service.merchant_price or 0) > 0) %}<span class="text-[9px] sm:text-xs text-gray-400 line-through">${{ public_price|money }}</span><span class="owj-price-value">${{ service_price_for(current_user, service, quantity_rate=service.service_type in ['smm', 'manual_quantity'])|money }}</span>
-                    {% else %}<span class="owj-price-value">${{ public_price|money }}</span>{% endif %}
+                    {% if all_pct %}<span class="text-[9px] sm:text-xs text-gray-400 line-through">{{ base_display_price|display_price }}</span><span class="owj-price-value">{{ (base_display_price * (1 - all_pct))|display_price }}</span>{% if product_pct %}<span class="rounded-md bg-red-600 px-1 py-0.5 text-[8px] font-black text-white">خصم {{ product_pct|money }}%</span>{% else %}<span class="rounded-md bg-rose-600 px-1 py-0.5 text-[8px] font-black text-white">-{{ (all_pct * 100)|money }}%</span>{% endif %}
+                    {% elif current_user and current_user.is_trusted_merchant and ((service.wholesale_price or 0) > 0 if current_user.merchant_tier == 'wholesale' else (service.merchant_price or 0) > 0) %}<span class="text-[9px] sm:text-xs text-gray-400 line-through">{{ public_price|display_price }}</span><span class="owj-price-value">{{ service_price_for(current_user, service, quantity_rate=service.service_type in ['smm', 'manual_quantity'])|display_price }}</span>
+                    {% else %}<span class="owj-price-value">{{ public_price|display_price }}</span>{% endif %}
                 </div>
                 {% if not service.is_available %}
                 <span class="owj-unavailable-label">غير متوفرة</span>
@@ -348,6 +348,8 @@ body.light-theme .owj-service-card img{background:#f3f8fc!important}
 </div>
 
 <script>
+    const storeCurrency = {{ store_currency|tojson }};
+    const storeCurrencyRate = Number({{ currency_rate|tojson }}) || 0;
     let currentPrice = 0;
     let currentPublicPrice = 0;
     let currentServiceId = null;
@@ -462,7 +464,7 @@ body.light-theme .owj-service-card img{background:#f3f8fc!important}
         }
     });
 
-    function moneyText(value) { return '$' + (Number(value || 0)).toFixed(2); }
+    function moneyText(value) { const n=Number(value || 0); return (storeCurrency === 'SYP' && storeCurrencyRate > 0) ? Math.round(n * storeCurrencyRate).toLocaleString('en-US') + ' ل.س' : '$' + n.toFixed(2); }
     function currentBaseTotal() {
         if (currentType === 'smm' || currentType === 'manual_quantity') {
             const qty = Number.parseFloat(document.getElementById('modalQuantity').value) || 0;

@@ -32,9 +32,45 @@ body.light-theme main .profile-panel>summary,body.light-theme main .profile-pane
 body.light-theme main .profile-action,body.light-theme main a.profile-action,body.light-theme main button.profile-action{background:#2457d6!important;color:#fff!important;border-color:#2457d6!important}
 body.light-theme main .profile-action.gold,body.light-theme main a.profile-action.gold,body.light-theme main button.profile-action.gold{background:#f4c542!important;color:#17243b!important;border-color:#d7a91c!important}
 body.light-theme main .profile-section-title{color:#17243b!important}
+
+/* Final contrast pass: account page is readable in both themes on small screens. */
+#yn-profile-page{color:#eaf2ff}
+#yn-profile-page>div:first-child{background:#0d1728!important;border-color:#263b59!important}
+#yn-profile-page .profile-wallet-balance{background:linear-gradient(135deg,#102e55,#123f78)!important;border:1px solid #3474c5!important}
+#yn-profile-page .profile-wallet-balance p:first-child{color:#dbeafe!important;font-weight:800}
+#yn-profile-page .profile-wallet-balance p:last-child{color:#fff!important;text-shadow:0 1px 2px #071426}
+#yn-profile-page form[action="/currency/set"]{background:#10233d!important;border-color:#3474c5!important}
+#yn-profile-page form[action="/currency/set"] label{color:#dbeafe!important}
+#yn-profile-page form[action="/currency/set"] select{background:#071426!important;color:#fff!important;border:1px solid #52749d!important;min-height:52px}
+#yn-profile-page .profile-panel>summary{color:#f8fbff!important;background:#14243b!important;border-color:#385475!important}
+#yn-profile-page .profile-panel[open]>summary{background:#1b3454!important}
+#yn-profile-page .profile-panel>div,#yn-profile-page .profile-panel>form{color:#e7eef9}
+#yn-profile-page input,#yn-profile-page textarea{background:#0a1424!important;color:#f8fafc!important;border:1px solid #405675!important}
+#yn-profile-page input::placeholder,#yn-profile-page textarea::placeholder{color:#9eacc0!important}
+#yn-profile-page .text-gray-300{color:#d3deec!important}
+#yn-profile-page .text-gray-400{color:#aebdd0!important}
+#yn-profile-page .text-gray-500{color:#91a2ba!important}
+body.light-theme #yn-profile-page{color:#17243a!important}
+body.light-theme #yn-profile-page>div:first-child{background:#fff!important;border-color:#d4deeb!important;box-shadow:0 8px 26px rgba(25,55,95,.08)!important}
+body.light-theme #yn-profile-page .profile-wallet-balance{background:linear-gradient(135deg,#e7f0ff,#dceaff)!important;border:1px solid #9bb9e8!important}
+body.light-theme #yn-profile-page .profile-wallet-balance p:first-child{color:#27466f!important}
+body.light-theme #yn-profile-page .profile-wallet-balance p:last-child{color:#123c78!important;text-shadow:none!important}
+body.light-theme #yn-profile-page form[action="/currency/set"]{background:#f0f6ff!important;border-color:#b9cdee!important}
+body.light-theme #yn-profile-page form[action="/currency/set"] label{color:#183b68!important}
+body.light-theme #yn-profile-page form[action="/currency/set"] select{background:#fff!important;color:#17243a!important;border:1px solid #a9bfdc!important}
+body.light-theme #yn-profile-page .profile-panel>summary,body.light-theme #yn-profile-page .profile-panel[open]>summary{background:#f2f6fc!important;color:#17243a!important;border-color:#cbd8e8!important}
+body.light-theme #yn-profile-page .profile-panel>div,body.light-theme #yn-profile-page .profile-panel>form{color:#25364f!important}
+body.light-theme #yn-profile-page input,body.light-theme #yn-profile-page textarea{background:#fff!important;color:#17243a!important;border:1px solid #bdcadd!important}
+body.light-theme #yn-profile-page input::placeholder,body.light-theme #yn-profile-page textarea::placeholder{color:#687990!important}
+body.light-theme #yn-profile-page .text-gray-300,body.light-theme #yn-profile-page .text-gray-400{color:#52627a!important}
+body.light-theme #yn-profile-page .text-gray-500{color:#64748b!important}
+body.light-theme #yn-profile-page .profile-action{color:#fff!important}
+body.light-theme #yn-profile-page .profile-action.gold{color:#17243a!important}
+@media(max-width:480px){#yn-profile-page{padding-left:12px;padding-right:12px}#yn-profile-page .profile-wallet-balance p:last-child{font-size:28px}}
+
 </style>
 
-<div class="mx-auto max-w-2xl px-4 py-6 pb-28">
+<div id="yn-profile-page" class="mx-auto max-w-2xl px-4 py-6 pb-28">
   <div class="rounded-3xl border border-gray-800 bg-gray-900 p-5 sm:p-6 shadow-xl">
     <div class="mb-6 flex items-center gap-4">
       <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-cyan-400/30 bg-gray-950 text-cyan-300">
@@ -61,7 +97,7 @@ body.light-theme main .profile-section-title{color:#17243b!important}
         <option value="SYP" {% if store_currency == 'SYP' %}selected{% endif %} {% if currency_rate <= 0 %}disabled{% endif %}>الليرة السورية (ل.س)</option>
       </select>
       {% if currency_rate > 0 %}<p class="mt-2 text-[10px] text-gray-400">سعر الصرف الحالي: 1 دولار = {{ currency_rate|money }} ل.س</p>{% else %}<p class="mt-2 text-[10px] text-amber-300">سيظهر خيار الليرة بعد تحديد سعر الصرف من الإدارة.</p>{% endif %}
-      <p class="mt-2 text-[10px] text-gray-400">تظهر المحفظة والأسعار بعملتك المختارة. تتم المحاسبة داخلياً بسعر الصرف المحدد من الإدارة لضمان دقة الرصيد والخصم.</p>
+      <p class="mt-2 text-[10px] text-gray-400">يتحوّل رصيدك وأسعار المنتجات وطلبات الشراء إلى العملة التي تختارها. إذا كان رصيدك 1$ فسيظهر بما يعادله بالليرة، ويمكنك الشراء به مباشرة؛ وإذا اخترت الدولار يظهر الرصيد والأسعار بالدولار. الخصم والاسترداد يتمان بالقيمة المكافئة نفسها وفق سعر الصرف الذي تحدده الإدارة.</p>
     </form>
 
     <details class="profile-panel group mb-5 overflow-hidden rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-400/10 to-blue-500/5">

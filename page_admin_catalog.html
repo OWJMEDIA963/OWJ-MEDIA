@@ -553,14 +553,14 @@
             <div class="sm:col-span-2 grid grid-cols-2 gap-2 rounded-xl border border-rose-500/30 bg-rose-950/10 p-3"><label class="col-span-2 flex items-center gap-2 text-xs font-bold text-rose-200"><input type="checkbox" name="discount_active" value="1"> تفعيل خصم لهذا المنتج (يشمل التجار والعامة)</label><input type="number" name="discount_percent" min="0" max="100" step="0.1" value="0" placeholder="نسبة الخصم %" class="w-full rounded-lg border border-gray-700 bg-gray-950 p-3 text-xs text-white"><span class="self-center text-[10px] text-gray-400">سيظهر شريط أحمر على المنتج</span></div>
             <select name="service_type" id="addProductServiceType" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">تلقائي من API ويحتاج بيانات من الزبون (ID / رابط)</option><option value="smm_fixed">تلقائي من API دون بيانات من الزبون (حساب جاهز / اشتراك / كود)</option><option value="digital_no_fields">منتج رقمي بدون حقول (عرض معلومات التسليم)</option></select>
             <p class="sm:col-span-2 text-[10px] leading-5 text-sky-300">اختر «دون بيانات» للحسابات الجاهزة والاشتراكات والأكواد التي يسلّمها مزوّد API مباشرة. اختر «يحتاج بيانات» للشحن الذي يتطلب ID أو رابطاً من الزبون.</p>
-            <div id="addProductApiFields" class="sm:col-span-2 hidden grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-sky-500/30 bg-sky-950/10 p-3">
-              <p class="sm:col-span-2 text-xs font-bold text-sky-200">ربط المنتج بمزوّد API</p>
-              <select name="api_provider_id" id="addProductApiProvider" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white">
+            <div id="addProductApiFields" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-sky-500/30 bg-sky-950/10 p-3">
+              <p class="sm:col-span-2 text-xs font-bold text-sky-200">بيانات ربط المنتج مع سيرفر API</p>
+              <label class="block text-[11px] font-bold text-cyan-200">السيرفر / مزوّد API<select name="api_provider_id" id="addProductApiProvider" class="mt-1 w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white">
                 <option value="">اختر مزوّد API</option>
                 {% for provider in smm_providers %}<option value="{{ provider.id }}">{{ provider.name }}</option>{% endfor %}
-              </select>
+              </select></label>
               <div id="addProductSelectedProvider" class="sm:col-span-2 rounded-lg border border-cyan-500/30 bg-cyan-950/30 px-3 py-2 text-[11px] text-cyan-200" aria-live="polite">السيرفر المختار: لم يتم اختيار سيرفر بعد</div>
-              <input name="api_service_id" id="addProductApiServiceId" placeholder="رقم الخدمة لدى المزوّد" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white">
+              <label class="block text-[11px] font-bold text-cyan-200">ID المنتج عند السيرفر (Service ID)<input name="api_service_id" id="addProductApiServiceId" placeholder="مثال: 12345 — الرقم الموجود في لوحة علوان" class="mt-1 w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white"></label>
               <p class="sm:col-span-2 text-[10px] text-gray-400">تظهر هذه الحقول عند اختيار خدمة تلقائية API. يمكنك إضافة مزوّد جديد من قسم مزوّدي API في لوحة الإدارة.</p>
             </div>
             <input type="number" name="min_quantity" value="1" min="1" required placeholder="الحد الأدنى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
@@ -621,12 +621,12 @@
                 <p class="text-[10px] leading-5 text-gray-500">اليدوي بالكمية مناسب لجواكر والنقاط والعملات: ضع السعر لكل 1000، وحدد الحد الأدنى والأقصى؛ الزبون يختار الكمية ويُحسب السعر تلقائياً، ثم تستلم الطلب وتنفذه يدوياً. اليدوي الثابت يبقى بسعر لكل طلب.</p>
             </div>
             <div class="api-settings grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div><label class="block text-[11px] font-bold text-gray-300 mb-1">مزوّد API للخدمة</label>
+                <div><label class="block text-[11px] font-bold text-gray-300 mb-1">السيرفر / مزوّد API للخدمة</label>
                     <select id="apiProviderSelect" name="api_provider_id" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="">-- اختر مزوّد API --</option>{% for provider in smm_providers %}<option value="{{ provider.id }}">{{ provider.name }}</option>{% endfor %}</select>
                     <div id="selectedApiProviderName" class="mt-2 rounded-lg border border-cyan-500/30 bg-cyan-950/30 px-3 py-2 text-[11px] text-cyan-200" aria-live="polite">السيرفر المختار: لم يتم اختيار سيرفر بعد</div>
                 </div>
                 <div class="sm:col-span-2 rounded-xl border border-sky-500/30 bg-sky-950/20 p-3 space-y-2"><label class="block text-[11px] font-bold text-sky-300">اختيار خدمة جُلبت من API (اختياري)</label><select id="apiCatalogPicker" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="">اختر خدمة من الكتالوج المحفوظ</option>{% for item in smm_catalog_services %}<option value="{{ item.service_code }}" data-provider="{{ item.provider_id }}" data-name="{{ item.name|e }}" data-rate="{{ item.rate }}" data-min="{{ item.min_quantity }}" data-max="{{ item.max_quantity }}">{{ item.provider.name }} · #{{ item.service_code }} · {{ item.name }} · {{ item.rate }}$ / 1000</option>{% endfor %}</select><button type="button" id="useApiCatalogService" class="rounded-lg bg-sky-500 px-4 py-2 text-xs font-black text-gray-950">استخدام رقم الخدمة في نموذج المنتج</button><p class="text-[10px] text-gray-400">عند الاختيار يتم تعبئة رقم الخدمة والمزوّد والسعر والحدود تلقائياً.</p></div>
-                <div><label class="block text-[11px] font-bold text-gray-300 mb-1">رقم الخدمة لدى مزوّد SMM</label><input id="apiServiceIdInput" name="api_service_id" placeholder="Service ID من لوحة المزوّد" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"></div>
+                <div><label class="block text-[11px] font-bold text-gray-300 mb-1">ID المنتج عند السيرفر (Service ID)</label><input id="apiServiceIdInput" name="api_service_id" placeholder="مثال: 12345 — الرقم من لوحة السيرفر" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"></div>
             </div>
             <p class="text-[10px] text-amber-300 leading-5">عند اختيار التلقائي API اختر المزوّد ورقم الخدمة. النوع بسعر ثابت يحاسب العميل مرة واحدة لكل طلب ويرسل كمية 1 للمزوّد. الربط يستخدم واجهة API المتوافقة مع صيغة action=add / service / link / quantity.</p>
 
@@ -872,8 +872,9 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
   if(provider){provider.addEventListener('change',syncProviderName);syncProviderName();}
   function syncApiFields(){
     const active=['smm','smm_fixed'].includes(type.value);
-    fields.classList.toggle('hidden',!active);
-    fields.classList.toggle('grid',active);
+    // Keep the API server and provider-side product ID visible in the add-product form.
+    fields.classList.remove('hidden');
+    fields.classList.add('grid');
     if(provider) provider.required=active;
     if(serviceId) serviceId.required=active;
   }

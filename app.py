@@ -4334,8 +4334,14 @@ def add_service():
         return redirect(url_for('admin'))
     provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed') else None
     api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed') else ''
-    if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
-        flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
+    if typ in ('smm', 'smm_fixed'):
+        provider = SMMProvider.query.filter_by(id=provider_id).first() if provider_id else None
+        if not provider or not api_service_id:
+            flash('لإضافة منتج API، اختر المزوّد الصحيح وأدخل رقم المنتج/الخدمة الموجود لدى المزوّد.', 'error')
+            return redirect(url_for('admin'))
+        if not provider.is_active:
+            flash('المزوّد المحدد غير مفعّل. فعّله من إدارة مزوّدي API أولاً.', 'error')
+            return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
     wholesale_price=max(0.0, request.form.get('wholesale_price', type=float) or 0.0)
     service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, wholesale_price=wholesale_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))

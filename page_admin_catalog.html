@@ -576,6 +576,10 @@
             </div>
             <input name="start_time" placeholder="وقت البدء (تحدده أنت من لوحة الإدارة)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input name="image_url" type="url" placeholder="رابط صورة المنتج (اختياري)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
+            <label class="sm:col-span-2 block rounded-xl border border-sky-500/30 bg-sky-950/20 p-3 text-xs font-bold text-sky-200">📷 أو اختر صورة المنتج من استديو الهاتف / الكمبيوتر
+              <input name="image_file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="mt-2 block w-full text-xs text-gray-200 file:ml-3 file:rounded-lg file:border-0 file:bg-sky-500 file:px-3 file:py-2 file:font-black file:text-slate-950">
+              <span class="mt-2 block text-[10px] font-normal leading-5 text-gray-400">سيتم تحسين الصورة وتحويلها تلقائياً إلى WebP بحجم مناسب للموقع (حتى 200KB تقريباً). الحد الأقصى للرفع 5MB.</span>
+            </label>
             <textarea name="description" rows="2" placeholder="وصف المنتج (اختياري)" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"></textarea>
             <button class="sm:col-span-2 rounded-xl bg-cyan-400 py-3 font-black text-gray-950">إضافة المنتج للقسم الفرعي</button>
         </form>

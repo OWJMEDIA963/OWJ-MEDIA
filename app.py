@@ -3006,7 +3006,7 @@ def admin_deposits_page():
 @app.route('/admin/backup')
 @admin_required
 def admin_backup_page():
-    return render_template('page_admin_backup.html')
+    return render_template('page_admin_backup.html', maintenance_enabled=(get_site_setting('maintenance_mode', '0') == '1'))
 
 
 def _set_backup_maintenance(enabled):
@@ -3017,6 +3017,17 @@ def _set_backup_maintenance(enabled):
     else:
         row.value = '1' if enabled else '0'
     db.session.commit()
+
+
+@app.route('/admin/backup/maintenance/toggle', methods=['POST'])
+@admin_required
+def toggle_backup_maintenance():
+    enabled = request.form.get('enabled') == '1'
+    # A manual choice becomes the state to preserve after the next backup/restore.
+    session.pop('backup_maintenance_previous', None)
+    _set_backup_maintenance(enabled)
+    flash('تم تفعيل وضع الصيانة يدوياً. المتجر مخفي عن الزوار ويمكنك متابعة العمل من لوحة الإدارة.' if enabled else 'تم إيقاف وضع الصيانة وعودة المتجر للعمل.', 'success')
+    return redirect(url_for('admin_backup_page'))
 
 
 @app.route('/admin/backup/maintenance/start', methods=['POST'])

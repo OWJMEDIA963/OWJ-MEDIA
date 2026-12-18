@@ -4669,6 +4669,18 @@ def import_backup():
                     data[column.key] = datetime.fromisoformat(value)
             grouped[table_name].append(data)
 
+        # Site settings use an internal integer primary key that is not meaningful
+        # across installations. Normalize by the stable unique setting key so an
+        # older SQLite database cannot fail on reused IDs during restore.
+        if 'site_setting' in grouped:
+            settings_by_key = {}
+            for setting in grouped['site_setting']:
+                setting_key = str(setting.get('key') or '').strip()
+                if not setting_key:
+                    raise ValueError('تحتوي النسخة على إعداد موقع بدون مفتاح صالح.')
+                settings_by_key[setting_key] = setting
+            grouped['site_setting'] = list(settings_by_key.values())
+
         total_records = sum(len(items) for items in grouped.values())
         if total_records == 0:
             raise ValueError('الملف لا يحتوي أي سجلات لاستعادتها؛ لم يتم تغيير قاعدة البيانات.')
@@ -4699,7 +4711,22 @@ def import_backup():
                 connection.execute(text(f'DELETE FROM "{table}"'))
             for table in ordered:
                 model = models_by_table[table]
-                if grouped[table]:
+                if not grouped[table]:
+                    continue
+                if table == 'site_setting' and db.engine.dialect.name == 'sqlite':
+                    # Do not import SiteSetting.id from another database. SQLite
+                    # may still have historical IDs/rows, so upsert on the stable
+                    # unique key and let SQLite allocate the local integer ID.
+                    setting_upsert = text(
+                        'INSERT INTO "site_setting" ("key", "value") VALUES (:key, :value) '
+                        'ON CONFLICT("key") DO UPDATE SET "value" = excluded."value"'
+                    )
+                    for setting in grouped[table]:
+                        connection.execute(setting_upsert, {
+                            'key': setting['key'],
+                            'value': setting.get('value', '') or ''
+                        })
+                else:
                     connection.execute(model.__table__.insert(), grouped[table])
             mismatches = []
             for table in ordered:

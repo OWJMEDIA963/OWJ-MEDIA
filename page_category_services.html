@@ -464,7 +464,7 @@ body.light-theme .owj-service-card img{background:#f3f8fc!important}
         }
     });
 
-    function moneyText(value) { const n=Number(value || 0); return (storeCurrency === 'SYP' && storeCurrencyRate > 0) ? Math.round(n * storeCurrencyRate).toLocaleString('en-US') + ' ل.س' : '$' + n.toFixed(2); }
+    function moneyText(value) { const n=Number(value || 0); return (storeCurrency === 'SYP' && storeCurrencyRate > 0) ? Math.round(n * storeCurrencyRate / 1000).toLocaleString('en-US') + ' ل.س' : '$' + n.toFixed(2); }
     function currentBaseTotal() {
         if (currentType === 'smm' || currentType === 'manual_quantity') {
             const qty = Number.parseFloat(document.getElementById('modalQuantity').value) || 0;

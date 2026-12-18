@@ -19,7 +19,7 @@ body.light-theme #adminCurrencySettings input{background:#fff!important;color:#1
       <label class="flex-1 text-xs font-bold text-slate-300">كم ليرة سورية تساوي دولاراً واحداً؟<input type="number" name="syp_per_usd" min="1" max="100000000" step="0.01" required value="{{ currency_rate if currency_rate > 0 else '' }}" placeholder="أدخل سعر الصرف اليومي" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white"></label>
       <button class="self-end rounded-xl bg-sky-500 px-5 py-3 text-sm font-black text-slate-950">حفظ سعر الصرف</button>
     </form>
-    {% if currency_rate > 0 %}<p class="text-[11px] font-bold text-emerald-300">السعر المعتمد حالياً: 1$ = {{ currency_rate|money }} ل.س</p>{% else %}<p class="text-[11px] text-amber-300">لم يتم تحديد سعر الصرف بعد؛ سيبقى عرض الأسعار بالدولار حتى تحفظ السعر.</p>{% endif %}
+    {% if currency_rate > 0 %}<p class="text-[11px] font-bold text-emerald-300">السعر المعتمد حالياً: 1$ = {{ currency_rate|syp_short }} ل.س</p>{% else %}<p class="text-[11px] text-amber-300">لم يتم تحديد سعر الصرف بعد؛ سيبقى عرض الأسعار بالدولار حتى تحفظ السعر.</p>{% endif %}
   </section>
   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
     <a href="/admin/catalog/manage" class="admin-action"><span>🔌</span><b>مزودو API وإضافة المنتجات</b><i>←</i></a>

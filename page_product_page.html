@@ -103,7 +103,7 @@
  const isMerchant={{ 'true' if current_user and current_user.is_trusted_merchant else 'false' }};
  const storeCurrency={{ store_currency|tojson }}; const storeCurrencyRate=Number({{ currency_rate|tojson }})||0;
  let couponValid=true, timer=null, requestNo=0;
- function money(n){const v=Number(n||0);return storeCurrency==='SYP'&&storeCurrencyRate>0?Math.round(v*storeCurrencyRate).toLocaleString('en-US')+' ل.س':'$'+v.toFixed(2)}
+ function money(n){const v=Number(n||0);return storeCurrency==='SYP'&&storeCurrencyRate>0?Math.round(v*storeCurrencyRate/1000).toLocaleString('en-US')+' ل.س':'$'+v.toFixed(2)}
  function baseRaw(){return (type==='smm'||type==='manual_quantity')?price*(Number(quantity&&quantity.value||minQty)/1000):price}
  function publicBase(){return (type==='smm'||type==='manual_quantity')?publicPrice*(Number(quantity&&quantity.value||minQty)/1000):publicPrice}
  function setBase(){let raw=baseRaw(), finalPrice=raw*(1-campaignPercent); original.textContent=money(isMerchant?publicBase():raw);discount.textContent='-'+money(Math.max(0,(isMerchant?publicBase():raw)-finalPrice));total.textContent=money(finalPrice);}

@@ -566,7 +566,7 @@ body.light-theme .currency-switcher option{background:#fff;color:#17243a}
                 <option value="USD" {% if store_currency == 'USD' %}selected{% endif %}>الدولار الأمريكي ($)</option>
                 <option value="SYP" {% if store_currency == 'SYP' %}selected{% endif %} {% if currency_rate <= 0 %}disabled{% endif %}>الليرة السورية (ل.س)</option>
               </select>
-              {% if currency_rate > 0 %}<p class="mt-2 text-[10px] text-slate-400">1 دولار = {{ currency_rate|money }} ليرة سورية</p>{% else %}<p class="mt-2 text-[10px] text-amber-300">الليرة ستتوفر بعد تحديد سعر الصرف من الإدارة.</p>{% endif %}
+              {% if currency_rate > 0 %}<p class="mt-2 text-[10px] text-slate-400">1 دولار = {{ currency_rate|syp_short }} ليرة سورية</p>{% else %}<p class="mt-2 text-[10px] text-amber-300">الليرة ستتوفر بعد تحديد سعر الصرف من الإدارة.</p>{% endif %}
             </form>
             <div id="novaSortableMenu" class="space-y-4" aria-label="روابط القائمة">
                 <a href="/" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">

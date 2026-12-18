@@ -97,6 +97,19 @@ def format_money(value):
 app.jinja_env.filters['money'] = format_money
 
 
+def format_syp_short(value):
+    try:
+        number = float(value or 0)
+    except (TypeError, ValueError):
+        number = 0.0
+    # Syrian prices are displayed in thousands: 152,000 SYP -> 152.
+    short_value = number / 1000.0
+    return f"{short_value:,.2f}".rstrip('0').rstrip('.')
+
+
+app.jinja_env.filters['syp_short'] = format_syp_short
+
+
 def display_currency_price(value):
     try:
         amount = float(value or 0)
@@ -109,7 +122,7 @@ def display_currency_price(value):
         except (TypeError, ValueError):
             rate = 0
         if rate > 0:
-            return f"{round(amount * rate):,} ل.س"
+            return f"{format_syp_short(amount * rate)} ل.س"
     return f"${format_money(amount)}"
 
 
@@ -2229,7 +2242,7 @@ def deposit():
             if rate <= 0:
                 flash('سعر صرف الليرة غير مضبوط حالياً. اختر الدولار أو راجع الإدارة.', 'error')
                 return redirect(url_for('deposit'))
-            amount = entered_amount / rate
+            amount = (entered_amount * 1000) / rate
         else:
             amount = entered_amount
         if entered_amount <= 0 or amount <= 0:
@@ -2254,7 +2267,7 @@ def deposit():
             )
             db.session.add(deposit_request)
             db.session.commit()
-            entered_label = f'{format_money(entered_amount)} ل.س' if currency == 'SYP' else f'${format_money(entered_amount)}'
+            entered_label = f'{format_syp_short(entered_amount * 1000)} ل.س' if currency == 'SYP' else f'${format_money(entered_amount)}'
             notify_admins(f'طلب شحن رصيد جديد #{deposit_request.id}', f'المستخدم {current_user().username} (#{current_user().id}) طلب شحن بقيمة {entered_label} (ما يعادل ${format_money(amount)} محاسبياً) عبر {selected_payment.name}.', url_for('admin_deposits_page'))
             db.session.commit()
             flash('تم إرسال طلب الشحن للمراجعة.', 'success')

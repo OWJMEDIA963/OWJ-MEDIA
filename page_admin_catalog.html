@@ -547,11 +547,11 @@
         <form action="/admin/add_service" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input name="name" required placeholder="اسم المنتج" class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white">
             <select name="category_id" required class="sm:col-span-2 w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white"><option value="">اختر القسم الفرعي للمنتج</option>{% for cat in categories if cat.parent_id %}<option value="{{ cat.id }}">{{ cat.parent.name }} ← {{ cat.name }}</option>{% endfor %}</select>
-            <input type="number" step="0.01" min="0" name="price_per_1000" required placeholder="سعر العامة ($)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
+            <input id="addProductApiRate" type="number" step="0.01" min="0" name="price_per_1000" required placeholder="سعر العامة: لكل 1000 أو سعر ثابت ($)" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input type="number" step="0.01" min="0" name="merchant_price" value="0" placeholder="سعر التاجر ($) - صفر = سعر العامة" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input type="number" step="0.01" min="0" name="wholesale_price" value="0" placeholder="سعر تاجر الجملة ($) - صفر = سعر العامة" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <div class="sm:col-span-2 grid grid-cols-2 gap-2 rounded-xl border border-rose-500/30 bg-rose-950/10 p-3"><label class="col-span-2 flex items-center gap-2 text-xs font-bold text-rose-200"><input type="checkbox" name="discount_active" value="1"> تفعيل خصم لهذا المنتج (يشمل التجار والعامة)</label><input type="number" name="discount_percent" min="0" max="100" step="0.1" value="0" placeholder="نسبة الخصم %" class="w-full rounded-lg border border-gray-700 bg-gray-950 p-3 text-xs text-white"><span class="self-center text-[10px] text-gray-400">سيظهر شريط أحمر على المنتج</span></div>
-            <select name="service_type" id="addProductServiceType" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">تلقائي من API ويحتاج بيانات من الزبون (ID / رابط)</option><option value="smm_fixed">تلقائي من API دون بيانات من الزبون (حساب جاهز / اشتراك / كود)</option><option value="digital_no_fields">منتج رقمي بدون حقول (عرض معلومات التسليم)</option></select>
+            <select name="service_type" id="addProductServiceType" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">API بسعر لكل 1000 (كمية متغيرة + بيانات الزبون)</option><option value="smm_fixed">API بسعر ثابت لكل طلب (حساب جاهز / اشتراك / كود)</option><option value="digital_no_fields">منتج رقمي بدون حقول (عرض معلومات التسليم)</option></select>
             <p class="sm:col-span-2 text-[10px] leading-5 text-sky-300">اختر «دون بيانات» للحسابات الجاهزة والاشتراكات والأكواد التي يسلّمها مزوّد API مباشرة. اختر «يحتاج بيانات» للشحن الذي يتطلب ID أو رابطاً من الزبون.</p>
             <div id="addProductApiFields" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-sky-500/30 bg-sky-950/10 p-3">
               <p class="sm:col-span-2 text-xs font-bold text-sky-200">بيانات ربط المنتج مع سيرفر API</p>
@@ -561,10 +561,16 @@
               </select></label>
               <div id="addProductSelectedProvider" class="sm:col-span-2 rounded-lg border border-cyan-500/30 bg-cyan-950/30 px-3 py-2 text-[11px] text-cyan-200" aria-live="polite">السيرفر المختار: لم يتم اختيار سيرفر بعد</div>
               <label class="block text-[11px] font-bold text-cyan-200">ID المنتج عند السيرفر (Service ID)<input name="api_service_id" id="addProductApiServiceId" placeholder="مثال: 12345 — الرقم الموجود في لوحة علوان" class="mt-1 w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white"></label>
-              <p class="sm:col-span-2 text-[10px] text-gray-400">تظهر هذه الحقول عند اختيار خدمة تلقائية API. يمكنك إضافة مزوّد جديد من قسم مزوّدي API في لوحة الإدارة.</p>
+              <div class="sm:col-span-2 rounded-xl border border-sky-500/30 bg-slate-950/60 p-3 space-y-2">
+                <label class="block text-[11px] font-bold text-sky-200">ربط خدمة مستوردة من السيرفر (علوان أو غيره)</label>
+                <select id="addProductApiCatalogPicker" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white"><option value="">اختر خدمة مستوردة لتعبئة البيانات تلقائياً</option>{% for item in smm_catalog_services %}<option value="{{ item.service_code }}" data-provider="{{ item.provider_id }}" data-name="{{ item.name|e }}" data-rate="{{ item.rate }}" data-min="{{ item.min_quantity }}" data-max="{{ item.max_quantity }}">{{ item.provider.name }} · #{{ item.service_code }} · {{ item.name }} · {{ item.rate }}$ / 1000</option>{% endfor %}</select>
+                <button type="button" id="addProductUseApiCatalog" class="w-full rounded-lg bg-sky-500 px-4 py-2 text-xs font-black text-slate-950">ربط الخدمة وتعبئة البيانات</button>
+                <p class="text-[10px] leading-5 text-gray-400">عند الربط سيتم تعبئة اسم المنتج والسيرفر ورقم الخدمة وسعر المزود والحد الأدنى والأعلى تلقائياً. راجع السعر النهائي قبل الحفظ.</p>
+              </div>
+              <p class="sm:col-span-2 text-[10px] text-gray-400">اختر API لكل 1000 للطلبات ذات الكمية المتغيرة، أو API بسعر ثابت لكل طلب. يمكنك إضافة مزوّد جديد من قسم مزوّدي API.</p>
             </div>
-            <input type="number" name="min_quantity" value="1" min="1" required placeholder="الحد الأدنى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
-            <input type="number" name="max_quantity" value="10000" min="1" required placeholder="الحد الأقصى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
+            <input id="addProductApiMin" type="number" name="min_quantity" value="1" min="1" required placeholder="الحد الأدنى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
+            <input id="addProductApiMax" type="number" name="max_quantity" value="10000" min="1" required placeholder="الحد الأقصى" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <div class="sm:col-span-2 customer-input-settings rounded-xl border border-gray-800 p-3 space-y-2">
               <label class="flex items-center gap-2 text-xs text-gray-200"><input type="checkbox" name="requires_customer_input" value="1" checked> يتطلب بيانات من الزبون</label>
               <input name="input_label" required placeholder="المطلوب الأساسي (مثال: رابط الحساب)" class="customer-input-label w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
@@ -615,7 +621,7 @@
                 <select name="service_type" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none">
                     <option value="manual">يدوي بسعر ثابت لكل طلب</option>
                     <option value="manual_quantity">يدوي بالكمية (سعر لكل 1000 نقطة/عملة)</option>
-                    <option value="smm">تلقائي من API ويحتاج بيانات من الزبون (ID / رابط)</option><option value="smm_fixed">تلقائي من API دون بيانات من الزبون (حساب جاهز / اشتراك / كود)</option><option value="digital_no_fields">منتج رقمي بدون حقول (عرض معلومات التسليم)</option>
+                    <option value="smm">API بسعر لكل 1000 (كمية متغيرة)</option><option value="smm_fixed">API بسعر ثابت لكل طلب</option><option value="digital_no_fields">منتج رقمي بدون حقول (عرض معلومات التسليم)</option>
                 </select>
                 <p class="text-[10px] leading-5 text-sky-300">للحسابات الجاهزة والاشتراكات والأكواد اختر «تلقائي من API دون بيانات من الزبون». للشحن الذي يحتاج ID أو رابطاً اختر النوع الذي يحتاج بيانات.</p>
                 <p class="text-[10px] leading-5 text-gray-500">اليدوي بالكمية مناسب لجواكر والنقاط والعملات: ضع السعر لكل 1000، وحدد الحد الأدنى والأقصى؛ الزبون يختار الكمية ويُحسب السعر تلقائياً، ثم تستلم الطلب وتنفذه يدوياً. اليدوي الثابت يبقى بسعر لكل طلب.</p>
@@ -822,6 +828,29 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
    refresh();
  });
  // Product forms use the original normal POST flow to avoid stuck AJAX/loading states.
+ // API catalog binding for the primary add-product form.
+ const addPicker=document.getElementById('addProductApiCatalogPicker');
+ const addUse=document.getElementById('addProductUseApiCatalog');
+ const addForm=addPicker?addPicker.closest('form'):null;
+ function fillAddProductFromCatalog(opt){
+  if(!opt||!opt.value||!addForm)return;
+  const provider=addForm.querySelector('#addProductApiProvider');
+  const serviceId=addForm.querySelector('#addProductApiServiceId');
+  const rate=addForm.querySelector('#addProductApiRate');
+  const min=addForm.querySelector('#addProductApiMin');
+  const max=addForm.querySelector('#addProductApiMax');
+  const name=addForm.querySelector('input[name="name"]');
+  const type=addForm.querySelector('#addProductServiceType');
+  if(provider){provider.value=opt.dataset.provider||'';provider.dispatchEvent(new Event('change',{bubbles:true}));}
+  if(serviceId)serviceId.value=opt.value;
+  if(rate)rate.value=opt.dataset.rate||'';
+  if(min)min.value=opt.dataset.min||1;
+  if(max)max.value=opt.dataset.max||10000;
+  if(name)name.value=opt.dataset.name||name.value;
+  if(type)type.value='smm';
+  serviceId?.scrollIntoView({behavior:'smooth',block:'center'});
+ }
+ if(addUse)addUse.addEventListener('click',()=>{const opt=addPicker?.options[addPicker.selectedIndex];if(!opt||!opt.value){alert('اختر خدمة مستوردة أولاً.');return;}fillAddProductFromCatalog(opt);alert('تم ربط الخدمة وتعبئة اسمها والسيرفر ورقم الخدمة والسعر والحدود. راجع سعر البيع ثم احفظ المنتج.');});
  const providerNameLabel=document.getElementById('selectedApiProviderName');
  const providerSelect=document.getElementById('apiProviderSelect');
  const refreshProviderName=()=>{if(!providerNameLabel||!providerSelect)return;const opt=providerSelect.options[providerSelect.selectedIndex];providerNameLabel.textContent='السيرفر المختار: '+(providerSelect.value&&opt?opt.textContent.trim():'لم يتم اختيار سيرفر بعد');};
@@ -839,7 +868,7 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
  const filterApiServices=()=>{if(!search)return;const q=search.value.trim().toLowerCase();document.querySelectorAll('.api-service-row').forEach(row=>row.hidden=!row.dataset.search.toLowerCase().includes(q));};
  if(search){search.addEventListener('input',filterApiServices);search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();filterApiServices();}});}
  if(searchBtn)searchBtn.addEventListener('click',filterApiServices);
- document.querySelectorAll('.api-service-link').forEach(btn=>btn.addEventListener('click',()=>{if(!picker)return;picker.value=btn.dataset.code;picker.dispatchEvent(new Event('change'));if(useBtn)useBtn.click();document.getElementById('apiServiceIdInput')?.scrollIntoView({behavior:'smooth',block:'center'});}));
+ document.querySelectorAll('.api-service-link').forEach(btn=>btn.addEventListener('click',()=>{const code=btn.dataset.code;const row=btn.closest('tr');const providerText=row?.querySelector('td:nth-child(2) small')?.textContent?.trim()||'';if(addPicker){const match=[...addPicker.options].find(o=>o.value===code);if(match){addPicker.value=code;fillAddProductFromCatalog(match);}}if(picker){picker.value=code;picker.dispatchEvent(new Event('change'));if(useBtn)useBtn.click();}if(addForm)addForm.scrollIntoView({behavior:'smooth',block:'start'});else document.getElementById('apiServiceIdInput')?.scrollIntoView({behavior:'smooth',block:'center'});}));
  // Keep provider-backed order statuses refreshed while the admin dashboard stays open.
  let adminOrderCursor=0;
  async function refreshAdminOrderStatuses(){

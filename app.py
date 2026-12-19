@@ -1645,7 +1645,7 @@ def public_api_create_order():
     link = str(data.get('link', '')).strip()
     if not link:
         return jsonify(success=False, error='missing_link', message='حقل link مطلوب.'), 400
-    if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'):
+    if service.service_type in ('manual', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'):
         quantity = 1
         total = float(service_price_for(user, service) or 0)
     else:
@@ -1668,7 +1668,7 @@ def public_api_create_order():
         return jsonify(success=False, error='insufficient_balance', balance=round(float(user.balance_usd or 0), 2), required=round(total, 4), currency='USD'), 402
     provider_order_id = ''
     provider_order_uuid = ''
-    if service.service_type in ('smm', 'smm_fixed'):
+    if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input'):
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
             notify_admins('تنبيه: مزوّد API غير متاح', f'طلب API خارجي للخدمة {service.name} تعذّر لأن المزوّد غير مربوط أو متوقف. حساب API المستخدم #{user.id}.', url_for('admin_catalog_page'))
@@ -1718,7 +1718,7 @@ def public_api_create_order():
     user.balance_usd = float(user.balance_usd or 0) - total
     order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link,
                   quantity=quantity, total_price=total,
-                  status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'),
+                  status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input') else 'قيد المراجعة'),
                   provider_order_id=provider_order_id)
     db.session.add(order)
     try:
@@ -1746,7 +1746,7 @@ def public_api_orders():
     orders = Order.query.filter_by(user_id=user.id).order_by(Order.id.desc()).limit(limit).all()
     active_provider_orders = (Order.query.join(Service, Order.service_id == Service.id)
         .filter(Order.user_id == user.id, db.or_(Order.provider_order_id != '', Order.provider_order_uuid != ''),
-                Order.admin_status_override.is_(False), Service.service_type.in_(('smm', 'smm_fixed')),
+                Order.admin_status_override.is_(False), Service.service_type.in_(('smm', 'smm_fixed', 'smm_fixed_input')),
                 Order.status.notin_(('مكتمل', 'تم استرداد المبلغ', 'مرفوض')))
         .order_by(Order.id.desc()).limit(10).all())
     for order in active_provider_orders:
@@ -1830,7 +1830,7 @@ def refresh_api_order_status(order):
         return
     if order.status in ('مكتمل', 'تم استرداد المبلغ', 'مرفوض'):
         return
-    if order.service.service_type not in ('smm', 'smm_fixed') or not order.service.api_provider_id:
+    if order.service.service_type not in ('smm', 'smm_fixed', 'smm_fixed_input') or not order.service.api_provider_id:
         return
     provider = SMMProvider.query.filter_by(id=order.service.api_provider_id, is_active=True).first()
     if not provider:
@@ -1942,7 +1942,7 @@ def preview_coupon(service_id):
         quantity = int(request.form.get('quantity') or service.min_quantity or 1)
     except (TypeError, ValueError):
         quantity = 0
-    if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'):
+    if service.service_type in ('manual', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'):
         public_total = float(service.price or 0)
         base_total = service_price_for(user, service) or 0
     else:
@@ -1985,7 +1985,7 @@ def preview_coupon(service_id):
         return jsonify({'valid': False, 'message': 'استخدمت هذا الكود مسبقاً في حسابك. يمكن استخدامه مرة واحدة فقط.'})
     merchant_price_row = (CouponServiceAccess.query.filter_by(coupon_id=coupon.id, service_id=service.id).first() if merchant_only else None)
     if merchant_price_row and merchant_price_row.final_price is not None:
-        if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'):
+        if service.service_type in ('manual', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'):
             final_total = max(0.0, float(merchant_price_row.final_price))
         else:
             final_total = max(0.0, float(merchant_price_row.final_price) * quantity / 1000.0)
@@ -2019,7 +2019,7 @@ def place_order(service_id):
         link = '\\n'.join(f'{label}: {value}' for label, value in submitted_fields)[:1000]
     else:
         link = request.form.get('link','').strip()
-    if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'): 
+    if service.service_type in ('manual', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'): 
         # منتجات السعر الثابت لا تتطلب كمية. يمكن تعطيل مدخلات العميل لمنتجات الأكواد والاشتراكات.
         quantity = 1
         if service.requires_customer_input and not link:
@@ -2081,7 +2081,7 @@ def place_order(service_id):
             merchant_price_row = (CouponServiceAccess.query.filter_by(coupon_id=candidate_coupon.id, service_id=service.id).first() if user.is_trusted_merchant else None)
             if merchant_price_row and merchant_price_row.final_price is not None:
                 target_total = float(merchant_price_row.final_price or 0)
-                if service.service_type not in ('manual', 'smm_fixed', 'digital_no_fields'):
+                if service.service_type not in ('manual', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'):
                     target_total = target_total * quantity / 1000.0
                 discount = max(0.0, total - target_total)
                 total = max(0.0, target_total)
@@ -2092,8 +2092,8 @@ def place_order(service_id):
         flash('رصيدك غير كافٍ. يرجى شحن المحفظة أولاً.', 'error'); return redirect(url_for('deposit'))
     provider_order_id = ''
     provider_order_uuid = ''
-    if service.service_type in ('smm', 'smm_fixed'):
-        if service.service_type == 'smm_fixed':
+    if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input'):
+        if service.service_type in ('smm_fixed', 'smm_fixed_input'):
             quantity = 1
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
@@ -2281,7 +2281,7 @@ def place_order(service_id):
                 return redirect(url_for('my_orders'))
     user.balance_usd -= total
     initial_delivery = ''
-    if service.service_type in ('smm', 'smm_fixed') and provider and isinstance(api_result, dict):
+    if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input') and provider and isinstance(api_result, dict):
         if provider.api_protocol == 'gh_store':
             body = gh_unwrap(api_result, 'order')
             if isinstance(body, dict) and body.get('delivery'):
@@ -2293,7 +2293,7 @@ def place_order(service_id):
             replay = body.get('replay_api') if isinstance(body, dict) else None
             if replay:
                 initial_delivery = json.dumps(replay, ensure_ascii=False, indent=2)[:10000]
-    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'), provider_order_id=provider_order_id, provider_order_uuid=provider_order_uuid, delivery_details=initial_delivery)
+    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input') else 'قيد المراجعة'), provider_order_id=provider_order_id, provider_order_uuid=provider_order_uuid, delivery_details=initial_delivery)
     db.session.add(order); db.session.flush()
     if applied_coupon:
         applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
@@ -2305,7 +2305,7 @@ def place_order(service_id):
         app.logger.warning('Order commit failed, possibly duplicate coupon redemption: %s', commit_error)
         flash('لم يكتمل الطلب بسبب استخدام الكود في طلب آخر أو تعارض متزامن. حدّث الصفحة وتحقق من طلباتك.', 'error')
         return redirect(url_for('my_orders'))
-    order_kind = 'تلقائي عبر API' if service.service_type in ('smm', 'smm_fixed') else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة')
+    order_kind = 'تلقائي عبر API' if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input') else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة')
     notify_admins(f'طلب جديد {order_kind} #{order.id}', f'المستخدم {user.username} (#{user.id}) أرسل طلب {service.name} بقيمة ${format_money(total)}. الحالة: {order.status}.', url_for('admin'))
     db.session.commit()
     flash('تم إرسال طلبك بنجاح.', 'success'); return redirect(url_for('my_orders'))
@@ -3311,7 +3311,7 @@ def admin_orders_status_api():
     after_id = max(0, request.args.get('after_id', default=0, type=int) or 0)
     active_query = (Order.query.join(Service, Order.service_id == Service.id)
         .filter(Order.provider_order_id != '', Order.admin_status_override.is_(False),
-                Service.service_type.in_(('smm', 'smm_fixed')),
+                Service.service_type.in_(('smm', 'smm_fixed', 'smm_fixed_input')),
                 Order.status.notin_(('مكتمل', 'تم استرداد المبلغ', 'مرفوض'))))
     active_api_orders = active_query.filter(Order.id > after_id).order_by(Order.id.asc()).limit(10).all()
     next_cursor = active_api_orders[-1].id if len(active_api_orders) == 10 else 0
@@ -4423,15 +4423,15 @@ def add_service():
         flash('أدخل سعراً صحيحاً للمنتج.', 'error')
         return redirect(url_for('admin'))
     typ=request.form.get('service_type','manual')
-    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'digital_no_fields'): typ = 'manual'
+    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'): typ = 'manual'
     minimum = request.form.get('min_quantity',type=int) or 1
     maximum = request.form.get('max_quantity',type=int) or 10000
     if price < 0 or minimum < 1 or maximum < minimum:
         flash('تحقق من السعر والحد الأدنى والأقصى للكمية.', 'error')
         return redirect(url_for('admin'))
-    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed') else None
-    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed') else ''
-    if typ in ('smm', 'smm_fixed'):
+    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed', 'smm_fixed_input') else None
+    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed', 'smm_fixed_input') else ''
+    if typ in ('smm', 'smm_fixed', 'smm_fixed_input'):
         provider = SMMProvider.query.filter_by(id=provider_id).first() if provider_id else None
         if not provider or not api_service_id:
             flash('لإضافة منتج API، اختر المزوّد الصحيح وأدخل رقم المنتج/الخدمة الموجود لدى المزوّد.', 'error')
@@ -4441,7 +4441,7 @@ def add_service():
             return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
     wholesale_price=max(0.0, request.form.get('wholesale_price', type=float) or 0.0)
-    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, wholesale_price=wholesale_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
+    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, wholesale_price=wholesale_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if (request.form.get('requires_customer_input') == '1' or typ == 'smm_fixed_input') and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if (request.form.get('requires_customer_input') == '1' or typ == 'smm_fixed_input') and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=((request.form.get('requires_customer_input') == '1' or typ == 'smm_fixed_input') and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
         db.session.add(service)
         db.session.commit()
@@ -4480,13 +4480,13 @@ def update_service(service_id):
         flash('تحقق من السعر والحد الأدنى والأقصى.', 'error')
         return redirect(url_for('admin'))
     typ = request.form.get('service_type', 'manual')
-    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'digital_no_fields'): typ = 'manual'
+    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'): typ = 'manual'
     if price < 0 or minimum < 1 or maximum < minimum:
         flash('السعر يجب أن يكون موجباً، والحد الأقصى أكبر من أو يساوي الحد الأدنى.', 'error')
         return redirect(url_for('admin'))
-    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed') else None
-    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed') else ''
-    if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
+    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed', 'smm_fixed_input') else None
+    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed', 'smm_fixed_input') else ''
+    if typ in ('smm', 'smm_fixed', 'smm_fixed_input') and (not provider_id or not api_service_id):
         flash('اختر مزوّد API وأدخل رقم الخدمة للتلقائي SMM.', 'error')
         return redirect(url_for('admin'))
     service.name = name
@@ -4499,13 +4499,13 @@ def update_service(service_id):
     service.discount_active = request.form.get('discount_active') == '1'
     service.min_quantity = minimum if typ in ('smm', 'manual_quantity') else 1
     service.max_quantity = maximum if typ in ('smm', 'manual_quantity') else 1
-    service.input_label = request.form.get('input_label', '').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''
+    service.input_label = request.form.get('input_label', '').strip() if (request.form.get('requires_customer_input') == '1' or typ == 'smm_fixed_input') and typ != 'digital_no_fields' else ''
     if 'order_fields' in request.form:
         service.order_fields = json.dumps([x.strip() for x in request.form.get('order_fields', '').splitlines() if x.strip()][:5], ensure_ascii=False)
     service.service_type = typ
     service.api_provider_id = provider_id
     service.api_service_id = api_service_id
-    service.requires_customer_input = request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'
+    service.requires_customer_input = (request.form.get('requires_customer_input') == '1' or typ == 'smm_fixed_input') and typ != 'digital_no_fields'
     service.description = request.form.get('description', '').strip()
     service.extra_details = request.form.get('extra_details', '').strip()
     service.start_time = request.form.get('start_time', '').strip()

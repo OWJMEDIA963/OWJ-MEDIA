@@ -64,6 +64,7 @@
         <div class="product-field">
           <label class="product-label" for="productLink"><span class="product-field-number">1</span>{{ service.input_label or 'الرابط أو الآيدي' }}</label>
           <input class="product-input" id="productLink" type="text" name="link" value="{{ pending_order.link|e if pending_order else '' }}" placeholder="أدخل البيانات المطلوبة هنا..." required autocomplete="off">
+          {% if service.service_type == 'smm_fixed_input' %}<p style="margin-top:7px;color:#5ee6bf;font-size:10px;font-weight:800">باقة ثابتة: لا يمكن تغيير الكمية، فقط أدخل Player ID.</p>{% endif %}
         </div>
       {% endif %}
       {% if service.service_type in ['smm', 'manual_quantity'] %}

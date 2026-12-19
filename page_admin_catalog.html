@@ -551,7 +551,7 @@
             <input type="number" step="0.01" min="0" name="merchant_price" value="0" placeholder="سعر التاجر ($) - صفر = سعر العامة" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <input type="number" step="0.01" min="0" name="wholesale_price" value="0" placeholder="سعر تاجر الجملة ($) - صفر = سعر العامة" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white">
             <div class="sm:col-span-2 grid grid-cols-2 gap-2 rounded-xl border border-rose-500/30 bg-rose-950/10 p-3"><label class="col-span-2 flex items-center gap-2 text-xs font-bold text-rose-200"><input type="checkbox" name="discount_active" value="1"> تفعيل خصم لهذا المنتج (يشمل التجار والعامة)</label><input type="number" name="discount_percent" min="0" max="100" step="0.1" value="0" placeholder="نسبة الخصم %" class="w-full rounded-lg border border-gray-700 bg-gray-950 p-3 text-xs text-white"><span class="self-center text-[10px] text-gray-400">سيظهر شريط أحمر على المنتج</span></div>
-            <select name="service_type" id="addProductServiceType" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">API بسعر لكل 1000 (كمية متغيرة + بيانات الزبون)</option><option value="smm_fixed">API بسعر ثابت لكل طلب (حساب جاهز / اشتراك / كود)</option><option value="digital_no_fields">منتج رقمي بدون حقول (عرض معلومات التسليم)</option></select>
+            <select name="service_type" id="addProductServiceType" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-sm text-white"><option value="manual">يدوي بسعر ثابت</option><option value="manual_quantity">يدوي بالكمية</option><option value="smm">API بسعر لكل 1000 (كمية متغيرة + بيانات الزبون)</option><option value="smm_fixed">API بسعر ثابت لكل طلب دون بيانات (حساب جاهز / اشتراك / كود)</option><option value="smm_fixed_input">API بسعر ثابت + بيانات الزبون (باقة ثابتة مثل 110 جوهرة)</option><option value="digital_no_fields">منتج رقمي بدون حقول (عرض معلومات التسليم)</option></select>
             <p class="sm:col-span-2 text-[10px] leading-5 text-sky-300">اختر «دون بيانات» للحسابات الجاهزة والاشتراكات والأكواد التي يسلّمها مزوّد API مباشرة. اختر «يحتاج بيانات» للشحن الذي يتطلب ID أو رابطاً من الزبون.</p>
             <div id="addProductApiFields" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-sky-500/30 bg-sky-950/10 p-3">
               <p class="sm:col-span-2 text-xs font-bold text-sky-200">بيانات ربط المنتج مع سيرفر API</p>
@@ -621,7 +621,7 @@
                 <select name="service_type" class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-xs text-white outline-none">
                     <option value="manual">يدوي بسعر ثابت لكل طلب</option>
                     <option value="manual_quantity">يدوي بالكمية (سعر لكل 1000 نقطة/عملة)</option>
-                    <option value="smm">API بسعر لكل 1000 (كمية متغيرة)</option><option value="smm_fixed">API بسعر ثابت لكل طلب</option><option value="digital_no_fields">منتج رقمي بدون حقول (عرض معلومات التسليم)</option>
+                    <option value="smm">API بسعر لكل 1000 (كمية متغيرة)</option><option value="smm_fixed">API بسعر ثابت لكل طلب دون بيانات</option><option value="smm_fixed_input">API بسعر ثابت + بيانات الزبون (باقة ثابتة)</option><option value="digital_no_fields">منتج رقمي بدون حقول (عرض معلومات التسليم)</option>
                 </select>
                 <p class="text-[10px] leading-5 text-sky-300">للحسابات الجاهزة والاشتراكات والأكواد اختر «تلقائي من API دون بيانات من الزبون». للشحن الذي يحتاج ID أو رابطاً اختر النوع الذي يحتاج بيانات.</p>
                 <p class="text-[10px] leading-5 text-gray-500">اليدوي بالكمية مناسب لجواكر والنقاط والعملات: ضع السعر لكل 1000، وحدد الحد الأدنى والأقصى؛ الزبون يختار الكمية ويُحسب السعر تلقائياً، ثم تستلم الطلب وتنفذه يدوياً. اليدوي الثابت يبقى بسعر لكل طلب.</p>
@@ -697,6 +697,7 @@
                     <option value="manual_quantity" {% if s.service_type == 'manual_quantity' %}selected{% endif %}>يدوي بالكمية (لكل 1000)</option>
                     <option value="smm" {% if s.service_type == 'smm' %}selected{% endif %}>تلقائي من API ويحتاج بيانات من الزبون (ID / رابط)</option>
                     <option value="smm_fixed" {% if s.service_type == 'smm_fixed' %}selected{% endif %}>تلقائي من API دون بيانات من الزبون (حساب جاهز / اشتراك / كود)</option>
+                    <option value="smm_fixed_input" {% if s.service_type == 'smm_fixed_input' %}selected{% endif %}>تلقائي من API بسعر ثابت + بيانات الزبون (باقة ثابتة مثل 110 جوهرة)</option>
                     <option value="digital_no_fields" {% if s.service_type == 'digital_no_fields' %}selected{% endif %}>منتج رقمي بدون حقول (عرض معلومات التسليم)</option>
                 </select>
                 <div class="customer-input-settings rounded-xl border border-gray-800 p-3 space-y-2">
@@ -801,9 +802,11 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
    const refresh=()=>{
      const noFields=type.value==='digital_no_fields';
      const fixedApi=type.value==='smm_fixed';
+     const fixedApiInput=type.value==='smm_fixed_input';
+     if(fixedApiInput && check) check.checked=true;
      if(noFields && check) check.checked=false;
      if(box){
-       const showFields=!noFields && (!fixedApi || (check && check.checked));
+       const showFields=!noFields && (fixedApiInput || !fixedApi || (check && check.checked));
        box.hidden=noFields;
        box.querySelectorAll('input,textarea').forEach(el=>{
          if(el.name==='requires_customer_input'){el.disabled=noFields;return;}
@@ -819,7 +822,7 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
        apiBox.classList.toggle('grid', !noFields);
        apiBox.querySelectorAll('select[name="api_provider_id"],input[name="api_service_id"]').forEach(el=>{
          el.disabled=noFields;
-         el.required=!noFields && (type.value==='smm' || type.value==='smm_fixed');
+         el.required=!noFields && ['smm','smm_fixed','smm_fixed_input'].includes(type.value);
        });
      }
    };
@@ -859,13 +862,14 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
   const productName=(opt.dataset.name||'').toLowerCase();
   if(!needsInput && /(free fire|فري فاير|pubg|ببجي|mobile legends|موبايل ليجند|call of duty|كول اوف ديوتي)/i.test(productName))needsInput=true;
   if(/(gift.?card|بطاقة|اشتراك|subscription|كود|code|حساب جاهز|جاهز)/i.test(productName) && !/(playerid|player_id|gameid|game_id)/i.test(metaText))needsInput=false;
-  if(type)type.value=fixed?'smm_fixed':'smm';
+  if(type)type.value=fixed?(needsInput?'smm_fixed_input':'smm_fixed'):'smm';
   const inputCheck=addForm.querySelector('input[name="requires_customer_input"]');
   const inputLabel=addForm.querySelector('input[name="input_label"]');
   const orderFields=addForm.querySelector('textarea[name="order_fields"]');
   if(inputCheck){inputCheck.checked=needsInput;inputCheck.dispatchEvent(new Event('change',{bubbles:true}));}
   if(inputLabel){inputLabel.value=needsInput?'Player ID / معرّف اللاعب':'';}
   if(orderFields){orderFields.value='';}
+  if(fixed && needsInput && inputLabel && !inputLabel.value) inputLabel.value='Player ID / معرّف اللاعب';
   type?.dispatchEvent(new Event('change',{bubbles:true}));
   serviceId?.scrollIntoView({behavior:'smooth',block:'center'});
  }
@@ -920,7 +924,7 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
   function syncProviderName(){if(!providerLabel||!provider)return;const opt=provider.options[provider.selectedIndex];providerLabel.textContent='السيرفر المختار: '+(provider.value&&opt?opt.textContent.trim():'لم يتم اختيار سيرفر بعد');}
   if(provider){provider.addEventListener('change',syncProviderName);syncProviderName();}
   function syncApiFields(){
-    const active=['smm','smm_fixed'].includes(type.value);
+    const active=['smm','smm_fixed','smm_fixed_input'].includes(type.value);
     // Keep the API server and provider-side product ID visible in the add-product form.
     fields.classList.remove('hidden');
     fields.classList.add('grid');

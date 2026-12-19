@@ -2203,9 +2203,25 @@ def place_order(service_id):
             if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
             provider_order_id = str(remote_id)
         except Exception as exc:
-            app.logger.warning('SMM provider order failed; queueing manual fulfillment: %s', exc)
             provider_label = provider.name if provider else f'المزوّد #{service.api_provider_id or "غير محدد"}'
             reason = str(exc)[:280]
+            # Keep SamaCard's actual HTTP response for diagnosis. A generic requests
+            # HTTPError only says "500 Server Error" and hides the provider's message.
+            if provider and provider.api_protocol == 'samacard':
+                failed_response = getattr(exc, 'response', None)
+                if failed_response is not None:
+                    raw_provider_body = (getattr(failed_response, 'text', '') or '')[:1800]
+                    app.logger.error(
+                        'SamaCard newOrder HTTP failure: status=%s url=%s order_uuid=%s response_body=%r',
+                        getattr(failed_response, 'status_code', 'unknown'),
+                        getattr(failed_response, 'url', 'unknown'),
+                        provider_order_uuid or 'not-created', raw_provider_body)
+                    reason = (f'HTTP {getattr(failed_response, "status_code", "?")}: ' +
+                              (raw_provider_body.strip() or str(exc)))[:900]
+                else:
+                    app.logger.error('SamaCard newOrder client/parsing failure: order_uuid=%s error=%r',
+                                     provider_order_uuid or 'not-created', str(exc)[:900])
+            app.logger.warning('SMM provider order failed; queueing manual fulfillment: %s', reason[:900])
             # A SamaCard timeout/5xx is ambiguous: the provider may have accepted the order.
             # Check by the exact order_uuid before ever placing it in the manual queue.
             if provider and provider.api_protocol == 'samacard' and provider_order_uuid:
@@ -2234,7 +2250,12 @@ def place_order(service_id):
                         applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
                         db.session.add(CouponUse(coupon_id=applied_coupon.id, user_id=user.id, order_id=order.id, discount=discount))
                     notify_admins(f'طلب سما كارد قيد التحقق #{order.id}',
-                        f'الطلب #{order.id} لم يتلقَّ استجابة حاسمة من SamaCard. UUID: {provider_order_uuid}. لا تعِد الشحن قبل مراجعة حالة UUID لدى المزود.',
+                        f'الطلب #{order.id} لم يتلقَّ استجابة حاسمة من SamaCard.\n'
+                        f'UUID: {provider_order_uuid}\n'
+                        f'الخدمة: {service.name} | Service ID: {service.api_service_id}\n'
+                        f'الكمية: {quantity}\n'
+                        f'تشخيص رد المزود: {reason[:900]}\n'
+                        'لا تعِد الشحن قبل مراجعة حالة UUID لدى المزود.',
                         url_for('admin_orders_page'))
                     db.session.commit()
                     flash('طلبك قيد التحقق لدى مزوّد الخدمة. لا تعِد إرساله الآن لتجنب تكرار الشحن.', 'success')

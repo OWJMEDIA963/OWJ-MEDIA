@@ -455,6 +455,8 @@ class Order(db.Model):
     total_price = db.Column(db.Float, default=0.0)
     status = db.Column(db.String(40), default='قيد المراجعة')
     provider_order_id = db.Column(db.String(120), default='', index=True)
+    # SamaCard idempotency/reference UUID, stored separately from provider's returned order_id.
+    provider_order_uuid = db.Column(db.String(36), default='', index=True)
     # Additive order controls: prevent API polling from undoing admin decisions and make refunds idempotent.
     admin_status_override = db.Column(db.Boolean, default=False, nullable=False)
     refunded = db.Column(db.Boolean, default=False, nullable=False)
@@ -1665,6 +1667,7 @@ def public_api_create_order():
     if float(user.balance_usd or 0) + 1e-9 < total:
         return jsonify(success=False, error='insufficient_balance', balance=round(float(user.balance_usd or 0), 2), required=round(total, 4), currency='USD'), 402
     provider_order_id = ''
+    provider_order_uuid = ''
     if service.service_type in ('smm', 'smm_fixed'):
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
@@ -1742,7 +1745,7 @@ def public_api_orders():
         limit = 50
     orders = Order.query.filter_by(user_id=user.id).order_by(Order.id.desc()).limit(limit).all()
     active_provider_orders = (Order.query.join(Service, Order.service_id == Service.id)
-        .filter(Order.user_id == user.id, Order.provider_order_id != '',
+        .filter(Order.user_id == user.id, db.or_(Order.provider_order_id != '', Order.provider_order_uuid != ''),
                 Order.admin_status_override.is_(False), Service.service_type.in_(('smm', 'smm_fixed')),
                 Order.status.notin_(('مكتمل', 'تم استرداد المبلغ', 'مرفوض')))
         .order_by(Order.id.desc()).limit(10).all())
@@ -1823,7 +1826,7 @@ def refund_order_once(order, reason=''):
 
 def refresh_api_order_status(order):
     """Refresh provider-backed orders using the same SMM API used to create them."""
-    if order.admin_status_override or not order.provider_order_id or not order.service:
+    if order.admin_status_override or (not order.provider_order_id and not getattr(order, 'provider_order_uuid', '')) or not order.service:
         return
     if order.status in ('مكتمل', 'تم استرداد المبلغ', 'مرفوض'):
         return
@@ -1845,7 +1848,9 @@ def refresh_api_order_status(order):
             if isinstance(payload, dict) and payload.get('delivery'):
                 order.delivery_details = str(payload.get('delivery'))[:10000]
         elif provider.api_protocol == 'samacard':
-            checked = samacard_request(provider, 'GET', 'client/api/check', params={'orders': json.dumps([str(order.provider_order_id)]), 'uuid': 1}, timeout=10)
+            # SamaCard documents uuid=1 as lookup by the original order_uuid, not provider order_id.
+            lookup_value = order.provider_order_uuid or str(order.provider_order_id)
+            checked = samacard_request(provider, 'GET', 'client/api/check', params={'orders': json.dumps([lookup_value]), 'uuid': 1}, timeout=12)
             rows = checked.get('data', checked) if isinstance(checked, dict) else checked
             payload = rows[0] if isinstance(rows, list) and rows else (rows if isinstance(rows, dict) else {})
         elif provider.api_protocol == 'alwan_store':
@@ -2086,6 +2091,7 @@ def place_order(service_id):
     if user.balance_usd < total:
         flash('رصيدك غير كافٍ. يرجى شحن المحفظة أولاً.', 'error'); return redirect(url_for('deposit'))
     provider_order_id = ''
+    provider_order_uuid = ''
     if service.service_type in ('smm', 'smm_fixed'):
         if service.service_type == 'smm_fixed':
             quantity = 1
@@ -2158,7 +2164,8 @@ def place_order(service_id):
                 if not remote_id:
                     raise ValueError('GH Store لم يرجع رقم الطلب.')
             elif provider.api_protocol == 'samacard':
-                sama_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
+                provider_order_uuid = str(uuid.uuid4())
+                sama_payload = {'qty': int(quantity), 'order_uuid': provider_order_uuid}
                 if link:
                     sama_payload['playerId'] = link
                 api_result = samacard_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params',
@@ -2199,21 +2206,54 @@ def place_order(service_id):
             app.logger.warning('SMM provider order failed; queueing manual fulfillment: %s', exc)
             provider_label = provider.name if provider else f'المزوّد #{service.api_provider_id or "غير محدد"}'
             reason = str(exc)[:280]
-            # Persist the customer's paid order in the manual queue instead of losing it.
-            user.balance_usd -= total
-            order = Order(user_id=user.id, service_id=service.id, service_name=service.name,
-                link=link, quantity=quantity, total_price=total, status='تنفيذ يدوي عاجل',
-                provider_order_id='', status_note=f'تحويل تلقائي لليدوي بعد فشل API ({provider_label}): {reason}')
-            db.session.add(order); db.session.flush()
-            if applied_coupon:
-                applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
-                db.session.add(CouponUse(coupon_id=applied_coupon.id, user_id=user.id, order_id=order.id, discount=discount))
-            notify_admins(f'🚨🚨 طلب يحتاج تنفيذ يدوي فوراً #{order.id}',
-                f'**هذا الطلب وصلني، لازم حوّله يدوي وبسرعة.**\nرقم الطلب: #{order.id}\nالعميل: {user.username} (ID: {user.id})\nالمنتج: {service.name}\nبيانات الشحن: {link}\nالكمية: {quantity}\nالقيمة: ${format_money(total)}\nالمزوّد: {provider_label}\nسبب التحويل: {reason}\nيرجى التحقق من لوحة المزود قبل التنفيذ إذا كان الخطأ بسبب انتهاء مهلة الاتصال، لتجنب الشحن المكرر.',
-                url_for('admin_orders_page'))
-            db.session.commit()
-            flash('تعذر الشحن التلقائي، تم تسجيل طلبك وتحويله للإدارة للتنفيذ اليدوي.', 'success')
-            return redirect(url_for('my_orders'))
+            # A SamaCard timeout/5xx is ambiguous: the provider may have accepted the order.
+            # Check by the exact order_uuid before ever placing it in the manual queue.
+            if provider and provider.api_protocol == 'samacard' and provider_order_uuid:
+                try:
+                    found = samacard_find_order_by_uuid(provider, provider_order_uuid)
+                except Exception as check_exc:
+                    found = None
+                    app.logger.warning('SamaCard UUID verification pending for order_uuid=%s: %s', provider_order_uuid, check_exc)
+                if found:
+                    remote_id = found.get('order_id') or found.get('id') or found.get('order')
+                    if remote_id not in (None, ''):
+                        provider_order_id = str(remote_id)
+                        api_result = {'data': found}
+                    else:
+                        # A matching UUID is evidence the order exists, even if no numeric ID is returned.
+                        provider_order_id = 'uuid:' + provider_order_uuid
+                        api_result = {'data': found}
+                else:
+                    user.balance_usd -= total
+                    order = Order(user_id=user.id, service_id=service.id, service_name=service.name,
+                        link=link, quantity=quantity, total_price=total, status='قيد التحقق من سما كارد',
+                        provider_order_id='', provider_order_uuid=provider_order_uuid,
+                        status_note='لم تصل استجابة إنشاء الطلب بوضوح؛ يجري التحقق من SamaCard باستخدام order_uuid قبل أي إعادة إرسال.')
+                    db.session.add(order); db.session.flush()
+                    if applied_coupon:
+                        applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
+                        db.session.add(CouponUse(coupon_id=applied_coupon.id, user_id=user.id, order_id=order.id, discount=discount))
+                    notify_admins(f'طلب سما كارد قيد التحقق #{order.id}',
+                        f'الطلب #{order.id} لم يتلقَّ استجابة حاسمة من SamaCard. UUID: {provider_order_uuid}. لا تعِد الشحن قبل مراجعة حالة UUID لدى المزود.',
+                        url_for('admin_orders_page'))
+                    db.session.commit()
+                    flash('طلبك قيد التحقق لدى مزوّد الخدمة. لا تعِد إرساله الآن لتجنب تكرار الشحن.', 'success')
+                    return redirect(url_for('my_orders'))
+            if not provider_order_id:
+                user.balance_usd -= total
+                order = Order(user_id=user.id, service_id=service.id, service_name=service.name,
+                    link=link, quantity=quantity, total_price=total, status='تنفيذ يدوي عاجل',
+                    provider_order_id='', status_note=f'تحويل تلقائي لليدوي بعد فشل API ({provider_label}): {reason}')
+                db.session.add(order); db.session.flush()
+                if applied_coupon:
+                    applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
+                    db.session.add(CouponUse(coupon_id=applied_coupon.id, user_id=user.id, order_id=order.id, discount=discount))
+                notify_admins(f'🚨🚨 طلب يحتاج تنفيذ يدوي فوراً #{order.id}',
+                    f'**هذا الطلب وصلني، لازم حوّله يدوي وبسرعة.**\nرقم الطلب: #{order.id}\nالعميل: {user.username} (ID: {user.id})\nالمنتج: {service.name}\nبيانات الشحن: {link}\nالكمية: {quantity}\nالقيمة: ${format_money(total)}\nالمزوّد: {provider_label}\nسبب التحويل: {reason}\nيرجى التحقق من لوحة المزود قبل التنفيذ إذا كان الخطأ بسبب انتهاء مهلة الاتصال، لتجنب الشحن المكرر.',
+                    url_for('admin_orders_page'))
+                db.session.commit()
+                flash('تعذر الشحن التلقائي، تم تسجيل طلبك وتحويله للإدارة للتنفيذ اليدوي.', 'success')
+                return redirect(url_for('my_orders'))
     user.balance_usd -= total
     initial_delivery = ''
     if service.service_type in ('smm', 'smm_fixed') and provider and isinstance(api_result, dict):
@@ -2228,7 +2268,7 @@ def place_order(service_id):
             replay = body.get('replay_api') if isinstance(body, dict) else None
             if replay:
                 initial_delivery = json.dumps(replay, ensure_ascii=False, indent=2)[:10000]
-    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'), provider_order_id=provider_order_id, delivery_details=initial_delivery)
+    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'), provider_order_id=provider_order_id, provider_order_uuid=provider_order_uuid, delivery_details=initial_delivery)
     db.session.add(order); db.session.flush()
     if applied_coupon:
         applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
@@ -3776,6 +3816,31 @@ def samacard_request(provider, method, path, payload=None, params=None, timeout=
     return data
 
 
+def samacard_find_order_by_uuid(provider, order_uuid):
+    """Look up a previously submitted SamaCard order by its idempotency UUID.
+
+    SamaCard's documentation specifies check?uuid=1 for UUID lookup; `orders`
+    contains the original order_uuid value, not the provider's numeric order_id.
+    """
+    checked = samacard_request(provider, 'GET', 'client/api/check',
+        params={'orders': json.dumps([str(order_uuid)]), 'uuid': 1}, timeout=12)
+    rows = checked.get('data', checked) if isinstance(checked, dict) else checked
+    if isinstance(rows, list):
+        for row in rows:
+            if isinstance(row, dict):
+                return row
+        return None
+    if isinstance(rows, dict):
+        # Some responses wrap the list under a secondary key.
+        for key in ('orders', 'items', 'results'):
+            value = rows.get(key)
+            if isinstance(value, list):
+                return next((x for x in value if isinstance(x, dict)), None)
+        if any(k in rows for k in ('order_id', 'id', 'order', 'status')):
+            return rows
+    return None
+
+
 def alwan_store_request(provider, method, path, payload=None, params=None, timeout=25):
     """Call 3lwan Store API. The API token is sent only from the server."""
     base = (provider.api_url or 'https://3lwan-store.com').rstrip('/')
@@ -4974,6 +5039,7 @@ with app.app_context():
             ('admin_status_override', 'BOOLEAN NOT NULL DEFAULT FALSE'),
             ('refunded', 'BOOLEAN NOT NULL DEFAULT FALSE'),
             ('status_note', "TEXT DEFAULT ''"),
+            ('provider_order_uuid', "VARCHAR(36) DEFAULT ''"),
         ):
             if col not in order_columns:
                 db.session.execute(db.text(f'ALTER TABLE "order" ADD COLUMN {col} {definition}'))

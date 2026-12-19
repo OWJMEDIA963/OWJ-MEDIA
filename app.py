@@ -1676,8 +1676,12 @@ def public_api_create_order():
             return jsonify(success=False, error='provider_not_configured', message='الخدمة غير مربوطة بمزوّد بشكل صحيح.'), 409
         try:
             if provider.api_protocol == 'samacard':
-                result = samacard_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params',
-                    {'qty': int(quantity), 'playerId': link, 'order_uuid': str(uuid.uuid4())}, timeout=35)
+                sama_uuid = str(uuid.uuid4())
+                sama_params = {'qty': int(quantity), 'order_uuid': sama_uuid}
+                if link:
+                    sama_params['playerId'] = link
+                result = samacard_request(provider, 'GET', f'client/api/newOrder/{service.api_service_id}/params',
+                    params=sama_params, timeout=35)
                 body = result.get('data', result) if isinstance(result, dict) else {}
                 remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
                 if isinstance(body, dict) and str(body.get('status', '')).lower() in ('reject', 'failed', 'error'):
@@ -2168,8 +2172,8 @@ def place_order(service_id):
                 sama_payload = {'qty': int(quantity), 'order_uuid': provider_order_uuid}
                 if link:
                     sama_payload['playerId'] = link
-                api_result = samacard_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params',
-                    sama_payload, timeout=40)
+                api_result = samacard_request(provider, 'GET', f'client/api/newOrder/{service.api_service_id}/params',
+                    params=sama_payload, timeout=40)
                 body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
                 remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
                 if isinstance(body, dict) and str(body.get('status', '')).lower() in ('reject', 'failed', 'error'):

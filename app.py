@@ -2222,8 +2222,12 @@ def place_order(service_id):
                     app.logger.error('SamaCard newOrder client/parsing failure: order_uuid=%s error=%r',
                                      provider_order_uuid or 'not-created', str(exc)[:900])
             app.logger.warning('SMM provider order failed; queueing manual fulfillment: %s', reason[:900])
-            # A SamaCard timeout/5xx is ambiguous: the provider may have accepted the order.
-            # Check by the exact order_uuid before ever placing it in the manual queue.
+            # A documented business rejection (notably code 107) is definitive:
+            # do not debit the customer and do not create a misleading pending/manual order.
+            if provider and provider.api_protocol == 'samacard' and 'code=107' in reason:
+                flash('سما كارد رفض معرّف اللاعب (107). لم يتم خصم رصيدك. تحقق من Player ID أو من صلاحية الخدمة لهذا الحساب.', 'error')
+                return redirect(url_for('my_orders'))
+            # A timeout/unknown 5xx is ambiguous: verify by the exact UUID before retry/manual handling.
             if provider and provider.api_protocol == 'samacard' and provider_order_uuid:
                 try:
                     found = samacard_find_order_by_uuid(provider, provider_order_uuid)
@@ -3818,22 +3822,28 @@ def samacard_request(provider, method, path, payload=None, params=None, timeout=
                  'Content-Type': 'application/json'},
         json=payload if method.upper() in ('POST', 'PUT', 'PATCH') else None,
         params=params, timeout=timeout)
-    response.raise_for_status()
+    # SamaCard may return a JSON business error with HTTP 500. Parse that body
+    # BEFORE raise_for_status so code 107 is not mistaken for an ambiguous timeout.
     try:
         data = response.json()
     except ValueError:
+        if not response.ok:
+            raise ValueError(f'SamaCard HTTP {response.status_code}: {(response.text or "")[:700]}')
         raise ValueError('استجابة SamaCard ليست JSON صالحاً.')
     if isinstance(data, dict):
         status = str(data.get('status', '')).lower()
-        if data.get('success') is False or data.get('error') or status in ('error', 'failed'):
-            raise ValueError(str(data.get('message') or data.get('error') or 'رفض SamaCard الطلب'))
         try:
             code = int(data.get('code'))
         except (TypeError, ValueError):
             code = None
-        if code in (100, 105, 106, 107, 108, 109, 110, 111, 112, 120, 121, 122, 123, 130):
-            labels = {100:'الرصيد غير كافٍ',105:'الكمية غير متوفرة',106:'الكمية غير مسموحة',107:'معرّف اللاعب محظور',108:'مطلوب تحقق بخطوتين',109:'المنتج محذوف أو غير موجود',110:'المنتج غير متاح الآن',111:'أعد المحاولة لاحقاً',112:'الكمية صغيرة جداً',120:'مفتاح API مطلوب',121:'مفتاح API خاطئ',122:'استخدام API غير مسموح',123:'عنوان IP غير مسموح',130:'الموقع تحت الصيانة'}
-            raise ValueError(f"{labels.get(code, 'خطأ SamaCard')} ({code})")
+        if data.get('success') is False or data.get('error') or status in ('error', 'failed') or code in (100, 105, 106, 107, 108, 109, 110, 111, 112, 120, 121, 122, 123, 130):
+            labels = {100:'الرصيد غير كافٍ',105:'الكمية غير متوفرة',106:'الكمية غير مسموحة',107:'معرّف اللاعب محظور لدى سما كارد؛ تحقق من Player ID أو من تفعيل الخدمة لهذا المعرّف',108:'مطلوب تحقق بخطوتين',109:'المنتج محذوف أو غير موجود',110:'المنتج غير متاح الآن',111:'أعد المحاولة لاحقاً',112:'الكمية صغيرة جداً',120:'مفتاح API مطلوب',121:'مفتاح API خاطئ',122:'استخدام API غير مسموح',123:'عنوان IP غير مسموح',130:'الموقع تحت الصيانة'}
+            provider_msg = str(data.get('msg') or data.get('message') or data.get('error') or '').strip()
+            if code is not None:
+                raise ValueError(f"SamaCard code={code}: {labels.get(code, provider_msg or 'رفض المزود الطلب')} — {provider_msg}"[:900])
+            raise ValueError(f"SamaCard رفض الطلب: {provider_msg or status or 'خطأ غير معروف'}"[:900])
+    if not response.ok:
+        raise ValueError(f'SamaCard HTTP {response.status_code}: {json.dumps(data, ensure_ascii=False)[:700]}')
     return data
 
 
@@ -4082,7 +4092,8 @@ def fetch_smm_services(provider_id):
             db.session.add(SMMCatalogService(provider_id=provider.id, service_code=str(code),
                 name=str(item.get('name') or item.get('title') or code),
                 category_name=str(item.get('category_name') or item.get('category') or item.get('categoryName') or ''),
-                rate=rate, min_quantity=minimum, max_quantity=maximum))
+                rate=rate, min_quantity=minimum, max_quantity=maximum,
+                package_json=json.dumps(item, ensure_ascii=False, default=str)))
             imported_count += 1
         if not imported_count: raise ValueError('لم تتضمن الاستجابة معرّفات منتجات صالحة.')
         db.session.commit()

@@ -495,7 +495,7 @@
         <div class="rounded-2xl border border-sky-500/30 bg-gray-950 p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-black text-sky-300">كتالوج الخدمات المستوردة ({{ smm_catalog_services|length }} خدمة)</h3><div class="flex w-full sm:w-auto gap-2"><input id="apiServicesSearch" type="search" placeholder="رقم الخدمة أو اسمها..." class="min-w-0 flex-1 rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white"><button type="button" id="apiServicesSearchBtn" class="rounded-xl bg-cyan-500 px-4 py-2 text-xs font-black text-gray-950">بحث</button></div></div>
           <p class="text-[10px] text-gray-400">كل خدمة ظاهرة برقمها وسعرها وحدود الكمية. اضغط «ربط بمنتج» لتعبئة نموذج إضافة المنتج تلقائياً.</p>
-          <div class="max-h-[560px] overflow-auto rounded-xl border border-gray-800"><table class="w-full min-w-[700px] text-right text-xs"><thead class="sticky top-0 bg-gray-800 text-gray-300"><tr><th class="p-3">رقم الخدمة</th><th class="p-3">اسم الخدمة</th><th class="p-3">السعر / 1000</th><th class="p-3">أقل كمية</th><th class="p-3">أقصى كمية</th><th class="p-3">ربط</th></tr></thead><tbody id="apiServicesRows" class="divide-y divide-gray-800">{% for item in smm_catalog_services %}<tr class="api-service-row hover:bg-gray-900" data-search="{{ item.service_code }} {{ item.name|lower }} {{ item.provider.name|lower }}"><td class="p-3 font-black text-cyan-300">#{{ item.service_code }}</td><td class="p-3 text-white"><div>{{ item.name }}</div><small class="text-gray-500">{{ item.provider.name }}</small></td><td class="p-3 text-emerald-300">{{ item.rate }}</td><td class="p-3">{{ item.min_quantity }}</td><td class="p-3">{{ item.max_quantity }}</td><td class="p-3"><button type="button" class="api-service-link whitespace-nowrap rounded-lg bg-sky-600 px-3 py-2 text-[10px] font-bold text-white" data-code="{{ item.service_code }}">ربط بمنتج</button></td></tr>{% endfor %}</tbody></table></div>
+          <div class="max-h-[560px] overflow-auto rounded-xl border border-gray-800"><table class="w-full min-w-[700px] text-right text-xs"><thead class="sticky top-0 bg-gray-800 text-gray-300"><tr><th class="p-3">رقم الخدمة</th><th class="p-3">اسم الخدمة</th><th class="p-3">السعر / 1000</th><th class="p-3">أقل كمية</th><th class="p-3">أقصى كمية</th><th class="p-3">ربط</th></tr></thead><tbody id="apiServicesRows" class="divide-y divide-gray-800">{% for item in smm_catalog_services %}<tr class="api-service-row hover:bg-gray-900" data-search="{{ item.service_code }} {{ item.name|lower }} {{ item.provider.name|lower }}"><td class="p-3 font-black text-cyan-300">#{{ item.service_code }}</td><td class="p-3 text-white"><div>{{ item.name }}</div><small class="text-gray-500">{{ item.provider.name }}</small></td><td class="p-3 text-emerald-300">{{ item.rate }}</td><td class="p-3">{{ item.min_quantity }}</td><td class="p-3">{{ item.max_quantity }}</td><td class="p-3"><button type="button" class="api-service-link whitespace-nowrap rounded-lg bg-sky-600 px-3 py-2 text-[10px] font-bold text-white" data-code="{{ item.service_code }}" data-provider="{{ item.provider_id }}">ربط بمنتج</button></td></tr>{% endfor %}</tbody></table></div>
         </div>
         {% endif %}
     </section>
@@ -563,7 +563,7 @@
               <label class="block text-[11px] font-bold text-cyan-200">ID المنتج عند السيرفر (Service ID)<input name="api_service_id" id="addProductApiServiceId" placeholder="مثال: 12345 — الرقم الموجود في لوحة علوان" class="mt-1 w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white"></label>
               <div class="sm:col-span-2 rounded-xl border border-sky-500/30 bg-slate-950/60 p-3 space-y-2">
                 <label class="block text-[11px] font-bold text-sky-200">ربط خدمة مستوردة من السيرفر (علوان أو غيره)</label>
-                <select id="addProductApiCatalogPicker" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white"><option value="">اختر خدمة مستوردة لتعبئة البيانات تلقائياً</option>{% for item in smm_catalog_services %}<option value="{{ item.service_code }}" data-provider="{{ item.provider_id }}" data-name="{{ item.name|e }}" data-rate="{{ item.rate }}" data-min="{{ item.min_quantity }}" data-max="{{ item.max_quantity }}">{{ item.provider.name }} · #{{ item.service_code }} · {{ item.name }} · {{ item.rate }}$ / 1000</option>{% endfor %}</select>
+                <select id="addProductApiCatalogPicker" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white"><option value="">اختر خدمة مستوردة لتعبئة البيانات تلقائياً</option>{% for item in smm_catalog_services %}<option value="{{ item.service_code }}" data-provider="{{ item.provider_id }}" data-name="{{ item.name|e }}" data-rate="{{ item.rate }}" data-min="{{ item.min_quantity }}" data-max="{{ item.max_quantity }}" data-meta="{{ item.package_json|e }}">{{ item.provider.name }} · #{{ item.service_code }} · {{ item.name }} · {{ item.rate }}$ / 1000</option>{% endfor %}</select>
                 <button type="button" id="addProductUseApiCatalog" class="w-full rounded-lg bg-sky-500 px-4 py-2 text-xs font-black text-slate-950">ربط الخدمة وتعبئة البيانات</button>
                 <p class="text-[10px] leading-5 text-gray-400">عند الربط سيتم تعبئة اسم المنتج والسيرفر ورقم الخدمة وسعر المزود والحد الأدنى والأعلى تلقائياً. راجع السعر النهائي قبل الحفظ.</p>
               </div>
@@ -631,7 +631,7 @@
                     <select id="apiProviderSelect" name="api_provider_id" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="">-- اختر مزوّد API --</option>{% for provider in smm_providers %}<option value="{{ provider.id }}">{{ provider.name }}</option>{% endfor %}</select>
                     <div id="selectedApiProviderName" class="mt-2 rounded-lg border border-cyan-500/30 bg-cyan-950/30 px-3 py-2 text-[11px] text-cyan-200" aria-live="polite">السيرفر المختار: لم يتم اختيار سيرفر بعد</div>
                 </div>
-                <div class="sm:col-span-2 rounded-xl border border-sky-500/30 bg-sky-950/20 p-3 space-y-2"><label class="block text-[11px] font-bold text-sky-300">اختيار خدمة جُلبت من API (اختياري)</label><select id="apiCatalogPicker" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="">اختر خدمة من الكتالوج المحفوظ</option>{% for item in smm_catalog_services %}<option value="{{ item.service_code }}" data-provider="{{ item.provider_id }}" data-name="{{ item.name|e }}" data-rate="{{ item.rate }}" data-min="{{ item.min_quantity }}" data-max="{{ item.max_quantity }}">{{ item.provider.name }} · #{{ item.service_code }} · {{ item.name }} · {{ item.rate }}$ / 1000</option>{% endfor %}</select><button type="button" id="useApiCatalogService" class="rounded-lg bg-sky-500 px-4 py-2 text-xs font-black text-gray-950">استخدام رقم الخدمة في نموذج المنتج</button><p class="text-[10px] text-gray-400">عند الاختيار يتم تعبئة رقم الخدمة والمزوّد والسعر والحدود تلقائياً.</p></div>
+                <div class="sm:col-span-2 rounded-xl border border-sky-500/30 bg-sky-950/20 p-3 space-y-2"><label class="block text-[11px] font-bold text-sky-300">اختيار خدمة جُلبت من API (اختياري)</label><select id="apiCatalogPicker" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"><option value="">اختر خدمة من الكتالوج المحفوظ</option>{% for item in smm_catalog_services %}<option value="{{ item.service_code }}" data-provider="{{ item.provider_id }}" data-name="{{ item.name|e }}" data-rate="{{ item.rate }}" data-min="{{ item.min_quantity }}" data-max="{{ item.max_quantity }}" data-meta="{{ item.package_json|e }}">{{ item.provider.name }} · #{{ item.service_code }} · {{ item.name }} · {{ item.rate }}$ / 1000</option>{% endfor %}</select><button type="button" id="useApiCatalogService" class="rounded-lg bg-sky-500 px-4 py-2 text-xs font-black text-gray-950">استخدام رقم الخدمة في نموذج المنتج</button><p class="text-[10px] text-gray-400">عند الاختيار يتم تعبئة رقم الخدمة والمزوّد والسعر والحدود تلقائياً.</p></div>
                 <div><label class="block text-[11px] font-bold text-gray-300 mb-1">ID المنتج عند السيرفر (Service ID)</label><input id="apiServiceIdInput" name="api_service_id" placeholder="مثال: 12345 — الرقم من لوحة السيرفر" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-3 text-xs text-white"></div>
             </div>
             <p class="text-[10px] text-amber-300 leading-5">عند اختيار التلقائي API اختر المزوّد ورقم الخدمة. النوع بسعر ثابت يحاسب العميل مرة واحدة لكل طلب ويرسل كمية 1 للمزوّد. الربط يستخدم واجهة API المتوافقة مع صيغة action=add / service / link / quantity.</p>
@@ -847,10 +847,29 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
   if(min)min.value=opt.dataset.min||1;
   if(max)max.value=opt.dataset.max||10000;
   if(name)name.value=opt.dataset.name||name.value;
-  if(type)type.value='smm';
+  // Infer order mode and customer fields from the provider's imported product metadata.
+  let meta={};try{meta=JSON.parse(opt.dataset.meta||'{}')||{};}catch(_){meta={};}
+  const maxValue=parseInt(opt.dataset.max||'10000',10)||10000;
+  const minValue=parseInt(opt.dataset.min||'1',10)||1;
+  const fixed=(maxValue<=1 || maxValue===minValue);
+  const fieldsCandidate=meta.params||meta.fields||meta.input_fields||meta.required_fields||meta.parameters||[];
+  let needsInput=Array.isArray(fieldsCandidate)?fieldsCandidate.length>0:(!!fieldsCandidate && typeof fieldsCandidate==='object' ? Object.keys(fieldsCandidate).length>0 : !!fieldsCandidate);
+  const metaText=JSON.stringify(meta).toLowerCase();
+  if(!needsInput && /(playerid|player_id|gameid|game_id|account_id|uid)/i.test(metaText))needsInput=true;
+  const productName=(opt.dataset.name||'').toLowerCase();
+  if(!needsInput && /(free fire|فري فاير|pubg|ببجي|mobile legends|موبايل ليجند|call of duty|كول اوف ديوتي)/i.test(productName))needsInput=true;
+  if(/(gift.?card|بطاقة|اشتراك|subscription|كود|code|حساب جاهز|جاهز)/i.test(productName) && !/(playerid|player_id|gameid|game_id)/i.test(metaText))needsInput=false;
+  if(type)type.value=fixed?'smm_fixed':'smm';
+  const inputCheck=addForm.querySelector('input[name="requires_customer_input"]');
+  const inputLabel=addForm.querySelector('input[name="input_label"]');
+  const orderFields=addForm.querySelector('textarea[name="order_fields"]');
+  if(inputCheck){inputCheck.checked=needsInput;inputCheck.dispatchEvent(new Event('change',{bubbles:true}));}
+  if(inputLabel){inputLabel.value=needsInput?'Player ID / معرّف اللاعب':'';}
+  if(orderFields){orderFields.value='';}
+  type?.dispatchEvent(new Event('change',{bubbles:true}));
   serviceId?.scrollIntoView({behavior:'smooth',block:'center'});
  }
- if(addUse)addUse.addEventListener('click',()=>{const opt=addPicker?.options[addPicker.selectedIndex];if(!opt||!opt.value){alert('اختر خدمة مستوردة أولاً.');return;}fillAddProductFromCatalog(opt);alert('تم ربط الخدمة وتعبئة اسمها والسيرفر ورقم الخدمة والسعر والحدود. راجع سعر البيع ثم احفظ المنتج.');});
+ if(addUse)addUse.addEventListener('click',()=>{const opt=addPicker?.options[addPicker.selectedIndex];if(!opt||!opt.value){alert('اختر خدمة مستوردة أولاً.');return;}fillAddProductFromCatalog(opt);alert('تم ربط المنتج تلقائياً: السيرفر ورقم الخدمة والسعر والحدود ونوع الطلب وحقول العميل. راجع سعر البيع ثم احفظ.');});
  const providerNameLabel=document.getElementById('selectedApiProviderName');
  const providerSelect=document.getElementById('apiProviderSelect');
  const refreshProviderName=()=>{if(!providerNameLabel||!providerSelect)return;const opt=providerSelect.options[providerSelect.selectedIndex];providerNameLabel.textContent='السيرفر المختار: '+(providerSelect.value&&opt?opt.textContent.trim():'لم يتم اختيار سيرفر بعد');};
@@ -858,17 +877,18 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
  const picker=document.getElementById('apiCatalogPicker'), useBtn=document.getElementById('useApiCatalogService');
  if(!picker||!useBtn)return;
  useBtn.addEventListener('click',()=>{
-  const opt=picker.options[picker.selectedIndex]; if(!opt||!opt.value){alert('اختر خدمة من الكتالوج أولاً');return;}
-  const form=picker.closest('form'), id=document.getElementById('apiServiceIdInput'), provider=document.getElementById('apiProviderSelect'), rate=document.getElementById('productApiRate'), min=document.getElementById('productApiMin'), max=document.getElementById('productApiMax'), name=form?form.querySelector('input[name="name"]'):null;
-  if(id)id.value=opt.value;if(provider){provider.value=opt.dataset.provider;provider.dispatchEvent(new Event('change'));}if(rate)rate.value=opt.dataset.rate;if(min)min.value=opt.dataset.min;if(max)max.value=opt.dataset.max;if(name&&!name.value)name.value=opt.dataset.name;
-  const type=document.querySelector('form[action="/admin/add_service"] select[name="service_type"]');if(type)type.value='smm';
-  alert('تم تعبئة رقم الخدمة والمزوّد والسعر والحدود في نموذج المنتج.');
+  const selected=picker.options[picker.selectedIndex]; if(!selected||!selected.value){alert('اختر خدمة من الكتالوج أولاً');return;}
+  const opt=addPicker?[...addPicker.options].find(o=>o.value===selected.value && o.dataset.provider===selected.dataset.provider):null;
+  if(!opt){alert('لم يتم العثور على بيانات الخدمة المستوردة. أعد جلب المنتجات من السيرفر ثم حاول مجدداً.');return;}
+  addPicker.value=opt.value;
+  fillAddProductFromCatalog(opt);
+  alert('تم ربط المنتج تلقائياً وتعبئة السيرفر والرقم والسعر والحدود ونوع الطلب وحقول العميل.');
  });
  const search=document.getElementById('apiServicesSearch'), searchBtn=document.getElementById('apiServicesSearchBtn');
  const filterApiServices=()=>{if(!search)return;const q=search.value.trim().toLowerCase();document.querySelectorAll('.api-service-row').forEach(row=>row.hidden=!row.dataset.search.toLowerCase().includes(q));};
  if(search){search.addEventListener('input',filterApiServices);search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();filterApiServices();}});}
  if(searchBtn)searchBtn.addEventListener('click',filterApiServices);
- document.querySelectorAll('.api-service-link').forEach(btn=>btn.addEventListener('click',()=>{const code=btn.dataset.code;const row=btn.closest('tr');const providerText=row?.querySelector('td:nth-child(2) small')?.textContent?.trim()||'';if(addPicker){const match=[...addPicker.options].find(o=>o.value===code);if(match){addPicker.value=code;fillAddProductFromCatalog(match);}}if(picker){picker.value=code;picker.dispatchEvent(new Event('change'));if(useBtn)useBtn.click();}if(addForm)addForm.scrollIntoView({behavior:'smooth',block:'start'});else document.getElementById('apiServiceIdInput')?.scrollIntoView({behavior:'smooth',block:'center'});}));
+ document.querySelectorAll('.api-service-link').forEach(btn=>btn.addEventListener('click',()=>{const code=btn.dataset.code,providerId=btn.dataset.provider;const match=addPicker?[...addPicker.options].find(o=>o.value===code&&o.dataset.provider===providerId):null;if(match){addPicker.value=match.value;fillAddProductFromCatalog(match);}if(picker){const legacyMatch=[...picker.options].find(o=>o.value===code&&o.dataset.provider===providerId);if(legacyMatch){picker.value=legacyMatch.value;}}if(addForm)addForm.scrollIntoView({behavior:'smooth',block:'start'});else document.getElementById('apiServiceIdInput')?.scrollIntoView({behavior:'smooth',block:'center'});}));
  // Keep provider-backed order statuses refreshed while the admin dashboard stays open.
  let adminOrderCursor=0;
  async function refreshAdminOrderStatuses(){

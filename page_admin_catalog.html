@@ -857,6 +857,7 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
   const fixed=(maxValue<=1 || maxValue===minValue);
   const fieldsCandidate=meta.params||meta.fields||meta.input_fields||meta.required_fields||meta.parameters||[];
   let needsInput=Array.isArray(fieldsCandidate)?fieldsCandidate.length>0:(!!fieldsCandidate && typeof fieldsCandidate==='object' ? Object.keys(fieldsCandidate).length>0 : !!fieldsCandidate);
+  const fieldLabels=Array.isArray(fieldsCandidate)?fieldsCandidate.map(field=>{let label=field;if(field&&typeof field==='object'){label=field.label||field.name||field.key||field.param||'';if(label&&typeof label==='object')label=label.ar||label.en||field.key||'';}return String(label||'').trim();}).filter(Boolean):[];
   const metaText=JSON.stringify(meta).toLowerCase();
   if(!needsInput && /(playerid|player_id|gameid|game_id|account_id|uid)/i.test(metaText))needsInput=true;
   const productName=(opt.dataset.name||'').toLowerCase();
@@ -867,8 +868,8 @@ body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f
   const inputLabel=addForm.querySelector('input[name="input_label"]');
   const orderFields=addForm.querySelector('textarea[name="order_fields"]');
   if(inputCheck){inputCheck.checked=needsInput;inputCheck.dispatchEvent(new Event('change',{bubbles:true}));}
-  if(inputLabel){inputLabel.value=needsInput?'Player ID / معرّف اللاعب':'';}
-  if(orderFields){orderFields.value='';}
+  if(inputLabel){inputLabel.value=needsInput?(fieldLabels[0]||'Player ID / معرّف اللاعب'):'';}
+  if(orderFields){orderFields.value=fieldLabels.length>1?fieldLabels.join('\n'):'';}
   if(fixed && needsInput && inputLabel && !inputLabel.value) inputLabel.value='Player ID / معرّف اللاعب';
   type?.dispatchEvent(new Event('change',{bubbles:true}));
   serviceId?.scrollIntoView({behavior:'smooth',block:'center'});

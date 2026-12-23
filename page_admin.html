@@ -13,7 +13,6 @@ body.light-theme #adminCurrencySettings input{background:#fff!important;color:#1
   <header class="mb-5 rounded-3xl border border-sky-400/20 bg-gradient-to-br from-slate-900 to-slate-950 p-5 shadow-xl">
     <div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs font-bold text-sky-300">YNOVA STORE</p><h1 class="mt-1 text-2xl font-black text-white">لوحة التحكم الإدارية</h1><p class="mt-2 text-sm text-slate-400">اختر الأداة المطلوبة؛ كل زر يفتح صفحة مستقلة ومباشرة.</p></div><a href="/notifications" class="rounded-xl bg-blue-600 px-4 py-3 text-xs font-black text-white">🔔 إشعارات الإدارة</a></div>
   </header>
-  <a href="/admin/orders" class="admin-action mb-5"><span>🔔</span><b>طلبات جديدة</b><em class="yn-badge" data-new-orders>{{ new_orders_count }}</em></a>
   <section id="adminCurrencySettings" class="mb-5 rounded-2xl border border-sky-400/30 bg-sky-500/5 p-4 space-y-3">
     <div><h2 class="text-sm font-black text-sky-300">💱 سعر صرف الدولار إلى الليرة السورية</h2><p class="mt-1 text-[11px] leading-6 text-slate-400">حدّث السعر الذي تعتمده كل يوم. الأسعار الأصلية تبقى بالدولار، والموقع يحوّل أسعار المنتجات تلقائياً للزبائن الذين يختارون الليرة السورية.</p></div>
     <form method="post" action="/admin/currency-rate" class="flex flex-col gap-2 sm:flex-row">
@@ -27,7 +26,7 @@ body.light-theme #adminCurrencySettings input{background:#fff!important;color:#1
     <a href="/admin/catalog/categories" class="admin-action"><span>🗂️</span><b>إدارة الأقسام الرئيسية والفرعية</b><i>←</i></a>
     <a href="/admin/catalog/products" class="admin-action"><span>↕️</span><b>تعديل وترتيب المنتجات</b><i>←</i></a>
     <a href="/admin/digital-accounts" class="admin-action"><span>🎮</span><b>الحسابات الرقمية</b><i>←</i></a>
-    <a href="/admin/orders" class="admin-action"><span>📦</span><b>الطلبات والأرشيف</b><em class="yn-badge" data-new-orders>{{ new_orders_count }}</em><i>←</i></a>
+    <a href="/admin/orders" class="admin-action"><span>📦</span><b>الطلبات والأرشيف</b><i>←</i></a>
     <a href="/admin/deposits" class="admin-action"><span>💳</span><b>طلبات شحن الرصيد والتحويلات</b><i>←</i></a>
     <a href="/admin/wallet" class="admin-action"><span>💰</span><b>إضافة وسحب وإرسال الرصيد</b><i>←</i></a>
     <a href="/admin/analytics" class="admin-action"><span>📊</span><b>الإحصائيات</b><i>←</i></a>

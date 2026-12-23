@@ -796,16 +796,6 @@ def service_price_for(user, service, quantity_rate=False):
     return tier_price if tier_price > 0 else public_price
 
 
-def admin_new_orders_count():
-    latest = db.session.query(db.func.max(Order.id)).scalar() or 0
-    seen = get_site_setting('admin_orders_seen_id', '')
-    if not str(seen).isdigit():
-        set_site_setting('admin_orders_seen_id', str(latest))
-        db.session.commit()
-        return 0
-    return Order.query.filter(Order.id > int(seen)).count()
-
-
 @app.context_processor
 def inject_globals():
     user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
@@ -818,7 +808,7 @@ def inject_globals():
     if store_currency == 'SYP' and currency_rate <= 0:
         store_currency = 'USD'
         session['store_currency'] = 'USD'
-    return {'new_orders_count': admin_new_orders_count() if user and user.role == 'admin' else 0, 'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service), 'service_price_for': service_price_for, 'store_currency': store_currency, 'currency_rate': currency_rate}
+    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service), 'service_price_for': service_price_for, 'store_currency': store_currency, 'currency_rate': currency_rate}
 
 def login_required(fn):
     @wraps(fn)
@@ -2179,9 +2169,11 @@ def place_order(service_id):
                     raise ValueError('GH Store لم يرجع رقم الطلب.')
             elif provider.api_protocol == 'samacard':
                 provider_order_uuid = str(uuid.uuid4())
-                sama_payload = {'qty': int(quantity), 'order_uuid': provider_order_uuid}
-                if link:
-                    sama_payload['playerId'] = link
+                sama_meta = samacard_product_metadata(provider, service.api_service_id)
+                allowed_quantities = samacard_allowed_quantities(sama_meta)
+                if allowed_quantities and int(quantity) not in allowed_quantities:
+                    raise ValueError('الكمية غير مسموحة لهذا المنتج لدى SamaCard. الكميات المتاحة: ' + ', '.join(map(str, allowed_quantities[:30])))
+                sama_payload = samacard_order_parameters(provider, service, link, quantity, provider_order_uuid)
                 api_result = samacard_request(provider, 'GET', f'client/api/newOrder/{service.api_service_id}/params',
                     params=sama_payload, timeout=40)
                 body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
@@ -2239,7 +2231,15 @@ def place_order(service_id):
             # A documented business rejection (notably code 107) is definitive:
             # do not debit the customer and do not create a misleading pending/manual order.
             if provider and provider.api_protocol == 'samacard' and 'code=107' in reason:
-                flash('سما كارد رفض معرّف اللاعب (107). لم يتم خصم رصيدك. تحقق من Player ID أو من صلاحية الخدمة لهذا الحساب.', 'error')
+                if 'once_per_account' in reason:
+                    message = 'هذا المنتج لدى سما كارد مسموح مرة واحدة لكل حساب لعبة أو أن مستوى الحساب لا يسمح به. لم يتم خصم رصيدك.'
+                elif 'code_invalid' in reason:
+                    message = 'كود الدفع المرسل غير صالح لدى سما كارد. لم يتم خصم رصيدك.'
+                elif 'code_used' in reason:
+                    message = 'كود الدفع مستخدم مسبقاً لدى سما كارد. لم يتم خصم رصيدك.'
+                else:
+                    message = 'سما كارد رفض بيانات الحساب أو مدخلات الطلب (107). لم يتم خصم رصيدك. تحقق من Player ID والحقول المطلوبة وشروط المنتج.'
+                flash(message, 'error')
                 return redirect(url_for('my_orders'))
             # A timeout/unknown 5xx is ambiguous: verify by the exact UUID before retry/manual handling.
             if provider and provider.api_protocol == 'samacard' and provider_order_uuid:
@@ -2302,7 +2302,7 @@ def place_order(service_id):
                 initial_delivery = json.dumps(body.get('delivery'), ensure_ascii=False)[:10000]
         elif provider.api_protocol == 'serva':
             initial_delivery = str(api_result.get('delivery') or '')
-        elif provider.api_protocol == 'alwan_store':
+        elif provider.api_protocol in ('alwan_store', 'samacard'):
             body = api_result.get('data', api_result)
             replay = body.get('replay_api') if isinstance(body, dict) else None
             if replay:
@@ -3308,8 +3308,6 @@ def admin_catalog_page():
 @app.route('/admin/orders')
 @admin_required
 def admin_orders_page():
-    set_site_setting('admin_orders_seen_id', str(db.session.query(db.func.max(Order.id)).scalar() or 0))
-    db.session.commit()
     page = max(1, request.args.get('page', 1, type=int) or 1)
     per_page = 25
     query = Order.query.order_by(Order.id.desc())
@@ -3318,12 +3316,6 @@ def admin_orders_page():
     page = min(page, pages)
     orders = query.offset((page - 1) * per_page).limit(per_page).all()
     return render_template('page_admin_orders.html', orders=orders, page=page, pages=pages, total_orders=total_orders)
-
-
-@app.route('/admin/orders/new-count')
-@admin_required
-def admin_new_orders_api():
-    return {'count': admin_new_orders_count()}
 
 
 @app.route('/admin/orders/status')
@@ -3835,10 +3827,121 @@ def gh_extract_products(data):
     return None
 
 
+def _samacard_normalize_field(value):
+    value = str(value or '').strip().lower()
+    value = re.sub(r'[\s_\-]+', '', value)
+    return value
+
+
+def samacard_product_metadata(provider, product_id):
+    row = SMMCatalogService.query.filter_by(provider_id=provider.id, service_code=str(product_id)).first()
+    if not row or not row.package_json:
+        return {}
+    try:
+        value = json.loads(row.package_json)
+        return value if isinstance(value, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def samacard_order_parameters(provider, service, link, quantity, order_uuid):
+    """Build only the input parameters documented for the selected SamaCard product."""
+    metadata = samacard_product_metadata(provider, service.api_service_id)
+    expected = metadata.get('params') or metadata.get('parameters') or []
+    if isinstance(expected, dict):
+        expected = list(expected.keys())
+    if not isinstance(expected, list):
+        expected = []
+
+    submitted = {}
+    for line in str(link or '').splitlines():
+        if ':' in line:
+            label, value = line.split(':', 1)
+            if label.strip() and value.strip():
+                submitted[_samacard_normalize_field(label)] = value.strip()
+    raw_link = str(link or '').strip()
+    if raw_link and not submitted:
+        submitted[_samacard_normalize_field(service.input_label or 'playerId')] = raw_link
+
+    aliases = {
+        'playerid': 'playerId', 'playeridentifier': 'playerId', 'gameid': 'playerId',
+        'accountid': 'playerId', 'uid': 'playerId', 'معرفاللاعب': 'playerId',
+        'ايدياللاعب': 'playerId', 'رقماللاعب': 'playerId', 'idاللاعب': 'playerId',
+        'serverid': 'serverId', 'معرفالسيرفر': 'serverId', 'رقمالسيرفر': 'serverId',
+        'zoneid': 'zoneId', 'region': 'region', 'code': 'code', 'كود': 'code',
+        'email': 'email', 'البريدالالكتروني': 'email', 'username': 'username',
+        'اسمالمستخدم': 'username', 'password': 'password', 'كلمةالمرور': 'password',
+    }
+    params = {'qty': int(quantity), 'order_uuid': str(order_uuid)}
+    used = set()
+
+    def resolve_key(label, explicit=None):
+        explicit = str(explicit or '').strip()
+        candidate = explicit or str(label or '').strip()
+        norm = _samacard_normalize_field(candidate)
+        if norm in aliases:
+            return aliases[norm]
+        # SamaCard's documented camel-case Player ID parameter.
+        if norm in ('playerid', 'player_id'):
+            return 'playerId'
+        return re.sub(r'[^A-Za-z0-9_]', '', candidate) or 'playerId'
+
+    if expected:
+        for field in expected:
+            if isinstance(field, dict):
+                label = field.get('label') or field.get('name') or field.get('key') or ''
+                if isinstance(label, dict):
+                    label = label.get('ar') or label.get('en') or field.get('key') or ''
+                explicit_key = field.get('key') or field.get('param') or ''
+            else:
+                label, explicit_key = str(field), ''
+            key = resolve_key(label, explicit_key)
+            value = submitted.get(_samacard_normalize_field(label))
+            if value is None and explicit_key:
+                value = submitted.get(_samacard_normalize_field(explicit_key))
+            if value is None:
+                value = submitted.get(_samacard_normalize_field(key))
+            if value is None and raw_link and not submitted and not params.get('_raw_link_used'):
+                value = raw_link
+                params['_raw_link_used'] = True
+            if value is None:
+                raise ValueError('بيانات المنتج غير مكتملة لدى SamaCard. الحقل المطلوب: ' + str(label))
+            params[key] = value
+            used.add(_samacard_normalize_field(label))
+    else:
+        # Fallback for older catalog entries: the documented generic playerId field.
+        for normalized, value in submitted.items():
+            original = next((line.split(':', 1)[0].strip() for line in str(link or '').splitlines() if ':' in line and _samacard_normalize_field(line.split(':', 1)[0]) == normalized), '')
+            key = resolve_key(original or service.input_label or 'playerId')
+            params[key] = value
+        if raw_link and not submitted:
+            params['playerId'] = raw_link
+    params.pop('_raw_link_used', None)
+    return params
+
+
+def samacard_allowed_quantities(metadata):
+    values = metadata.get('qty_values') if isinstance(metadata, dict) else None
+    if isinstance(values, list):
+        clean = []
+        for value in values:
+            try:
+                number = int(value)
+                if number > 0:
+                    clean.append(number)
+            except (TypeError, ValueError):
+                continue
+        return sorted(set(clean))
+    return None
+
+
 def samacard_request(provider, method, path, payload=None, params=None, timeout=25):
     """Call SamaCard client API; token is kept server-side and sent in api-token header."""
     base = (provider.api_url or 'https://api.samacard.com').strip().rstrip('/')
-    base = re.sub(r'/client(/api)?$', '', base)
+    # SamaCard's documented base URL is the API host; avoid duplicating /client/api
+    # when an operator accidentally stores the full client/api endpoint.
+    if base.endswith('/client/api'):
+        base = base[:-len('/client/api')].rstrip('/')
     token = reveal_api_key(provider.api_key)
     response = requests.request(method.upper(), base + '/' + path.lstrip('/'),
         headers={'api-token': token, 'Accept': 'application/json',
@@ -3862,8 +3965,14 @@ def samacard_request(provider, method, path, payload=None, params=None, timeout=
         if data.get('success') is False or data.get('error') or status in ('error', 'failed') or code in (100, 105, 106, 107, 108, 109, 110, 111, 112, 120, 121, 122, 123, 130):
             labels = {100:'الرصيد غير كافٍ',105:'الكمية غير متوفرة',106:'الكمية غير مسموحة',107:'معرّف اللاعب محظور لدى سما كارد؛ تحقق من Player ID أو من تفعيل الخدمة لهذا المعرّف',108:'مطلوب تحقق بخطوتين',109:'المنتج محذوف أو غير موجود',110:'المنتج غير متاح الآن',111:'أعد المحاولة لاحقاً',112:'الكمية صغيرة جداً',120:'مفتاح API مطلوب',121:'مفتاح API خاطئ',122:'استخدام API غير مسموح',123:'عنوان IP غير مسموح',130:'الموقع تحت الصيانة'}
             provider_msg = str(data.get('msg') or data.get('message') or data.get('error') or '').strip()
+            detail_code = str(data.get('error_code') or '').strip()
+            if code == 107 and detail_code == 'once_per_account':
+                provider_msg = provider_msg or 'هذا المنتج مسموح مرة واحدة لكل حساب لعبة أو أن مستوى الحساب لا يسمح به.'
+            elif code == 107 and detail_code in ('code_invalid', 'code_used'):
+                provider_msg = provider_msg or ('كود الدفع غير صالح.' if detail_code == 'code_invalid' else 'كود الدفع مستخدم مسبقاً.')
             if code is not None:
-                raise ValueError(f"SamaCard code={code}: {labels.get(code, provider_msg or 'رفض المزود الطلب')} — {provider_msg}"[:900])
+                suffix = f' ({detail_code})' if detail_code else ''
+                raise ValueError(f"SamaCard code={code}{suffix}: {labels.get(code, provider_msg or 'رفض المزود الطلب')} — {provider_msg}"[:900])
             raise ValueError(f"SamaCard رفض الطلب: {provider_msg or status or 'خطأ غير معروف'}"[:900])
     if not response.ok:
         raise ValueError(f'SamaCard HTTP {response.status_code}: {json.dumps(data, ensure_ascii=False)[:700]}')
@@ -4107,9 +4216,23 @@ def fetch_smm_services(provider_id):
             rate = item.get('price', item.get('rate', pricing.get('price', pricing.get('base', 0)))) or 0
             try: rate = float(rate)
             except (TypeError, ValueError): rate = 0
-            qty_values = item.get('qty_values') if isinstance(item.get('qty_values'), dict) else {}
-            minimum = item.get('min_quantity', item.get('min', qty_values.get('min', 1))) or 1
-            maximum = item.get('max_quantity', item.get('max', qty_values.get('max', 10000))) or 10000
+            qty_values = item.get('qty_values')
+            if isinstance(qty_values, dict):
+                qmin = qty_values.get('min', qty_values.get('minimum', 1))
+                qmax = qty_values.get('max', qty_values.get('maximum', 10000))
+            elif isinstance(qty_values, list):
+                allowed = []
+                for qv in qty_values:
+                    try:
+                        qv = int(qv)
+                        if qv > 0: allowed.append(qv)
+                    except (TypeError, ValueError):
+                        pass
+                qmin, qmax = (min(allowed), max(allowed)) if allowed else (1, 10000)
+            else:
+                qmin, qmax = 1, (1 if str(item.get('product_type') or '').lower() == 'package' else 10000)
+            minimum = item.get('min_quantity', item.get('min', qmin)) or qmin
+            maximum = item.get('max_quantity', item.get('max', qmax)) or qmax
             try: minimum=max(1,int(minimum)); maximum=max(minimum,int(maximum))
             except (TypeError,ValueError): minimum,maximum=1,10000
             db.session.add(SMMCatalogService(provider_id=provider.id, service_code=str(code),
@@ -5258,7 +5381,6 @@ with app.app_context():
             raise RuntimeError('YNOVA_ADMIN_USER is already used by a non-admin account. Choose another username.')
         admin_user = User(username=admin_username, full_name='مدير YNOVA STORE', role='admin', balance_usd=0)
         admin_user.set_password(admin_password)
-        ensure_referral_code(admin_user)
         db.session.add(admin_user)
     if Category.query.count() == 0:
         c1=Category(name='خدمات التواصل الاجتماعي'); c2=Category(name='شحن الألعاب'); db.session.add_all([c1,c2]); db.session.flush()

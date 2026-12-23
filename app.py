@@ -1506,15 +1506,15 @@ def get_merchant_verification_config():
     return MerchantVerificationConfig.query.order_by(MerchantVerificationConfig.id.asc()).first()
 
 
-def verify_merchant_document_with_gemini(image_bytes, mime_type, entered_name, entered_national_id):
+def verify_merchant_document_with_gemini(image_bytes, mime_type, entered_name, entered_national_id, document_type):
     config = get_merchant_verification_config()
     if not config or not config.is_enabled or not config.encrypted_api_key:
         raise ValueError('التحقق الذكي غير مفعّل حالياً. يرجى المحاولة لاحقاً.')
     api_key = reveal_api_key(config.encrypted_api_key)
     model = (config.model or 'gemini-2.5-flash').strip()
     endpoint = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
-    prompt = '''افحص صورة الوثيقة المرفقة لمطابقة البيانات فقط. استخرج الاسم الكامل والرقم الوطني إن كانا ظاهرين بوضوح، ولا تخمّن. حدّد إن كانت تبدو وثيقة رسمية سورية، لكن لا تدّعِ التحقق من قاعدة بيانات حكومية أو أصالة الوثيقة. قارن الاسم والرقم المستخرجين بالقيم المدخلة. أعد JSON فقط بالمفاتيح: document_type, appears_syrian_official_document (boolean), extracted_full_name, extracted_national_id, name_match (boolean), national_id_match (boolean), confidence (number 0..1), readable (boolean), notes. إذا كان أي حقل غير مقروء اجعل readable=false والمطابقة false. لا تقبل المطابقة التقريبية للاسم أو الرقم.'''
-    user_payload = prompt + '\nالاسم المدخل: ' + entered_name + '\nالرقم الوطني المدخل: ' + entered_national_id
+    prompt = '''افحص الوثيقة السورية المرفقة وفق نوعها المحدد من المستخدم، لمطابقة البيانات الظاهرة فقط. الأنواع المحتملة: هوية قديمة، هوية تالفة، إخراج قيد. ميّز بين هذه الأنواع ولا تصنف الوثيقة من شكلها وحده إذا لم تكن واضحة. استخرج الاسم الكامل والرقم الوطني فقط إذا كانا مقروءين بوضوح، ولا تخمّن أو تستنتج أرقاماً ناقصة. في الهوية التالفة افحص مواضع النص الظاهرة بعناية، وقد يظهر الرقم الوطني في الجزء السفلي من الوثيقة؛ لا تفترض موضعاً ثابتاً ولا تقبل رقماً غير مقروء. في إخراج القيد ابحث عن الرقم الوطني ضمن بيانات صاحب القيد. حدّد إن كانت تبدو وثيقة سورية من النوع المختار، لكن لا تدّعِ التحقق من قاعدة بيانات حكومية أو أصالة الوثيقة. قارن الاسم والرقم المستخرجين بالقيم المدخلة حرفياً/رقمياً. أعد JSON فقط بالمفاتيح: document_type, appears_syrian_official_document (boolean), extracted_full_name, extracted_national_id, name_match (boolean), national_id_match (boolean), confidence (number 0..1), readable (boolean), notes. إذا كان أي حقل غير مقروء اجعل readable=false والمطابقة false. لا تقبل المطابقة التقريبية للاسم أو الرقم.'''
+    user_payload = prompt + '\nنوع الوثيقة الذي اختاره المستخدم: ' + document_type + '\nالاسم المدخل: ' + entered_name + '\nالرقم الوطني المدخل: ' + entered_national_id
     response = requests.post(endpoint, params={'key': api_key}, json={
         'contents': [{'role':'user','parts':[{'text':user_payload},{'inlineData':{'mimeType':mime_type,'data':base64.b64encode(image_bytes).decode('ascii')}}]}],
         'generationConfig': {'temperature':0, 'responseMimeType':'application/json', 'maxOutputTokens':700}
@@ -1540,6 +1540,10 @@ def merchant_request():
         flash('حسابك تاجر بالفعل.','info'); return redirect(url_for('profile'))
     real_name=' '.join(request.form.get('real_name','').split())
     national_id=re.sub(r'\s+','',request.form.get('national_id','')).translate(str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹','01234567890123456789'))
+    document_type=(request.form.get('document_type') or '').strip()
+    allowed_document_types={'old_id':'هوية قديمة','damaged_id':'هوية تالفة','civil_extract':'إخراج قيد'}
+    if document_type not in allowed_document_types:
+        flash('اختر نوع الوثيقة قبل المتابعة.','error'); return redirect(url_for('profile'))
     document=request.files.get('identity_document')
     if len(real_name.split()) < 2 or len(real_name)>180:
         flash('أدخل الاسم كما يظهر تماماً على الوثيقة.','error'); return redirect(url_for('profile'))
@@ -1553,7 +1557,7 @@ def merchant_request():
         flash('ارفع صورة JPG أو PNG أو WebP بحجم لا يتجاوز 8 ميغابايت.','error'); return redirect(url_for('profile'))
     try:
         Image.open(io.BytesIO(raw)).verify()
-        result=verify_merchant_document_with_gemini(raw,mime,real_name,national_id)
+        result=verify_merchant_document_with_gemini(raw,mime,real_name,national_id,allowed_document_types[document_type])
     except Exception as exc:
         flash('تعذر إتمام التحقق: '+str(exc)[:260],'error'); return redirect(url_for('profile'))
     def _clean_name(value):
@@ -1569,7 +1573,7 @@ def merchant_request():
     private_dir=os.path.join(app.instance_path,'private_merchant_documents'); os.makedirs(private_dir,exist_ok=True)
     filename=f'merchant_{user.id}_{uuid.uuid4().hex}.{allowed[mime]}'
     with open(os.path.join(private_dir,filename),'wb') as f: f.write(raw)
-    req=MerchantApplication(user_id=user.id,real_name=real_name,details='طلب تاجر موثق بمطابقة Gemini',
+    req=MerchantApplication(user_id=user.id,real_name=real_name,details='طلب تاجر موثق بمطابقة Gemini · نوع الوثيقة: '+allowed_document_types[document_type],
         status='approved' if matched else 'pending',national_id_encrypted=protect_api_key(national_id),document_path=filename,document_mime=mime,
         verification_status='matched' if matched else 'needs_review',
         verification_result=json.dumps({k:result.get(k) for k in ('document_type','appears_syrian_official_document','extracted_full_name','name_match','national_id_match','confidence','readable','notes')},ensure_ascii=False)[:4000],
@@ -1595,6 +1599,35 @@ def admin_merchant_document(req_id):
     path=os.path.join(app.instance_path,'private_merchant_documents',os.path.basename(req.document_path))
     if not os.path.isfile(path): abort(404)
     return send_file(path,mimetype=req.document_mime or 'application/octet-stream',as_attachment=False,download_name='merchant_identity_document')
+
+
+@app.route('/admin/merchant-verification/test',methods=['POST'])
+@admin_required
+def admin_merchant_verification_test():
+    config=get_merchant_verification_config()
+    if not config or not config.encrypted_api_key:
+        flash('لا يوجد مفتاح Gemini محفوظ. أدخل المفتاح واحفظه أولاً ثم اختبر الاتصال.','error')
+        return redirect(url_for('admin_requests_extra'))
+    try:
+        api_key=reveal_api_key(config.encrypted_api_key)
+        model=(config.model or 'gemini-2.5-flash').strip()
+        endpoint=f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+        response=requests.post(endpoint,params={'key':api_key},json={
+            'contents':[{'role':'user','parts':[{'text':'أجب بكلمة واحدة: متصل'}]}],
+            'generationConfig':{'temperature':0,'maxOutputTokens':12}
+        },timeout=(8,25))
+        try: payload=response.json()
+        except ValueError: payload={}
+        if not response.ok:
+            err=(payload.get('error') or {}).get('message','رفض Gemini الاتصال') if isinstance(payload,dict) else 'رفض Gemini الاتصال'
+            raise ValueError(f'HTTP {response.status_code}: {str(err)[:220]}')
+        parts=((((payload.get('candidates') or [{}])[0].get('content') or {}).get('parts')) or [])
+        answer=' '.join(x.get('text','') for x in parts if isinstance(x,dict)).strip()
+        if not answer: raise ValueError('وصل الرد من Gemini لكن لم يصل محتوى صالح.')
+        flash('✓ Gemini متصل ويعمل بنجاح · النموذج: '+model+' · الرد: '+answer[:60],'success')
+    except Exception as exc:
+        flash('✕ فشل اتصال Gemini: '+str(exc)[:260],'error')
+    return redirect(url_for('admin_requests_extra'))
 
 
 @app.route('/admin/merchant-verification/save',methods=['POST'])

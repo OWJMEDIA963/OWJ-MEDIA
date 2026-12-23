@@ -10,6 +10,7 @@ body.light-theme #adminCurrencySettings input{background:#fff!important;color:#1
 {% endblock %}
 {% block content %}
 <div class="mx-auto max-w-5xl px-4 py-6 pb-28" dir="rtl">
+  <a href="/admin/orders" class="yn-alert" data-new-orders-bar {% if not admin_new_orders %}hidden{% endif %}>طلبات جديدة من الزبائن<b class="yn-badge" data-new-orders {% if not admin_new_orders %}hidden{% endif %}>{{ admin_new_orders }}</b></a>
   <header class="mb-5 rounded-3xl border border-sky-400/20 bg-gradient-to-br from-slate-900 to-slate-950 p-5 shadow-xl">
     <div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs font-bold text-sky-300">YNOVA STORE</p><h1 class="mt-1 text-2xl font-black text-white">لوحة التحكم الإدارية</h1><p class="mt-2 text-sm text-slate-400">اختر الأداة المطلوبة؛ كل زر يفتح صفحة مستقلة ومباشرة.</p></div><a href="/notifications" class="rounded-xl bg-blue-600 px-4 py-3 text-xs font-black text-white">🔔 إشعارات الإدارة</a></div>
   </header>
@@ -21,31 +22,35 @@ body.light-theme #adminCurrencySettings input{background:#fff!important;color:#1
     </form>
     {% if currency_rate > 0 %}<p class="text-[11px] font-bold text-emerald-300">السعر المعتمد حالياً: 1$ = {{ currency_rate|syp_short }} ل.س</p>{% else %}<p class="text-[11px] text-amber-300">لم يتم تحديد سعر الصرف بعد؛ سيبقى عرض الأسعار بالدولار حتى تحفظ السعر.</p>{% endif %}
   </section>
-  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-    <a href="/admin/catalog/manage" class="admin-action"><span>🔌</span><b>مزودو API وإضافة المنتجات</b><i>←</i></a>
-    <a href="/admin/catalog/categories" class="admin-action"><span>🗂️</span><b>إدارة الأقسام الرئيسية والفرعية</b><i>←</i></a>
-    <a href="/admin/catalog/products" class="admin-action"><span>↕️</span><b>تعديل وترتيب المنتجات</b><i>←</i></a>
-    <a href="/admin/digital-accounts" class="admin-action"><span>🎮</span><b>الحسابات الرقمية</b><i>←</i></a>
-    <a href="/admin/orders" class="admin-action"><span>📦</span><b>الطلبات والأرشيف</b><i>←</i></a>
-    <a href="/admin/deposits" class="admin-action"><span>💳</span><b>طلبات شحن الرصيد والتحويلات</b><i>←</i></a>
-    <a href="/admin/wallet" class="admin-action"><span>💰</span><b>إضافة وسحب وإرسال الرصيد</b><i>←</i></a>
-    <a href="/admin/analytics" class="admin-action"><span>📊</span><b>الإحصائيات</b><i>←</i></a>
-    <a href="/admin/accounts" class="admin-action"><span>👥</span><b>إدارة العملاء والحسابات</b><i>←</i></a>
-    <a href="/admin/social-rewards" class="admin-action"><span>🎁</span><b>المكافآت والنقاط</b><i>←</i></a>
-    <a href="/admin/requests-extra" class="admin-action"><span>🧾</span><b>طلبات التجار وAPI</b><i>←</i></a>
-    <a href="/admin/support" class="admin-action"><span>🎧</span><b>الدعم الفني والشكاوى</b><i>←</i></a>
-    <a href="/admin/catalog/manage#site-settings" class="admin-action"><span>⚙️</span><b>إعدادات الموقع والعروض</b><i>←</i></a>
-    <a href="/admin/coupons" class="admin-action"><span>🎟️</span><b>الكوبونات والخصومات</b><i>←</i></a>
-    <a href="/admin/backup" class="admin-action"><span>🗄️</span><b>النسخ الاحتياطي والاستعادة</b><i>←</i></a>
-    <a href="/admin/maintenance" class="admin-action"><span>🛠️</span><b>وضع الصيانة</b><i>←</i></a>
-    <a href="/admin/quick-product" class="admin-action"><span>⚡</span><b>إضافة منتج سريع</b><i>←</i></a>
+  <input id="ynFind" type="search" placeholder="ابحث عن أداة…" aria-label="ابحث عن أداة" class="yn-find">
+  <div class="yn-groups">
+    <section class="yn-group"><h2>الطلبات والمال</h2>
+      <a href="/admin/orders"><span>📦</span>الطلبات والأرشيف<b class="yn-badge" data-new-orders {% if not admin_new_orders %}hidden{% endif %}>{{ admin_new_orders }}</b></a>
+      <a href="/admin/deposits"><span>💳</span>طلبات شحن الرصيد والتحويلات</a>
+      <a href="/admin/wallet"><span>💰</span>إضافة وسحب وإرسال الرصيد</a>
+      <a href="/admin/coupons"><span>🎟️</span>الكوبونات والخصومات</a>
+      <a href="/admin/social-rewards"><span>🎁</span>المكافآت والنقاط</a>
+    </section>
+    <section class="yn-group"><h2>المنتجات</h2>
+      <a href="/admin/catalog/manage"><span>🔌</span>مزودو API وإضافة المنتجات</a>
+      <a href="/admin/quick-product"><span>⚡</span>إضافة منتج سريع</a>
+      <a href="/admin/catalog/categories"><span>🗂️</span>إدارة الأقسام الرئيسية والفرعية</a>
+      <a href="/admin/catalog/products"><span>↕️</span>تعديل وترتيب المنتجات</a>
+      <a href="/admin/digital-accounts"><span>🎮</span>الحسابات الرقمية</a>
+    </section>
+    <section class="yn-group"><h2>العملاء</h2>
+      <a href="/admin/accounts"><span>👥</span>إدارة العملاء والحسابات</a>
+      <a href="/admin/requests-extra"><span>🧾</span>طلبات التجار وAPI</a>
+      <a href="/admin/support"><span>🎧</span>الدعم الفني والشكاوى</a>
+    </section>
+    <section class="yn-group"><h2>الموقع</h2>
+      <a href="/admin/analytics"><span>📊</span>الإحصائيات</a>
+      <a href="/admin/catalog/manage#site-settings"><span>⚙️</span>إعدادات الموقع والعروض</a>
+      <a href="/admin/backup"><span>🗄️</span>النسخ الاحتياطي والاستعادة</a>
+      <a href="/admin/maintenance"><span>🛠️</span>وضع الصيانة</a>
+    </section>
   </div>
 </div>
-<style>
-.admin-action{display:flex;align-items:center;gap:12px;min-width:0;min-height:68px;border:1px solid #263b5b;border-radius:17px;background:linear-gradient(135deg,#11223b,#0b1424);padding:13px 15px;color:#f8fafc;box-shadow:0 6px 18px #0002;transition:border-color .18s,background .18s}
-.admin-action:hover{border-color:#38bdf8;background:linear-gradient(135deg,#17365a,#0d1b30)}.admin-action>span{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:13px;background:#1c3c62;font-size:21px}.admin-action b{min-width:0;flex:1;font-size:14px;font-weight:900;line-height:1.6}.admin-action i{color:#7dd3fc;font-style:normal;font-size:19px;font-weight:900}
-body.light-theme .admin-action{background:linear-gradient(135deg,#fff,#f1f7ff);border-color:#cbdced;color:#10223b}
-</style>
 <style>
 #adminCurrencySettings{background:#10243e!important;border:1px solid #37618e!important;color:#eef6ff!important}
 #adminCurrencySettings h2{color:#bde8ff!important}#adminCurrencySettings p,#adminCurrencySettings label{color:#d3e1f2!important}

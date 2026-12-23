@@ -535,6 +535,37 @@ body.light-theme .currency-switcher{background:#fff!important;color:#17243a!impo
 body.light-theme .currency-switcher option{background:#fff;color:#17243a}
 </style>
 
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--yn-line:#1f3354;--yn-face:#0d1829;--yn-ink:#eef5ff;--yn-accent:#3cc8f4}
+body.light-theme{--yn-line:#d3deef;--yn-face:#fff;--yn-ink:#14233d;--yn-accent:#0877b8}
+body,button,input,select,textarea{font-family:'Alexandria',system-ui,sans-serif}
+a,button{-webkit-tap-highlight-color:transparent}
+button,[type=submit]{transition:transform .15s,filter .15s}
+button:active,a:active{transform:scale(.97)}
+button:hover{filter:brightness(1.12)}
+:focus-visible{outline:2px solid var(--yn-accent);outline-offset:2px}
+input,select,textarea{transition:box-shadow .2s}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--yn-accent) 30%,transparent)}
+#sidebarMenu a{transition:padding .18s,border-color .18s}
+#sidebarMenu a:hover{padding-inline-start:22px!important;border-color:var(--yn-accent)!important}
+#sidebarMenu.open a{animation:ynIn .28s both}
+#sidebarMenu.open a:nth-of-type(2){animation-delay:.04s}#sidebarMenu.open a:nth-of-type(3){animation-delay:.08s}#sidebarMenu.open a:nth-of-type(n+4){animation-delay:.12s}
+@keyframes ynIn{from{opacity:0;transform:translateX(16px)}}
+.yn-badge{display:inline-block;min-width:20px;padding:0 6px;margin-inline-start:6px;border-radius:99px;background:#e5294e;color:#fff;font-size:11px;line-height:20px;text-align:center}
+.yn-badge[hidden],.yn-alert[hidden]{display:none}
+.yn-alert{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:12px 16px;border-radius:12px;background:var(--yn-face);color:var(--yn-ink);border:2px solid #e5294e;font-weight:800;font-size:14px}
+.yn-find{width:100%;margin-bottom:16px;padding:12px 16px;border-radius:12px;border:1px solid var(--yn-line);background:var(--yn-face);color:var(--yn-ink)}
+.yn-groups{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start}
+.yn-group{background:var(--yn-face);border:1px solid var(--yn-line);border-radius:14px;overflow:hidden}
+.yn-group h2{padding:14px 16px;font-size:15px;font-weight:800;color:var(--yn-accent)!important}
+.yn-group a{display:flex;align-items:center;gap:12px;padding:13px 16px;border-top:1px solid var(--yn-line);color:var(--yn-ink);font-size:13px;font-weight:600;transition:background .15s,padding .18s}
+.yn-group a:hover{background:color-mix(in srgb,var(--yn-accent) 12%,transparent);padding-inline-start:24px}
+.yn-ripple{position:fixed;width:12px;height:12px;margin:-6px;border-radius:50%;background:var(--yn-accent);pointer-events:none;z-index:9999;animation:ynRip .45s ease-out forwards}
+@keyframes ynRip{from{opacity:.6}to{opacity:0;transform:scale(6)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.yn-ripple{display:none}}
+</style>
 </head>
 <body class="min-h-screen flex flex-col justify-between pb-28 {% if active_store_campaign and active_store_campaign.layout_style == 'full' %}yn-campaign-full{% endif %}" {% if active_store_campaign %}style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }}"{% endif %}>
 <script>document.body.classList.toggle('light-theme', document.documentElement.dataset.initialTheme === 'light');</script>
@@ -649,7 +680,7 @@ body.light-theme .currency-switcher option{background:#fff;color:#17243a}
                     <span>{{ current_user.balance_usd|display_balance }}</span>
                 </a>
                 {% if current_user.role == 'admin' %}
-                <a href="/admin" class="bg-amber-500 text-gray-950 px-3 py-1.5 rounded-xl text-xs font-black">لوحة التحكم</a>
+                <a href="/admin" class="bg-amber-500 text-gray-950 px-3 py-1.5 rounded-xl text-xs font-black">لوحة التحكم<b class="yn-badge" data-new-orders {% if not admin_new_orders %}hidden{% endif %}>{{ admin_new_orders }}</b></a>
                 {% endif %}
                 {% else %}
                 <a href="/login" class="bg-cyan-500 text-gray-950 px-3.5 py-1.5 rounded-xl text-xs font-black">دخول</a>
@@ -887,5 +918,12 @@ body.light-theme main button[class*="bg-gray-"],body.light-theme main a[class*="
 body.light-theme main button[class*="bg-black"],body.light-theme main a[class*="bg-black"]{background:#f4c542!important;color:#17243b!important;border-color:#d7a91c!important}
 body.light-theme main .text-emerald-300,body.light-theme main .text-cyan-300{color:#087f8c!important}
 </style>
+<script>
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('a,button'))return;const d=document.createElement('i');d.className='yn-ripple';d.style.left=e.clientX+'px';d.style.top=e.clientY+'px';document.body.append(d);setTimeout(()=>d.remove(),500)});
+document.getElementById('ynFind')?.addEventListener('input',e=>{const q=e.target.value.trim();document.querySelectorAll('.yn-group').forEach(g=>{let n=0;g.querySelectorAll('a').forEach(a=>{const ok=a.textContent.includes(q);a.style.display=ok?'':'none';n+=ok});g.style.display=n?'':'none'})});
+{% if current_user and current_user.role == 'admin' and request.endpoint != 'admin_orders_page' %}
+setInterval(async()=>{try{const r=await fetch('/admin/orders/new_count');if(!r.ok)return;const {count}=await r.json();document.querySelectorAll('[data-new-orders]').forEach(b=>{b.textContent=count;b.hidden=!count});document.querySelectorAll('[data-new-orders-bar]').forEach(b=>b.hidden=!count)}catch(e){}},20000);
+{% endif %}
+</script>
 </body>
 </html>

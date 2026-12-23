@@ -796,6 +796,27 @@ def service_price_for(user, service, quantity_rate=False):
     return tier_price if tier_price > 0 else public_price
 
 
+def admin_new_orders_count(user):
+    if not user or user.role != 'admin':
+        return 0
+    try:
+        seen = int(get_site_setting(f'orders_seen_{user.id}', '0') or 0)
+    except (TypeError, ValueError):
+        seen = 0
+    return Order.query.filter(Order.id > seen).count()
+
+
+def mark_admin_orders_seen():
+    key = f"orders_seen_{session.get('user_id')}"
+    latest = str(db.session.query(db.func.max(Order.id)).scalar() or 0)
+    row = SiteSetting.query.filter_by(key=key).first()
+    if row:
+        row.value = latest
+    else:
+        db.session.add(SiteSetting(key=key, value=latest))
+    db.session.commit()
+
+
 @app.context_processor
 def inject_globals():
     user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
@@ -808,7 +829,7 @@ def inject_globals():
     if store_currency == 'SYP' and currency_rate <= 0:
         store_currency = 'USD'
         session['store_currency'] = 'USD'
-    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service), 'service_price_for': service_price_for, 'store_currency': store_currency, 'currency_rate': currency_rate}
+    return {'admin_new_orders': admin_new_orders_count(user), 'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service), 'service_price_for': service_price_for, 'store_currency': store_currency, 'currency_rate': currency_rate}
 
 def login_required(fn):
     @wraps(fn)
@@ -1853,8 +1874,11 @@ def refresh_api_order_status(order):
                 order.delivery_details = str(payload.get('delivery'))[:10000]
         elif provider.api_protocol == 'samacard':
             # SamaCard documents uuid=1 as lookup by the original order_uuid, not provider order_id.
-            lookup_value = order.provider_order_uuid or str(order.provider_order_id)
-            checked = samacard_request(provider, 'GET', 'client/api/check', params={'orders': json.dumps([lookup_value]), 'uuid': 1}, timeout=12)
+            if order.provider_order_uuid:
+                lookup = {'orders': f'[{order.provider_order_uuid}]', 'uuid': 1}
+            else:
+                lookup = {'orders': f'[{order.provider_order_id}]'}
+            checked = samacard_request(provider, 'GET', 'client/api/check', params=lookup, timeout=12)
             rows = checked.get('data', checked) if isinstance(checked, dict) else checked
             payload = rows[0] if isinstance(rows, list) and rows else (rows if isinstance(rows, dict) else {})
         elif provider.api_protocol == 'alwan_store':
@@ -1880,6 +1904,12 @@ def refresh_api_order_status(order):
             'delivered': 'مكتمل',
         }
         new_status = status_map.get(raw)
+        if provider.api_protocol == 'samacard':
+            if raw == 'accept':
+                new_status = 'مكتمل'
+            if payload.get('replay_api') and not order.delivery_details:
+                order.delivery_details = json.dumps(payload['replay_api'], ensure_ascii=False)[:10000]
+                db.session.commit()
         if not new_status:
             return
         # Failed/cancelled/refunded provider orders return the site-charged price once only.
@@ -1895,6 +1925,7 @@ def refresh_api_order_status(order):
             return
         previous = order.status
         order.status = new_status
+        award_completed_order_points(order)
         if new_status == 'فشل الطلب' and previous != 'فشل الطلب':
             provider_label = provider.name if provider else 'مزوّد غير معروف'
             refund_label = 'تم استرداد المبلغ تلقائياً' if refund_changed else 'يرجى مراجعة الرصيد'
@@ -2232,7 +2263,7 @@ def place_order(service_id):
                 flash('سما كارد رفض معرّف اللاعب (107). لم يتم خصم رصيدك. تحقق من Player ID أو من صلاحية الخدمة لهذا الحساب.', 'error')
                 return redirect(url_for('my_orders'))
             # A timeout/unknown 5xx is ambiguous: verify by the exact UUID before retry/manual handling.
-            if provider and provider.api_protocol == 'samacard' and provider_order_uuid:
+            if provider and provider.api_protocol == 'samacard' and provider_order_uuid and (reason.startswith(('SamaCard code=114', 'SamaCard code=500')) or not reason.startswith(('SamaCard code=', 'SamaCard رفض'))):
                 try:
                     found = samacard_find_order_by_uuid(provider, provider_order_uuid)
                 except Exception as check_exc:
@@ -2299,6 +2330,14 @@ def place_order(service_id):
                 initial_delivery = json.dumps(replay, ensure_ascii=False, indent=2)[:10000]
     order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input') else 'قيد المراجعة'), provider_order_id=provider_order_id, provider_order_uuid=provider_order_uuid, delivery_details=initial_delivery)
     db.session.add(order); db.session.flush()
+    if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input') and provider and provider.api_protocol == 'samacard' and isinstance(api_result, dict):
+        sama_body = api_result.get('data', api_result)
+        if isinstance(sama_body, dict):
+            if sama_body.get('replay_api'):
+                order.delivery_details = json.dumps(sama_body['replay_api'], ensure_ascii=False)[:10000]
+            if str(sama_body.get('status', '')).lower() == 'accept':
+                order.status = 'مكتمل'
+                award_completed_order_points(order)
     if applied_coupon:
         applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
         db.session.add(CouponUse(coupon_id=applied_coupon.id, user_id=user.id, order_id=order.id, discount=discount))
@@ -3298,6 +3337,7 @@ def admin_catalog_page():
 @app.route('/admin/orders')
 @admin_required
 def admin_orders_page():
+    mark_admin_orders_seen()
     page = max(1, request.args.get('page', 1, type=int) or 1)
     per_page = 25
     query = Order.query.order_by(Order.id.desc())
@@ -3308,13 +3348,19 @@ def admin_orders_page():
     return render_template('page_admin_orders.html', orders=orders, page=page, pages=pages, total_orders=total_orders)
 
 
+@app.route('/admin/orders/new_count')
+@admin_required
+def admin_new_orders_api():
+    return jsonify(count=admin_new_orders_count(db.session.get(User, session['user_id'])))
+
+
 @app.route('/admin/orders/status')
 @admin_required
 def admin_orders_status_api():
     # Cycle through every active provider order in small batches, so old pending orders are not starved.
     after_id = max(0, request.args.get('after_id', default=0, type=int) or 0)
     active_query = (Order.query.join(Service, Order.service_id == Service.id)
-        .filter(Order.provider_order_id != '', Order.admin_status_override.is_(False),
+        .filter(db.or_(Order.provider_order_id != '', Order.provider_order_uuid != ''), Order.admin_status_override.is_(False),
                 Service.service_type.in_(('smm', 'smm_fixed', 'smm_fixed_input')),
                 Order.status.notin_(('مكتمل', 'تم استرداد المبلغ', 'مرفوض'))))
     active_api_orders = active_query.filter(Order.id > after_id).order_by(Order.id.asc()).limit(10).all()
@@ -3819,7 +3865,9 @@ def gh_extract_products(data):
 
 def samacard_request(provider, method, path, payload=None, params=None, timeout=25):
     """Call SamaCard client API; token is kept server-side and sent in api-token header."""
-    base = (provider.api_url or 'https://api.samacard.com').rstrip('/')
+    base = (provider.api_url or 'https://api.samacard.com').strip().rstrip('/')
+    if base.endswith('/client/api'):
+        base = base[:-len('/client/api')]
     token = reveal_api_key(provider.api_key)
     response = requests.request(method.upper(), base + '/' + path.lstrip('/'),
         headers={'api-token': token, 'Accept': 'application/json',
@@ -3840,8 +3888,8 @@ def samacard_request(provider, method, path, payload=None, params=None, timeout=
             code = int(data.get('code'))
         except (TypeError, ValueError):
             code = None
-        if data.get('success') is False or data.get('error') or status in ('error', 'failed') or code in (100, 105, 106, 107, 108, 109, 110, 111, 112, 120, 121, 122, 123, 130):
-            labels = {100:'الرصيد غير كافٍ',105:'الكمية غير متوفرة',106:'الكمية غير مسموحة',107:'معرّف اللاعب محظور لدى سما كارد؛ تحقق من Player ID أو من تفعيل الخدمة لهذا المعرّف',108:'مطلوب تحقق بخطوتين',109:'المنتج محذوف أو غير موجود',110:'المنتج غير متاح الآن',111:'أعد المحاولة لاحقاً',112:'الكمية صغيرة جداً',120:'مفتاح API مطلوب',121:'مفتاح API خاطئ',122:'استخدام API غير مسموح',123:'عنوان IP غير مسموح',130:'الموقع تحت الصيانة'}
+        if data.get('success') is False or data.get('error') or status in ('error', 'failed') or code in (100, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 120, 121, 122, 123, 130, 500):
+            labels = {100:'الرصيد غير كافٍ',105:'الكمية غير متوفرة',106:'الكمية غير مسموحة',107:'معرّف اللاعب محظور لدى سما كارد؛ تحقق من Player ID أو من تفعيل الخدمة لهذا المعرّف',108:'مطلوب تحقق بخطوتين',109:'المنتج محذوف أو غير موجود',110:'المنتج غير متاح الآن',111:'أعد المحاولة لاحقاً',112:'الكمية صغيرة جداً',113:'الكمية كبيرة جداً',114:'خطأ غير معروف',500:'خطأ غير معروف',120:'مفتاح API مطلوب',121:'مفتاح API خاطئ',122:'استخدام API غير مسموح',123:'عنوان IP غير مسموح',130:'الموقع تحت الصيانة'}
             provider_msg = str(data.get('msg') or data.get('message') or data.get('error') or '').strip()
             if code is not None:
                 raise ValueError(f"SamaCard code={code}: {labels.get(code, provider_msg or 'رفض المزود الطلب')} — {provider_msg}"[:900])
@@ -3858,7 +3906,7 @@ def samacard_find_order_by_uuid(provider, order_uuid):
     contains the original order_uuid value, not the provider's numeric order_id.
     """
     checked = samacard_request(provider, 'GET', 'client/api/check',
-        params={'orders': json.dumps([str(order_uuid)]), 'uuid': 1}, timeout=12)
+        params={'orders': f'[{order_uuid}]', 'uuid': 1}, timeout=12)
     rows = checked.get('data', checked) if isinstance(checked, dict) else checked
     if isinstance(rows, list):
         for row in rows:

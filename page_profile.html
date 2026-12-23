@@ -177,8 +177,8 @@ body.light-theme #yn-profile-page .profile-action.gold{color:#17243a!important}
             <span class="text-lg transition-transform group-open:rotate-180">⌄</span>
           </summary>
           <div class="border-t border-blue-400/10 p-4">
-            <p class="text-xs leading-6 text-gray-400">أدخل بياناتك الأساسية، ويتم تفعيل صفة التاجر تلقائياً بعد التحقق من اكتمال البيانات وصحة تنسيقها. لا يُطلب رفع هوية.</p>
-            <p class="mt-2 text-xs leading-6 text-amber-200">المطلوب: الاسم الثلاثي الحقيقي، رابط حساب أو صفحة فيسبوك أو إنستغرام أو قناة واتساب، ورقم هاتف للتواصل.</p>
+            <p class="text-xs leading-6 text-gray-400">ارفع صورة واضحة لهويتك السورية أو وثيقة سورية رسمية، واكتب الاسم والرقم الوطني كما يظهران عليها. يفحص Gemini تطابق البيانات، ويُفعّل حساب التاجر تلقائياً عند نجاح المطابقة بدرجة ثقة عالية.</p>
+            <p class="mt-2 text-xs leading-6 text-amber-200">تتم الموافقة تلقائياً عند تطابق الاسم والرقم الوطني بوضوح. إذا كانت الصورة غير واضحة أو تعذرت المطابقة، يتحول الطلب للمراجعة ولا يتم تفعيل الحساب تلقائياً.</p>
             {% if merchant_application %}
               <p class="mt-3 text-sm text-gray-200">آخر طلب:
                 <b class="{% if merchant_application.status == 'approved' %}text-emerald-400{% elif merchant_application.status == 'rejected' %}text-rose-400{% else %}text-amber-300{% endif %}">{{ 'مقبول' if merchant_application.status == 'approved' else ('مرفوض' if merchant_application.status == 'rejected' else 'قيد المراجعة') }}</b>
@@ -186,11 +186,14 @@ body.light-theme #yn-profile-page .profile-action.gold{color:#17243a!important}
               {% if merchant_application.status == 'approved' %}<p class="mt-2 text-xs text-gray-300">الدفعة الأسبوعية: ${{ merchant_application.weekly_bonus|money }}</p>{% endif %}
             {% endif %}
             {% if not user.is_trusted_merchant and (not merchant_application or merchant_application.status != 'pending') %}
-              <form method="post" action="{{ url_for('merchant_request') }}" class="mt-3 space-y-3">
-                <input type="text" name="real_name" required minlength="5" maxlength="180" autocomplete="name" placeholder="الاسم الثلاثي الحقيقي" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm text-white">
-                <input type="url" name="social_url" required placeholder="رابط فيسبوك أو إنستغرام أو قناة واتساب" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm text-white" dir="ltr">
-                <input type="tel" name="contact_phone" required maxlength="30" autocomplete="tel" placeholder="رقم الهاتف للتواصل" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm text-white" dir="ltr">
-                <button class="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-black text-white">إرسال وتفعيل حساب التاجر</button>
+              <form method="post" enctype="multipart/form-data" action="{{ url_for('merchant_request') }}" class="mt-3 space-y-3">
+                <input type="text" name="real_name" required minlength="5" maxlength="180" autocomplete="name" placeholder="الاسم الكامل كما في الوثيقة" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm text-white">
+                <input type="text" name="national_id" required minlength="6" maxlength="24" inputmode="numeric" pattern="[0-9٠-٩۰-۹]{6,24}" placeholder="الرقم الوطني" class="w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-sm text-white" dir="ltr">
+                <label class="block text-xs font-bold text-gray-300">صورة الهوية السورية أو وثيقة سورية رسمية
+                  <input type="file" name="identity_document" required accept="image/jpeg,image/png,image/webp" class="mt-2 w-full rounded-xl border border-gray-700 bg-gray-950 p-3 text-xs text-white">
+                </label>
+                <p class="text-[11px] leading-5 text-gray-400">تُستخدم الوثيقة لمطابقة البيانات فقط، وتُحفظ في مساحة خاصة لا يستطيع الوصول إليها إلا المسؤول المخوّل.</p>
+                <button class="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-black text-white">تحقق من البيانات وطلب حساب تاجر</button>
               </form>
             {% endif %}
           </div>

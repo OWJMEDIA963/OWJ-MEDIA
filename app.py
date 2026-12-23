@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from urllib.parse import urlparse
 from functools import wraps
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort, send_file
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
@@ -317,6 +317,12 @@ class MerchantApplication(db.Model):
     status=db.Column(db.String(20),default='pending')
     weekly_bonus=db.Column(db.Float,default=0.0)
     last_bonus_at=db.Column(db.DateTime,default=None)
+    national_id_encrypted=db.Column(db.Text,default='')
+    document_path=db.Column(db.String(500),default='')
+    document_mime=db.Column(db.String(80),default='')
+    verification_status=db.Column(db.String(30),default='not_checked')
+    verification_result=db.Column(db.Text,default='')
+    verified_at=db.Column(db.DateTime,default=None)
     created_at=db.Column(db.DateTime,default=datetime.utcnow)
     user=db.relationship('User')
 
@@ -627,6 +633,15 @@ class AIAssistantConfig(db.Model):
     model = db.Column(db.String(160), nullable=False, default='gpt-4o-mini')
     encrypted_api_key = db.Column(db.Text, nullable=False, default='')
     instructions = db.Column(db.Text, nullable=False, default='')
+    is_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class MerchantVerificationConfig(db.Model):
+    __tablename__ = 'merchant_verification_config'
+    id = db.Column(db.Integer, primary_key=True)
+    encrypted_api_key = db.Column(db.Text, nullable=False, default='')
+    model = db.Column(db.String(120), nullable=False, default='gemini-2.5-flash')
     is_enabled = db.Column(db.Boolean, nullable=False, default=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -1487,44 +1502,113 @@ def profile():
         api_key=decrypt_store_secret(ApiApplication.query.filter_by(user_id=user.id,status='approved').order_by(ApiApplication.id.desc()).first().encrypted_key) if ApiApplication.query.filter_by(user_id=user.id,status='approved').order_by(ApiApplication.id.desc()).first() else '')
 
 
+def get_merchant_verification_config():
+    return MerchantVerificationConfig.query.order_by(MerchantVerificationConfig.id.asc()).first()
+
+
+def verify_merchant_document_with_gemini(image_bytes, mime_type, entered_name, entered_national_id):
+    config = get_merchant_verification_config()
+    if not config or not config.is_enabled or not config.encrypted_api_key:
+        raise ValueError('التحقق الذكي غير مفعّل حالياً. يرجى المحاولة لاحقاً.')
+    api_key = reveal_api_key(config.encrypted_api_key)
+    model = (config.model or 'gemini-2.5-flash').strip()
+    endpoint = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+    prompt = '''افحص صورة الوثيقة المرفقة لمطابقة البيانات فقط. استخرج الاسم الكامل والرقم الوطني إن كانا ظاهرين بوضوح، ولا تخمّن. حدّد إن كانت تبدو وثيقة رسمية سورية، لكن لا تدّعِ التحقق من قاعدة بيانات حكومية أو أصالة الوثيقة. قارن الاسم والرقم المستخرجين بالقيم المدخلة. أعد JSON فقط بالمفاتيح: document_type, appears_syrian_official_document (boolean), extracted_full_name, extracted_national_id, name_match (boolean), national_id_match (boolean), confidence (number 0..1), readable (boolean), notes. إذا كان أي حقل غير مقروء اجعل readable=false والمطابقة false. لا تقبل المطابقة التقريبية للاسم أو الرقم.'''
+    user_payload = prompt + '\nالاسم المدخل: ' + entered_name + '\nالرقم الوطني المدخل: ' + entered_national_id
+    response = requests.post(endpoint, params={'key': api_key}, json={
+        'contents': [{'role':'user','parts':[{'text':user_payload},{'inlineData':{'mimeType':mime_type,'data':base64.b64encode(image_bytes).decode('ascii')}}]}],
+        'generationConfig': {'temperature':0, 'responseMimeType':'application/json', 'maxOutputTokens':700}
+    }, timeout=(10,45))
+    try: payload=response.json()
+    except ValueError: payload={}
+    if not response.ok:
+        err=(payload.get('error') or {}).get('message','تعذر الاتصال بخدمة Gemini') if isinstance(payload,dict) else 'تعذر الاتصال بخدمة Gemini'
+        raise ValueError(f'فشل فحص Gemini ({response.status_code}): {str(err)[:220]}')
+    parts=((((payload.get('candidates') or [{}])[0].get('content') or {}).get('parts')) or [])
+    raw='\n'.join(x.get('text','') for x in parts if isinstance(x,dict)).strip()
+    raw=re.sub(r'^```(?:json)?\s*|\s*```$', '', raw, flags=re.I)
+    try: result=json.loads(raw)
+    except Exception: raise ValueError('لم نستطع قراءة نتيجة التحقق. أعد رفع صورة أوضح.')
+    return result
+
+
 @app.route('/profile/merchant-request',methods=['POST'])
 @login_required
 def merchant_request():
-    user = current_user()
-    if user.is_trusted_merchant or user.role == 'merchant':
-        flash('حسابك تاجر بالفعل.', 'info')
-        return redirect(url_for('profile'))
-    real_name = ' '.join(request.form.get('real_name', '').split())
-    social_url = request.form.get('social_url', '').strip()
-    contact_phone = request.form.get('contact_phone', '').strip()
-    parsed = urlparse(social_url if social_url.startswith(('https://', 'http://')) else '')
-    host = (parsed.hostname or '').lower().removeprefix('www.')
-    allowed_hosts = ('facebook.com', 'fb.com', 'instagram.com', 'wa.me', 'whatsapp.com', 'whatsapp.net')
-    valid_social = parsed.scheme == 'https' and any(host == domain or host.endswith('.' + domain) for domain in allowed_hosts)
-    phone_digits = re.sub(r'\D', '', contact_phone)
-    if len(real_name.split()) < 3 or len(real_name) > 180:
-        flash('أدخل اسمك الحقيقي الثلاثي.', 'error')
-    elif not valid_social or len(social_url) > 500:
-        flash('أدخل رابطاً صحيحاً لفيسبوك أو إنستغرام أو واتساب يبدأ بـ https://.', 'error')
-    elif len(phone_digits) < 8 or len(phone_digits) > 15:
-        flash('أدخل رقم هاتف صحيحاً للتواصل.', 'error')
+    user=current_user()
+    if user.is_trusted_merchant or user.role=='merchant':
+        flash('حسابك تاجر بالفعل.','info'); return redirect(url_for('profile'))
+    real_name=' '.join(request.form.get('real_name','').split())
+    national_id=re.sub(r'\s+','',request.form.get('national_id','')).translate(str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹','01234567890123456789'))
+    document=request.files.get('identity_document')
+    if len(real_name.split()) < 2 or len(real_name)>180:
+        flash('أدخل الاسم كما يظهر تماماً على الوثيقة.','error'); return redirect(url_for('profile'))
+    if not national_id or len(national_id)<6 or len(national_id)>24 or not national_id.isdigit():
+        flash('أدخل الرقم الوطني بالأرقام فقط وتأكد من صحته.','error'); return redirect(url_for('profile'))
+    if not document or not document.filename:
+        flash('ارفع صورة واضحة للهوية أو الوثيقة السورية الرسمية.','error'); return redirect(url_for('profile'))
+    raw=document.read(); mime=(document.mimetype or '').lower()
+    allowed={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}
+    if mime not in allowed or len(raw)>8*1024*1024 or len(raw)<1000:
+        flash('ارفع صورة JPG أو PNG أو WebP بحجم لا يتجاوز 8 ميغابايت.','error'); return redirect(url_for('profile'))
+    try:
+        Image.open(io.BytesIO(raw)).verify()
+        result=verify_merchant_document_with_gemini(raw,mime,real_name,national_id)
+    except Exception as exc:
+        flash('تعذر إتمام التحقق: '+str(exc)[:260],'error'); return redirect(url_for('profile'))
+    def _clean_name(value):
+        return ' '.join(str(value or '').split()).casefold()
+    def _clean_number(value):
+        return re.sub(r'\D','',str(value or '')).translate(str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹','01234567890123456789'))
+    exact_name_match = _clean_name(result.get('extracted_full_name')) == _clean_name(real_name)
+    exact_number_match = _clean_number(result.get('extracted_national_id')) == _clean_number(national_id)
+    matched=bool(result.get('readable') and result.get('appears_syrian_official_document') and result.get('name_match') and result.get('national_id_match') and exact_name_match and exact_number_match)
+    try: confidence=float(result.get('confidence',0) or 0)
+    except (TypeError,ValueError): confidence=0
+    matched=matched and confidence>=0.92
+    private_dir=os.path.join(app.instance_path,'private_merchant_documents'); os.makedirs(private_dir,exist_ok=True)
+    filename=f'merchant_{user.id}_{uuid.uuid4().hex}.{allowed[mime]}'
+    with open(os.path.join(private_dir,filename),'wb') as f: f.write(raw)
+    req=MerchantApplication(user_id=user.id,real_name=real_name,details='طلب تاجر موثق بمطابقة Gemini',
+        status='approved' if matched else 'pending',national_id_encrypted=protect_api_key(national_id),document_path=filename,document_mime=mime,
+        verification_status='matched' if matched else 'needs_review',
+        verification_result=json.dumps({k:result.get(k) for k in ('document_type','appears_syrian_official_document','extracted_full_name','name_match','national_id_match','confidence','readable','notes')},ensure_ascii=False)[:4000],
+        verified_at=datetime.utcnow() if matched else None)
+    db.session.add(req)
+    if matched and user.role!='admin':
+        user.full_name=real_name; user.role='merchant'; user.is_trusted_merchant=True
+    db.session.commit()
+    if matched:
+        send_user_notification(user.id,'تم تفعيل حساب التاجر','تمت مطابقة الاسم والرقم الوطني مع البيانات المقروءة من الوثيقة بواسطة Gemini، وتم تفعيل حساب التاجر تلقائياً. هذا فحص بصري وليس تحققاً من السجلات الحكومية.',url_for('profile'))
+        flash('تمت مطابقة البيانات وتفعيل حساب التاجر تلقائياً.','success')
     else:
-        req = MerchantApplication(user_id=user.id, real_name=real_name, social_url=social_url,
-                                  contact_phone=contact_phone, details='طلب تاجر عبر النموذج الجديد',
-                                  status='approved', weekly_bonus=0.0, last_bonus_at=datetime.utcnow())
-        # Never let a merchant application downgrade an administrator account.
-        # Admins may submit/test the form, but their role and account flags stay intact.
-        if user.role != 'admin':
-            user.full_name = real_name
-            user.phone = contact_phone
-            user.role = 'merchant'
-            user.is_trusted_merchant = True
-        db.session.add(req)
-        db.session.commit()
-        send_user_notification(user.id, 'تم تفعيل حساب التاجر', 'تم قبول طلبك تلقائياً بعد التحقق من اكتمال البيانات وصيغة رابط التواصل ورقم الهاتف.', url_for('profile'))
-        db.session.commit()
-        flash('تم استلام بياناتك وتفعيل حساب التاجر تلقائياً.', 'success')
-    return redirect(url_for('profile'))
+        send_user_notification(user.id,'طلب التاجر يحتاج مراجعة','لم يتمكن الفحص الآلي من تأكيد تطابق جميع البيانات. طلبك بانتظار المراجعة أو إعادة رفع صورة أوضح.',url_for('profile'))
+        flash('لم تتطابق البيانات بشكل مؤكد؛ تم تحويل الطلب للمراجعة دون تفعيل التاجر.','warning')
+    db.session.commit(); return redirect(url_for('profile'))
+
+
+@app.route('/admin/merchant-verification/document/<int:req_id>')
+@admin_required
+def admin_merchant_document(req_id):
+    req=MerchantApplication.query.get_or_404(req_id)
+    if not req.document_path: abort(404)
+    path=os.path.join(app.instance_path,'private_merchant_documents',os.path.basename(req.document_path))
+    if not os.path.isfile(path): abort(404)
+    return send_file(path,mimetype=req.document_mime or 'application/octet-stream',as_attachment=False,download_name='merchant_identity_document')
+
+
+@app.route('/admin/merchant-verification/save',methods=['POST'])
+@admin_required
+def admin_merchant_verification_save():
+    config=get_merchant_verification_config()
+    if not config: config=MerchantVerificationConfig(); db.session.add(config)
+    new_key=(request.form.get('api_key') or '').strip()
+    if new_key: config.encrypted_api_key=protect_api_key(new_key)
+    if request.form.get('clear_api_key')=='1': config.encrypted_api_key=''; config.is_enabled=False
+    config.model=(request.form.get('model') or 'gemini-2.5-flash').strip()[:120]
+    config.is_enabled=bool(config.encrypted_api_key) and request.form.get('is_enabled')=='1'
+    db.session.commit(); flash('تم حفظ إعدادات التحقق من وثائق التجار.','success')
+    return redirect(url_for('admin_requests_extra'))
 
 @app.route('/profile/api-request',methods=['POST'])
 @login_required
@@ -1541,7 +1625,7 @@ def api_request():
 @app.route('/admin/requests-extra')
 @admin_required
 def admin_requests_extra():
-    return render_template('page_admin_requests_extra.html',merchant_requests=MerchantApplication.query.order_by(MerchantApplication.id.desc()).all(),api_requests=ApiApplication.query.order_by(ApiApplication.id.desc()).all())
+    return render_template('page_admin_requests_extra.html',merchant_requests=MerchantApplication.query.order_by(MerchantApplication.id.desc()).all(),api_requests=ApiApplication.query.order_by(ApiApplication.id.desc()).all(),merchant_verification_config=get_merchant_verification_config())
 
 @app.route('/admin/merchant-application/<int:req_id>',methods=['POST'])
 @admin_required
@@ -5129,6 +5213,18 @@ def import_backup():
 
 with app.app_context():
     db.create_all()
+    try:
+        if 'sqlite' in app.config['SQLALCHEMY_DATABASE_URI']:
+            existing_cols = {row[1] for row in db.session.execute(db.text('PRAGMA table_info(merchant_application)')).fetchall()}
+        else:
+            existing_cols = {row[0] for row in db.session.execute(db.text("SELECT column_name FROM information_schema.columns WHERE table_name='merchant_application'")).fetchall()}
+        for col, definition in {'national_id_encrypted':"TEXT DEFAULT ''",'document_path':"VARCHAR(500) DEFAULT ''",'document_mime':"VARCHAR(80) DEFAULT ''",'verification_status':"VARCHAR(30) DEFAULT 'not_checked'",'verification_result':"TEXT DEFAULT ''",'verified_at':'TIMESTAMP'}.items():
+            if col not in existing_cols:
+                db.session.execute(db.text(f'ALTER TABLE merchant_application ADD COLUMN {col} {definition}'))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
     # Prevent concurrent requests from redeeming the same coupon twice per account.
     # Existing historical data is preserved; if duplicates already exist, log and continue.
     try:

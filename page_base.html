@@ -600,6 +600,19 @@ body.light-theme #ynMobileNav a[aria-current="page"]{color:#1769e8!important;bac
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}#ynovaIntroSplash{display:none!important}}
 </style>
 
+
+<style id="ynova-premium-system">
+/* Premium glass navigation and subtle transitions across the store */
+header, #sidebarMenu, nav.fixed, .yn-home-nav{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+header{box-shadow:0 8px 28px rgba(0,0,0,.10)}
+button,a{ -webkit-tap-highlight-color:transparent }
+button:not(:disabled):active{transform:scale(.98)}
+.yn-premium-card{border:1px solid rgba(96,165,250,.20);box-shadow:0 10px 30px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.035)}
+body.light-theme header{box-shadow:0 8px 25px rgba(30,64,175,.06)}
+body.light-theme .yn-premium-card{box-shadow:0 8px 24px rgba(30,64,175,.06)}
+@media(prefers-reduced-motion:no-preference){body{transition:background-color .24s ease,color .24s ease}header,nav,#sidebarMenu{transition:background-color .24s ease,border-color .24s ease}}
+</style>
+
 </head>
 <body class="min-h-screen flex flex-col justify-between pb-28 {% if active_store_campaign and active_store_campaign.layout_style == 'full' %}yn-campaign-full{% endif %}" {% if active_store_campaign %}style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }}"{% endif %}>
 <script>document.body.classList.toggle('light-theme', document.documentElement.dataset.initialTheme === 'light');</script>

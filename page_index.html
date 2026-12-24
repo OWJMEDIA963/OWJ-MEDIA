@@ -76,6 +76,24 @@
     .owj-category-count{font-size:10px!important;padding:0 3px 8px!important}
   }
   @media(min-width:640px){.owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important}}
+
+  /* YNOVA category cards: slightly larger, phone-friendly, with uncropped images */
+  .owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:clamp(8px,2vw,16px)!important}
+  .owj-category-card{min-height:0!important;border-radius:16px!important}
+  .owj-category-image-wrap{aspect-ratio:1/0.94!important;padding:5px!important}
+  .owj-category-image{object-fit:contain!important;object-position:center!important;border-radius:10px!important}
+  .owj-category-name{font-size:clamp(11px,1.15vw,15px)!important;line-height:1.4!important;padding:9px 5px 7px!important}
+  @media(max-width:639px){
+    .owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important}
+    .owj-category-card{border-radius:15px!important}
+    .owj-category-image-wrap{aspect-ratio:1/0.92!important;padding:5px!important}
+    .owj-category-name{font-size:clamp(11px,3.15vw,13px)!important;padding:8px 4px 7px!important;min-height:39px}
+  }
+  @media(min-width:640px){
+    .owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:17px!important}
+    .owj-category-image-wrap{aspect-ratio:1/0.82!important;padding:9px!important}
+    .owj-category-name{font-size:15px!important;padding:11px 7px 9px!important}
+  }
 </style>
 <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4 sm:space-y-6">
  <section class="owj-hero-compact mb-4 overflow-hidden rounded-2xl border border-blue-400/15 bg-gradient-to-l from-slate-950 via-blue-950/40 to-slate-900 p-3 md:p-6">

@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from urllib.parse import urlparse
 from functools import wraps
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort, send_file
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
@@ -317,12 +317,6 @@ class MerchantApplication(db.Model):
     status=db.Column(db.String(20),default='pending')
     weekly_bonus=db.Column(db.Float,default=0.0)
     last_bonus_at=db.Column(db.DateTime,default=None)
-    national_id_encrypted=db.Column(db.Text,default='')
-    document_path=db.Column(db.String(500),default='')
-    document_mime=db.Column(db.String(80),default='')
-    verification_status=db.Column(db.String(30),default='not_checked')
-    verification_result=db.Column(db.Text,default='')
-    verified_at=db.Column(db.DateTime,default=None)
     created_at=db.Column(db.DateTime,default=datetime.utcnow)
     user=db.relationship('User')
 
@@ -633,15 +627,6 @@ class AIAssistantConfig(db.Model):
     model = db.Column(db.String(160), nullable=False, default='gpt-4o-mini')
     encrypted_api_key = db.Column(db.Text, nullable=False, default='')
     instructions = db.Column(db.Text, nullable=False, default='')
-    is_enabled = db.Column(db.Boolean, nullable=False, default=False)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-
-class MerchantVerificationConfig(db.Model):
-    __tablename__ = 'merchant_verification_config'
-    id = db.Column(db.Integer, primary_key=True)
-    encrypted_api_key = db.Column(db.Text, nullable=False, default='')
-    model = db.Column(db.String(120), nullable=False, default='gemini-2.5-flash')
     is_enabled = db.Column(db.Boolean, nullable=False, default=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -1502,146 +1487,44 @@ def profile():
         api_key=decrypt_store_secret(ApiApplication.query.filter_by(user_id=user.id,status='approved').order_by(ApiApplication.id.desc()).first().encrypted_key) if ApiApplication.query.filter_by(user_id=user.id,status='approved').order_by(ApiApplication.id.desc()).first() else '')
 
 
-def get_merchant_verification_config():
-    return MerchantVerificationConfig.query.order_by(MerchantVerificationConfig.id.asc()).first()
-
-
-def verify_merchant_document_with_gemini(image_bytes, mime_type, entered_name, entered_national_id, document_type):
-    config = get_merchant_verification_config()
-    if not config or not config.is_enabled or not config.encrypted_api_key:
-        raise ValueError('التحقق الذكي غير مفعّل حالياً. يرجى المحاولة لاحقاً.')
-    api_key = reveal_api_key(config.encrypted_api_key)
-    model = (config.model or 'gemini-2.5-flash').strip()
-    endpoint = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
-    prompt = '''افحص الوثيقة السورية المرفقة وفق نوعها المحدد من المستخدم، لمطابقة البيانات الظاهرة فقط. الأنواع المحتملة: هوية قديمة، هوية تالفة، إخراج قيد. ميّز بين هذه الأنواع ولا تصنف الوثيقة من شكلها وحده إذا لم تكن واضحة. استخرج الاسم الكامل والرقم الوطني فقط إذا كانا مقروءين بوضوح، ولا تخمّن أو تستنتج أرقاماً ناقصة. في الهوية التالفة افحص مواضع النص الظاهرة بعناية، وقد يظهر الرقم الوطني في الجزء السفلي من الوثيقة؛ لا تفترض موضعاً ثابتاً ولا تقبل رقماً غير مقروء. في إخراج القيد ابحث عن الرقم الوطني ضمن بيانات صاحب القيد. حدّد إن كانت تبدو وثيقة سورية من النوع المختار، لكن لا تدّعِ التحقق من قاعدة بيانات حكومية أو أصالة الوثيقة. قارن الاسم والرقم المستخرجين بالقيم المدخلة حرفياً/رقمياً. أعد JSON فقط بالمفاتيح: document_type, appears_syrian_official_document (boolean), extracted_full_name, extracted_national_id, name_match (boolean), national_id_match (boolean), confidence (number 0..1), readable (boolean), notes. إذا كان أي حقل غير مقروء اجعل readable=false والمطابقة false. لا تقبل المطابقة التقريبية للاسم أو الرقم.'''
-    user_payload = prompt + '\nنوع الوثيقة الذي اختاره المستخدم: ' + document_type + '\nالاسم المدخل: ' + entered_name + '\nالرقم الوطني المدخل: ' + entered_national_id
-    response = requests.post(endpoint, params={'key': api_key}, json={
-        'contents': [{'role':'user','parts':[{'text':user_payload},{'inlineData':{'mimeType':mime_type,'data':base64.b64encode(image_bytes).decode('ascii')}}]}],
-        'generationConfig': {'temperature':0, 'responseMimeType':'application/json', 'maxOutputTokens':700}
-    }, timeout=(10,45))
-    try: payload=response.json()
-    except ValueError: payload={}
-    if not response.ok:
-        err=(payload.get('error') or {}).get('message','تعذر الاتصال بخدمة Gemini') if isinstance(payload,dict) else 'تعذر الاتصال بخدمة Gemini'
-        raise ValueError(f'فشل فحص Gemini ({response.status_code}): {str(err)[:220]}')
-    parts=((((payload.get('candidates') or [{}])[0].get('content') or {}).get('parts')) or [])
-    raw='\n'.join(x.get('text','') for x in parts if isinstance(x,dict)).strip()
-    raw=re.sub(r'^```(?:json)?\s*|\s*```$', '', raw, flags=re.I)
-    try: result=json.loads(raw)
-    except Exception: raise ValueError('لم نستطع قراءة نتيجة التحقق. أعد رفع صورة أوضح.')
-    return result
-
-
 @app.route('/profile/merchant-request',methods=['POST'])
 @login_required
 def merchant_request():
-    user=current_user()
-    if user.is_trusted_merchant or user.role=='merchant':
-        flash('حسابك تاجر بالفعل.','info'); return redirect(url_for('profile'))
-    real_name=' '.join(request.form.get('real_name','').split())
-    national_id=re.sub(r'\s+','',request.form.get('national_id','')).translate(str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹','01234567890123456789'))
-    document_type=(request.form.get('document_type') or '').strip()
-    allowed_document_types={'old_id':'هوية قديمة','damaged_id':'هوية تالفة','civil_extract':'إخراج قيد'}
-    if document_type not in allowed_document_types:
-        flash('اختر نوع الوثيقة قبل المتابعة.','error'); return redirect(url_for('profile'))
-    document=request.files.get('identity_document')
-    if len(real_name.split()) < 2 or len(real_name)>180:
-        flash('أدخل الاسم كما يظهر تماماً على الوثيقة.','error'); return redirect(url_for('profile'))
-    if not national_id or len(national_id)<6 or len(national_id)>24 or not national_id.isdigit():
-        flash('أدخل الرقم الوطني بالأرقام فقط وتأكد من صحته.','error'); return redirect(url_for('profile'))
-    if not document or not document.filename:
-        flash('ارفع صورة واضحة للهوية أو الوثيقة السورية الرسمية.','error'); return redirect(url_for('profile'))
-    raw=document.read(); mime=(document.mimetype or '').lower()
-    allowed={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}
-    if mime not in allowed or len(raw)>8*1024*1024 or len(raw)<1000:
-        flash('ارفع صورة JPG أو PNG أو WebP بحجم لا يتجاوز 8 ميغابايت.','error'); return redirect(url_for('profile'))
-    try:
-        Image.open(io.BytesIO(raw)).verify()
-        result=verify_merchant_document_with_gemini(raw,mime,real_name,national_id,allowed_document_types[document_type])
-    except Exception as exc:
-        flash('تعذر إتمام التحقق: '+str(exc)[:260],'error'); return redirect(url_for('profile'))
-    def _clean_name(value):
-        return ' '.join(str(value or '').split()).casefold()
-    def _clean_number(value):
-        return re.sub(r'\D','',str(value or '')).translate(str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹','01234567890123456789'))
-    exact_name_match = _clean_name(result.get('extracted_full_name')) == _clean_name(real_name)
-    exact_number_match = _clean_number(result.get('extracted_national_id')) == _clean_number(national_id)
-    matched=bool(result.get('readable') and result.get('appears_syrian_official_document') and result.get('name_match') and result.get('national_id_match') and exact_name_match and exact_number_match)
-    try: confidence=float(result.get('confidence',0) or 0)
-    except (TypeError,ValueError): confidence=0
-    matched=matched and confidence>=0.92
-    private_dir=os.path.join(app.instance_path,'private_merchant_documents'); os.makedirs(private_dir,exist_ok=True)
-    filename=f'merchant_{user.id}_{uuid.uuid4().hex}.{allowed[mime]}'
-    with open(os.path.join(private_dir,filename),'wb') as f: f.write(raw)
-    req=MerchantApplication(user_id=user.id,real_name=real_name,details='طلب تاجر موثق بمطابقة Gemini · نوع الوثيقة: '+allowed_document_types[document_type],
-        status='approved' if matched else 'pending',national_id_encrypted=protect_api_key(national_id),document_path=filename,document_mime=mime,
-        verification_status='matched' if matched else 'needs_review',
-        verification_result=json.dumps({k:result.get(k) for k in ('document_type','appears_syrian_official_document','extracted_full_name','name_match','national_id_match','confidence','readable','notes')},ensure_ascii=False)[:4000],
-        verified_at=datetime.utcnow() if matched else None)
-    db.session.add(req)
-    if matched and user.role!='admin':
-        user.full_name=real_name; user.role='merchant'; user.is_trusted_merchant=True
-    db.session.commit()
-    if matched:
-        send_user_notification(user.id,'تم تفعيل حساب التاجر','تمت مطابقة الاسم والرقم الوطني مع البيانات المقروءة من الوثيقة بواسطة Gemini، وتم تفعيل حساب التاجر تلقائياً. هذا فحص بصري وليس تحققاً من السجلات الحكومية.',url_for('profile'))
-        flash('تمت مطابقة البيانات وتفعيل حساب التاجر تلقائياً.','success')
+    user = current_user()
+    if user.is_trusted_merchant or user.role == 'merchant':
+        flash('حسابك تاجر بالفعل.', 'info')
+        return redirect(url_for('profile'))
+    real_name = ' '.join(request.form.get('real_name', '').split())
+    social_url = request.form.get('social_url', '').strip()
+    contact_phone = request.form.get('contact_phone', '').strip()
+    parsed = urlparse(social_url if social_url.startswith(('https://', 'http://')) else '')
+    host = (parsed.hostname or '').lower().removeprefix('www.')
+    allowed_hosts = ('facebook.com', 'fb.com', 'instagram.com', 'wa.me', 'whatsapp.com', 'whatsapp.net')
+    valid_social = parsed.scheme == 'https' and any(host == domain or host.endswith('.' + domain) for domain in allowed_hosts)
+    phone_digits = re.sub(r'\D', '', contact_phone)
+    if len(real_name.split()) < 3 or len(real_name) > 180:
+        flash('أدخل اسمك الحقيقي الثلاثي.', 'error')
+    elif not valid_social or len(social_url) > 500:
+        flash('أدخل رابطاً صحيحاً لفيسبوك أو إنستغرام أو واتساب يبدأ بـ https://.', 'error')
+    elif len(phone_digits) < 8 or len(phone_digits) > 15:
+        flash('أدخل رقم هاتف صحيحاً للتواصل.', 'error')
     else:
-        send_user_notification(user.id,'طلب التاجر يحتاج مراجعة','لم يتمكن الفحص الآلي من تأكيد تطابق جميع البيانات. طلبك بانتظار المراجعة أو إعادة رفع صورة أوضح.',url_for('profile'))
-        flash('لم تتطابق البيانات بشكل مؤكد؛ تم تحويل الطلب للمراجعة دون تفعيل التاجر.','warning')
-    db.session.commit(); return redirect(url_for('profile'))
-
-
-@app.route('/admin/merchant-verification/document/<int:req_id>')
-@admin_required
-def admin_merchant_document(req_id):
-    req=MerchantApplication.query.get_or_404(req_id)
-    if not req.document_path: abort(404)
-    path=os.path.join(app.instance_path,'private_merchant_documents',os.path.basename(req.document_path))
-    if not os.path.isfile(path): abort(404)
-    return send_file(path,mimetype=req.document_mime or 'application/octet-stream',as_attachment=False,download_name='merchant_identity_document')
-
-
-@app.route('/admin/merchant-verification/test',methods=['POST'])
-@admin_required
-def admin_merchant_verification_test():
-    config=get_merchant_verification_config()
-    if not config or not config.encrypted_api_key:
-        flash('لا يوجد مفتاح Gemini محفوظ. أدخل المفتاح واحفظه أولاً ثم اختبر الاتصال.','error')
-        return redirect(url_for('admin_requests_extra'))
-    try:
-        api_key=reveal_api_key(config.encrypted_api_key)
-        model=(config.model or 'gemini-2.5-flash').strip()
-        endpoint=f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
-        response=requests.post(endpoint,params={'key':api_key},json={
-            'contents':[{'role':'user','parts':[{'text':'أجب بكلمة واحدة: متصل'}]}],
-            'generationConfig':{'temperature':0,'maxOutputTokens':12}
-        },timeout=(8,25))
-        try: payload=response.json()
-        except ValueError: payload={}
-        if not response.ok:
-            err=(payload.get('error') or {}).get('message','رفض Gemini الاتصال') if isinstance(payload,dict) else 'رفض Gemini الاتصال'
-            raise ValueError(f'HTTP {response.status_code}: {str(err)[:220]}')
-        parts=((((payload.get('candidates') or [{}])[0].get('content') or {}).get('parts')) or [])
-        answer=' '.join(x.get('text','') for x in parts if isinstance(x,dict)).strip()
-        if not answer: raise ValueError('وصل الرد من Gemini لكن لم يصل محتوى صالح.')
-        flash('✓ Gemini متصل ويعمل بنجاح · النموذج: '+model+' · الرد: '+answer[:60],'success')
-    except Exception as exc:
-        flash('✕ فشل اتصال Gemini: '+str(exc)[:260],'error')
-    return redirect(url_for('admin_requests_extra'))
-
-
-@app.route('/admin/merchant-verification/save',methods=['POST'])
-@admin_required
-def admin_merchant_verification_save():
-    config=get_merchant_verification_config()
-    if not config: config=MerchantVerificationConfig(); db.session.add(config)
-    new_key=(request.form.get('api_key') or '').strip()
-    if new_key: config.encrypted_api_key=protect_api_key(new_key)
-    if request.form.get('clear_api_key')=='1': config.encrypted_api_key=''; config.is_enabled=False
-    config.model=(request.form.get('model') or 'gemini-2.5-flash').strip()[:120]
-    config.is_enabled=bool(config.encrypted_api_key) and request.form.get('is_enabled')=='1'
-    db.session.commit(); flash('تم حفظ إعدادات التحقق من وثائق التجار.','success')
-    return redirect(url_for('admin_requests_extra'))
+        req = MerchantApplication(user_id=user.id, real_name=real_name, social_url=social_url,
+                                  contact_phone=contact_phone, details='طلب تاجر عبر النموذج الجديد',
+                                  status='approved', weekly_bonus=0.0, last_bonus_at=datetime.utcnow())
+        # Never let a merchant application downgrade an administrator account.
+        # Admins may submit/test the form, but their role and account flags stay intact.
+        if user.role != 'admin':
+            user.full_name = real_name
+            user.phone = contact_phone
+            user.role = 'merchant'
+            user.is_trusted_merchant = True
+        db.session.add(req)
+        db.session.commit()
+        send_user_notification(user.id, 'تم تفعيل حساب التاجر', 'تم قبول طلبك تلقائياً بعد التحقق من اكتمال البيانات وصيغة رابط التواصل ورقم الهاتف.', url_for('profile'))
+        db.session.commit()
+        flash('تم استلام بياناتك وتفعيل حساب التاجر تلقائياً.', 'success')
+    return redirect(url_for('profile'))
 
 @app.route('/profile/api-request',methods=['POST'])
 @login_required
@@ -1658,7 +1541,7 @@ def api_request():
 @app.route('/admin/requests-extra')
 @admin_required
 def admin_requests_extra():
-    return render_template('page_admin_requests_extra.html',merchant_requests=MerchantApplication.query.order_by(MerchantApplication.id.desc()).all(),api_requests=ApiApplication.query.order_by(ApiApplication.id.desc()).all(),merchant_verification_config=get_merchant_verification_config())
+    return render_template('page_admin_requests_extra.html',merchant_requests=MerchantApplication.query.order_by(MerchantApplication.id.desc()).all(),api_requests=ApiApplication.query.order_by(ApiApplication.id.desc()).all())
 
 @app.route('/admin/merchant-application/<int:req_id>',methods=['POST'])
 @admin_required
@@ -2286,11 +2169,9 @@ def place_order(service_id):
                     raise ValueError('GH Store لم يرجع رقم الطلب.')
             elif provider.api_protocol == 'samacard':
                 provider_order_uuid = str(uuid.uuid4())
-                sama_meta = samacard_product_metadata(provider, service.api_service_id)
-                allowed_quantities = samacard_allowed_quantities(sama_meta)
-                if allowed_quantities and int(quantity) not in allowed_quantities:
-                    raise ValueError('الكمية غير مسموحة لهذا المنتج لدى SamaCard. الكميات المتاحة: ' + ', '.join(map(str, allowed_quantities[:30])))
-                sama_payload = samacard_order_parameters(provider, service, link, quantity, provider_order_uuid)
+                sama_payload = {'qty': int(quantity), 'order_uuid': provider_order_uuid}
+                if link:
+                    sama_payload['playerId'] = link
                 api_result = samacard_request(provider, 'GET', f'client/api/newOrder/{service.api_service_id}/params',
                     params=sama_payload, timeout=40)
                 body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
@@ -2348,15 +2229,7 @@ def place_order(service_id):
             # A documented business rejection (notably code 107) is definitive:
             # do not debit the customer and do not create a misleading pending/manual order.
             if provider and provider.api_protocol == 'samacard' and 'code=107' in reason:
-                if 'once_per_account' in reason:
-                    message = 'هذا المنتج لدى سما كارد مسموح مرة واحدة لكل حساب لعبة أو أن مستوى الحساب لا يسمح به. لم يتم خصم رصيدك.'
-                elif 'code_invalid' in reason:
-                    message = 'كود الدفع المرسل غير صالح لدى سما كارد. لم يتم خصم رصيدك.'
-                elif 'code_used' in reason:
-                    message = 'كود الدفع مستخدم مسبقاً لدى سما كارد. لم يتم خصم رصيدك.'
-                else:
-                    message = 'سما كارد رفض بيانات الحساب أو مدخلات الطلب (107). لم يتم خصم رصيدك. تحقق من Player ID والحقول المطلوبة وشروط المنتج.'
-                flash(message, 'error')
+                flash('سما كارد رفض معرّف اللاعب (107). لم يتم خصم رصيدك. تحقق من Player ID أو من صلاحية الخدمة لهذا الحساب.', 'error')
                 return redirect(url_for('my_orders'))
             # A timeout/unknown 5xx is ambiguous: verify by the exact UUID before retry/manual handling.
             if provider and provider.api_protocol == 'samacard' and provider_order_uuid:
@@ -2419,7 +2292,7 @@ def place_order(service_id):
                 initial_delivery = json.dumps(body.get('delivery'), ensure_ascii=False)[:10000]
         elif provider.api_protocol == 'serva':
             initial_delivery = str(api_result.get('delivery') or '')
-        elif provider.api_protocol in ('alwan_store', 'samacard'):
+        elif provider.api_protocol == 'alwan_store':
             body = api_result.get('data', api_result)
             replay = body.get('replay_api') if isinstance(body, dict) else None
             if replay:
@@ -3944,121 +3817,9 @@ def gh_extract_products(data):
     return None
 
 
-def _samacard_normalize_field(value):
-    value = str(value or '').strip().lower()
-    value = re.sub(r'[\s_\-]+', '', value)
-    return value
-
-
-def samacard_product_metadata(provider, product_id):
-    row = SMMCatalogService.query.filter_by(provider_id=provider.id, service_code=str(product_id)).first()
-    if not row or not row.package_json:
-        return {}
-    try:
-        value = json.loads(row.package_json)
-        return value if isinstance(value, dict) else {}
-    except (TypeError, ValueError):
-        return {}
-
-
-def samacard_order_parameters(provider, service, link, quantity, order_uuid):
-    """Build only the input parameters documented for the selected SamaCard product."""
-    metadata = samacard_product_metadata(provider, service.api_service_id)
-    expected = metadata.get('params') or metadata.get('parameters') or []
-    if isinstance(expected, dict):
-        expected = list(expected.keys())
-    if not isinstance(expected, list):
-        expected = []
-
-    submitted = {}
-    for line in str(link or '').splitlines():
-        if ':' in line:
-            label, value = line.split(':', 1)
-            if label.strip() and value.strip():
-                submitted[_samacard_normalize_field(label)] = value.strip()
-    raw_link = str(link or '').strip()
-    if raw_link and not submitted:
-        submitted[_samacard_normalize_field(service.input_label or 'playerId')] = raw_link
-
-    aliases = {
-        'playerid': 'playerId', 'playeridentifier': 'playerId', 'gameid': 'playerId',
-        'accountid': 'playerId', 'uid': 'playerId', 'معرفاللاعب': 'playerId',
-        'ايدياللاعب': 'playerId', 'رقماللاعب': 'playerId', 'idاللاعب': 'playerId',
-        'serverid': 'serverId', 'معرفالسيرفر': 'serverId', 'رقمالسيرفر': 'serverId',
-        'zoneid': 'zoneId', 'region': 'region', 'code': 'code', 'كود': 'code',
-        'email': 'email', 'البريدالالكتروني': 'email', 'username': 'username',
-        'اسمالمستخدم': 'username', 'password': 'password', 'كلمةالمرور': 'password',
-    }
-    params = {'qty': int(quantity), 'order_uuid': str(order_uuid)}
-    used = set()
-
-    def resolve_key(label, explicit=None):
-        explicit = str(explicit or '').strip()
-        candidate = explicit or str(label or '').strip()
-        norm = _samacard_normalize_field(candidate)
-        if norm in aliases:
-            return aliases[norm]
-        # SamaCard's documented camel-case Player ID parameter.
-        if norm in ('playerid', 'player_id'):
-            return 'playerId'
-        return re.sub(r'[^A-Za-z0-9_]', '', candidate) or 'playerId'
-
-    if expected:
-        for field in expected:
-            if isinstance(field, dict):
-                label = field.get('label') or field.get('name') or field.get('key') or ''
-                if isinstance(label, dict):
-                    label = label.get('ar') or label.get('en') or field.get('key') or ''
-                explicit_key = field.get('key') or field.get('param') or ''
-            else:
-                label, explicit_key = str(field), ''
-            key = resolve_key(label, explicit_key)
-            value = submitted.get(_samacard_normalize_field(label))
-            if value is None and explicit_key:
-                value = submitted.get(_samacard_normalize_field(explicit_key))
-            if value is None:
-                value = submitted.get(_samacard_normalize_field(key))
-            if value is None and raw_link and not submitted and not params.get('_raw_link_used'):
-                value = raw_link
-                params['_raw_link_used'] = True
-            if value is None:
-                raise ValueError('بيانات المنتج غير مكتملة لدى SamaCard. الحقل المطلوب: ' + str(label))
-            params[key] = value
-            used.add(_samacard_normalize_field(label))
-    else:
-        # Fallback for older catalog entries: the documented generic playerId field.
-        for normalized, value in submitted.items():
-            original = next((line.split(':', 1)[0].strip() for line in str(link or '').splitlines() if ':' in line and _samacard_normalize_field(line.split(':', 1)[0]) == normalized), '')
-            key = resolve_key(original or service.input_label or 'playerId')
-            params[key] = value
-        if raw_link and not submitted:
-            params['playerId'] = raw_link
-    params.pop('_raw_link_used', None)
-    return params
-
-
-def samacard_allowed_quantities(metadata):
-    values = metadata.get('qty_values') if isinstance(metadata, dict) else None
-    if isinstance(values, list):
-        clean = []
-        for value in values:
-            try:
-                number = int(value)
-                if number > 0:
-                    clean.append(number)
-            except (TypeError, ValueError):
-                continue
-        return sorted(set(clean))
-    return None
-
-
 def samacard_request(provider, method, path, payload=None, params=None, timeout=25):
     """Call SamaCard client API; token is kept server-side and sent in api-token header."""
-    base = (provider.api_url or 'https://api.samacard.com').strip().rstrip('/')
-    # SamaCard's documented base URL is the API host; avoid duplicating /client/api
-    # when an operator accidentally stores the full client/api endpoint.
-    if base.endswith('/client/api'):
-        base = base[:-len('/client/api')].rstrip('/')
+    base = (provider.api_url or 'https://api.samacard.com').rstrip('/')
     token = reveal_api_key(provider.api_key)
     response = requests.request(method.upper(), base + '/' + path.lstrip('/'),
         headers={'api-token': token, 'Accept': 'application/json',
@@ -4082,14 +3843,8 @@ def samacard_request(provider, method, path, payload=None, params=None, timeout=
         if data.get('success') is False or data.get('error') or status in ('error', 'failed') or code in (100, 105, 106, 107, 108, 109, 110, 111, 112, 120, 121, 122, 123, 130):
             labels = {100:'الرصيد غير كافٍ',105:'الكمية غير متوفرة',106:'الكمية غير مسموحة',107:'معرّف اللاعب محظور لدى سما كارد؛ تحقق من Player ID أو من تفعيل الخدمة لهذا المعرّف',108:'مطلوب تحقق بخطوتين',109:'المنتج محذوف أو غير موجود',110:'المنتج غير متاح الآن',111:'أعد المحاولة لاحقاً',112:'الكمية صغيرة جداً',120:'مفتاح API مطلوب',121:'مفتاح API خاطئ',122:'استخدام API غير مسموح',123:'عنوان IP غير مسموح',130:'الموقع تحت الصيانة'}
             provider_msg = str(data.get('msg') or data.get('message') or data.get('error') or '').strip()
-            detail_code = str(data.get('error_code') or '').strip()
-            if code == 107 and detail_code == 'once_per_account':
-                provider_msg = provider_msg or 'هذا المنتج مسموح مرة واحدة لكل حساب لعبة أو أن مستوى الحساب لا يسمح به.'
-            elif code == 107 and detail_code in ('code_invalid', 'code_used'):
-                provider_msg = provider_msg or ('كود الدفع غير صالح.' if detail_code == 'code_invalid' else 'كود الدفع مستخدم مسبقاً.')
             if code is not None:
-                suffix = f' ({detail_code})' if detail_code else ''
-                raise ValueError(f"SamaCard code={code}{suffix}: {labels.get(code, provider_msg or 'رفض المزود الطلب')} — {provider_msg}"[:900])
+                raise ValueError(f"SamaCard code={code}: {labels.get(code, provider_msg or 'رفض المزود الطلب')} — {provider_msg}"[:900])
             raise ValueError(f"SamaCard رفض الطلب: {provider_msg or status or 'خطأ غير معروف'}"[:900])
     if not response.ok:
         raise ValueError(f'SamaCard HTTP {response.status_code}: {json.dumps(data, ensure_ascii=False)[:700]}')
@@ -4333,23 +4088,9 @@ def fetch_smm_services(provider_id):
             rate = item.get('price', item.get('rate', pricing.get('price', pricing.get('base', 0)))) or 0
             try: rate = float(rate)
             except (TypeError, ValueError): rate = 0
-            qty_values = item.get('qty_values')
-            if isinstance(qty_values, dict):
-                qmin = qty_values.get('min', qty_values.get('minimum', 1))
-                qmax = qty_values.get('max', qty_values.get('maximum', 10000))
-            elif isinstance(qty_values, list):
-                allowed = []
-                for qv in qty_values:
-                    try:
-                        qv = int(qv)
-                        if qv > 0: allowed.append(qv)
-                    except (TypeError, ValueError):
-                        pass
-                qmin, qmax = (min(allowed), max(allowed)) if allowed else (1, 10000)
-            else:
-                qmin, qmax = 1, (1 if str(item.get('product_type') or '').lower() == 'package' else 10000)
-            minimum = item.get('min_quantity', item.get('min', qmin)) or qmin
-            maximum = item.get('max_quantity', item.get('max', qmax)) or qmax
+            qty_values = item.get('qty_values') if isinstance(item.get('qty_values'), dict) else {}
+            minimum = item.get('min_quantity', item.get('min', qty_values.get('min', 1))) or 1
+            maximum = item.get('max_quantity', item.get('max', qty_values.get('max', 10000))) or 10000
             try: minimum=max(1,int(minimum)); maximum=max(minimum,int(maximum))
             except (TypeError,ValueError): minimum,maximum=1,10000
             db.session.add(SMMCatalogService(provider_id=provider.id, service_code=str(code),
@@ -5246,18 +4987,6 @@ def import_backup():
 
 with app.app_context():
     db.create_all()
-    try:
-        if 'sqlite' in app.config['SQLALCHEMY_DATABASE_URI']:
-            existing_cols = {row[1] for row in db.session.execute(db.text('PRAGMA table_info(merchant_application)')).fetchall()}
-        else:
-            existing_cols = {row[0] for row in db.session.execute(db.text("SELECT column_name FROM information_schema.columns WHERE table_name='merchant_application'")).fetchall()}
-        for col, definition in {'national_id_encrypted':"TEXT DEFAULT ''",'document_path':"VARCHAR(500) DEFAULT ''",'document_mime':"VARCHAR(80) DEFAULT ''",'verification_status':"VARCHAR(30) DEFAULT 'not_checked'",'verification_result':"TEXT DEFAULT ''",'verified_at':'TIMESTAMP'}.items():
-            if col not in existing_cols:
-                db.session.execute(db.text(f'ALTER TABLE merchant_application ADD COLUMN {col} {definition}'))
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-
     # Prevent concurrent requests from redeeming the same coupon twice per account.
     # Existing historical data is preserved; if duplicates already exist, log and continue.
     try:

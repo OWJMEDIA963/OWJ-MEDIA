@@ -1,0 +1,65 @@
+{% extends "page_base.html" %}
+{% block title %}إدارة البوتات والذكاء الاصطناعي | YNOVA{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-5xl px-4 py-6 space-y-5" dir="rtl">
+<header class="rounded-3xl border border-sky-400/20 bg-gradient-to-br from-slate-900 to-slate-950 p-5 text-white">
+<p class="text-xs font-bold text-sky-300">YNOVA STORE / ADMIN</p><h1 class="mt-1 text-2xl font-black">إدارة البوتات والذكاء الاصطناعي</h1>
+<p class="mt-2 text-sm text-slate-300">أضف مفتاح Gemini مرة واحدة لاستخدامه في مساعد خدمة العملاء والشكاوى وفحص التوثيق وطلبات التجار. المفتاح يُحفظ مشفّراً على الخادم ولا يُرسل للمتصفح.</p>
+</header>
+<section class="rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white">
+<h2 class="text-lg font-black text-sky-300">إعداد Gemini API المشترك</h2>
+<p class="mt-2 text-xs leading-6 text-slate-300">المفتاح نفسه يخدم البوتات المفعّلة أدناه: الرد على استفسارات وشكاوى العملاء النصية، والمساعدة الأولية في قراءة وثائق التوثيق ومراجعة طلبات التجار. لا تُتخذ قرارات قبول أو رفض التوثيق آلياً؛ القرار النهائي للمسؤول.</p>
+<form method="post" class="mt-4 grid gap-3">
+<input type="hidden" name="action" value="save_shared">
+<label class="text-sm">اسم النموذج<input name="model" value="{{ cfg.model if cfg and cfg.provider == 'gemini' else 'gemini-2.0-flash' }}" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 p-3"></label>
+<label class="text-sm">مفتاح Gemini API<input type="password" name="api_key" autocomplete="new-password" placeholder="الصق المفتاح هنا (اتركه فارغاً للإبقاء على المفتاح الحالي)" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 p-3"></label>
+<p class="text-xs text-slate-400">{% if cfg and cfg.encrypted_api_key %}يوجد مفتاح محفوظ ومشفّر. لا يتم عرضه هنا.{% else %}لم تتم إضافة مفتاح بعد.{% endif %}</p>
+<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="shared_enabled" value="1" {% if cfg and cfg.is_enabled %}checked{% endif %}> تفعيل اتصال Gemini</label>
+<label class="text-sm">تعليمات النظام العامة<textarea name="shared_instructions" rows="4" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 p-3">{{ cfg.instructions if cfg else 'أنت مساعد YNOVA STORE. أجب بالعربية بدقة ولا تخمّن.' }}</textarea></label>
+<button class="rounded-xl bg-sky-500 p-3 font-black text-slate-950">حفظ إعدادات Gemini</button>
+</form>
+<form method="post" action="/admin/ai-assistant/test" class="mt-3"><input type="hidden" name="return_to" value="ai-bots"><button class="rounded-xl border border-sky-500 px-4 py-2 text-sm font-bold text-sky-300">اختبار اتصال Gemini</button></form>
+</section>
+<form method="post" class="rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white">
+<input type="hidden" name="action" value="save_bots"><h2 class="text-lg font-black text-sky-300">إعدادات البوتات (خدمة العملاء والشكاوى، التوثيق، وطلبات التجار)</h2>
+<div class="mt-4 grid gap-4">
+{% for key,label in bot_defs %}
+<section class="rounded-xl border border-slate-700 bg-slate-950 p-4">
+<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-black">{{ label }}</h3><label class="flex items-center gap-2 text-sm"><input type="checkbox" name="{{ key }}_enabled" value="1" {% if bot_settings[key].enabled %}checked{% endif %}> تشغيل البوت</label></div>
+<label class="mt-3 block text-sm">تعليمات خاصة بالبوت<textarea name="{{ key }}_instructions" rows="3" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 p-3">{{ bot_settings[key].instructions }}</textarea></label>
+</section>
+{% endfor %}
+</div><button class="mt-4 w-full rounded-xl bg-blue-600 p-3 font-black">حفظ إعدادات البوتات</button>
+</form>
+<section id="verification-queue" class="rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white">
+<h2 class="text-lg font-black text-sky-300">طلبات توثيق الأشخاص</h2>
+{% for item in verification_requests %}
+<article class="mt-3 rounded-xl border border-slate-700 bg-slate-950 p-3">
+<div class="flex flex-wrap justify-between gap-2"><b>طلب #{{ item.id }} · {{ item.full_name }}</b><span class="text-xs text-amber-300">{{ item.review_stage or item.status }}</span></div>
+<p class="mt-1 text-xs text-slate-400">نوع الوثيقة: {{ {'iqd_qayd':'إخراج قيد','passport':'جواز سفر','old_id':'هوية قديمة','rescue_id':'هوية إنقاذ'}.get(item.document_type, 'غير محدد') }} · المستخدم #{{ item.user_id }} · الملف محفوظ مشفّراً.</p>
+{% if item.encrypted_document %}<form method="post" action="/admin/ai-bots/document-scan/verification/{{ item.id }}" class="mt-2"><button class="rounded-lg border border-sky-500 px-3 py-2 text-xs font-bold text-sky-300">قراءة أولية بواسطة Gemini</button></form>{% endif %}
+{% if item.ai_review_result %}<pre class="mt-2 whitespace-pre-wrap rounded-lg bg-slate-900 p-3 text-xs leading-6 text-slate-200">{{ item.ai_review_result }}</pre>{% endif %}
+{% if item.status == 'pending' %}
+<form method="post" action="/admin/ai-bots/verification/{{ item.id }}" class="mt-3 flex flex-wrap gap-2">
+<input name="reason" placeholder="ملاحظة أو سبب" class="min-w-0 flex-1 rounded-lg bg-slate-900 p-2 text-sm">
+<button name="decision" value="approve" class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold">قبول</button>
+<button name="decision" value="more" class="rounded-lg bg-amber-700 px-3 py-2 text-sm font-bold">طلب استكمال</button>
+<button name="decision" value="reject" class="rounded-lg bg-rose-700 px-3 py-2 text-sm font-bold">رفض</button>
+</form>{% endif %}
+</article>
+{% else %}<p class="mt-3 text-sm text-slate-400">لا توجد طلبات توثيق.</p>{% endfor %}
+</section>
+<section id="merchant-queue" class="rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white">
+<h2 class="text-lg font-black text-sky-300">طلبات التجار ومراجعة المستندات</h2>
+{% for item in merchant_requests %}<article class="mt-3 rounded-xl border border-slate-700 bg-slate-950 p-3">
+<div class="flex flex-wrap justify-between gap-2"><b>طلب تاجر #{{ item.id }} · {{ item.real_name }}</b><span class="text-xs text-amber-300">{{ item.review_stage or item.status }}</span></div>
+<p class="mt-1 text-xs text-slate-400">المستخدم #{{ item.user_id }} · {{ item.contact_phone }} · نوع الوثيقة: {{ {'iqd_qayd':'إخراج قيد','passport':'جواز سفر','old_id':'هوية قديمة','rescue_id':'هوية إنقاذ'}.get(item.document_type, 'غير محدد') }} · الملف مشفّر.</p>
+{% if item.encrypted_document %}<form method="post" action="/admin/ai-bots/document-scan/merchant/{{ item.id }}" class="mt-2"><button class="rounded-lg border border-sky-500 px-3 py-2 text-xs font-bold text-sky-300">قراءة أولية بواسطة Gemini</button></form>{% endif %}
+{% if item.ai_review_result %}<pre class="mt-2 whitespace-pre-wrap rounded-lg bg-slate-900 p-3 text-xs leading-6 text-slate-200">{{ item.ai_review_result }}</pre>{% endif %}
+{% if item.status == 'pending' %}<form method="post" action="/admin/ai-bots/merchant/{{ item.id }}" class="mt-3 flex flex-wrap gap-2"><input name="reason" placeholder="ملاحظة أو سبب" class="min-w-0 flex-1 rounded-lg bg-slate-900 p-2 text-sm"><button name="decision" value="approve" class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold">قبول</button><button name="decision" value="more" class="rounded-lg bg-amber-700 px-3 py-2 text-sm font-bold">طلب استكمال</button><button name="decision" value="reject" class="rounded-lg bg-rose-700 px-3 py-2 text-sm font-bold">رفض</button></form>{% endif %}</article>{% else %}<p class="mt-3 text-sm text-slate-400">لا توجد طلبات تجار.</p>{% endfor %}
+</section>
+<section class="rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white"><h2 class="text-lg font-black text-sky-300">سجل العمليات والأخطاء</h2>
+{% for log in logs %}<div class="mt-2 border-b border-slate-800 py-2 text-xs"><b>{{ log.bot_key }} · {{ log.event }}</b><p class="mt-1 text-slate-400">{{ log.message }}</p><time class="text-slate-500">{{ log.created_at }}</time></div>{% else %}<p class="mt-3 text-sm text-slate-400">لا توجد سجلات بعد.</p>{% endfor %}
+</section>
+</div>
+{% endblock %}

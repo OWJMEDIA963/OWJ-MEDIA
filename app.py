@@ -309,6 +309,10 @@ class MerchantApplication(db.Model):
     id=db.Column(db.Integer,primary_key=True)
     user_id=db.Column(db.Integer,db.ForeignKey('user.id'),nullable=False)
     details=db.Column(db.Text,default='')
+    encrypted_document = db.Column(db.LargeBinary, nullable=True)
+    document_type = db.Column(db.String(40), default='')
+    review_stage = db.Column(db.String(60), default='استلام الطلب')
+    ai_review_result = db.Column(db.Text, default='')
     facebook_url=db.Column(db.String(500),default='')
     instagram_url=db.Column(db.String(500),default='')
     real_name=db.Column(db.String(180),default='')
@@ -476,6 +480,11 @@ class VerificationRequest(db.Model):
     gender = db.Column(db.String(30), default='')
     age = db.Column(db.Integer, default=0)
     rejection_reason = db.Column(db.String(500), default='')
+    document_type = db.Column(db.String(40), default='')
+    encrypted_document = db.Column(db.LargeBinary, nullable=True)
+    expected_document_number_encrypted = db.Column(db.LargeBinary, nullable=True)
+    review_stage = db.Column(db.String(60), default='استلام الطلب')
+    ai_review_result = db.Column(db.Text, default='')
     status = db.Column(db.String(20), default='pending')
     user = db.relationship('User')
 
@@ -629,6 +638,15 @@ class AIAssistantConfig(db.Model):
     instructions = db.Column(db.Text, nullable=False, default='')
     is_enabled = db.Column(db.Boolean, nullable=False, default=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class AIBotLog(db.Model):
+    __tablename__ = 'ai_bot_log'
+    id = db.Column(db.Integer, primary_key=True)
+    bot_key = db.Column(db.String(40), nullable=False, index=True)
+    event = db.Column(db.String(40), nullable=False, default='info')
+    message = db.Column(db.String(1000), nullable=False, default='')
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
 
 class SocialRewardRequest(db.Model):
@@ -1509,21 +1527,26 @@ def merchant_request():
     elif len(phone_digits) < 8 or len(phone_digits) > 15:
         flash('أدخل رقم هاتف صحيحاً للتواصل.', 'error')
     else:
+        document_type = (request.form.get('document_type') or '').strip()
+        expected_document_number = re.sub(r'\s+', '', request.form.get('document_number') or '')[:40]
+        upload = request.files.get('document')
+        if document_type not in {'iqd_qayd','passport','old_id','rescue_id'} or not upload or upload.mimetype not in ('image/jpeg','image/png','image/webp'):
+            flash('اختر نوع الوثيقة وارفع صورة JPG أو PNG أو WEBP واضحة.', 'error')
+            return redirect(url_for('profile'))
+        raw_document = upload.read(8 * 1024 * 1024 + 1)
+        if not raw_document or len(raw_document) > 8 * 1024 * 1024:
+            flash('حجم صورة الوثيقة يجب ألا يتجاوز 8 ميغابايت.', 'error')
+            return redirect(url_for('profile'))
         req = MerchantApplication(user_id=user.id, real_name=real_name, social_url=social_url,
-                                  contact_phone=contact_phone, details='طلب تاجر عبر النموذج الجديد',
-                                  status='approved', weekly_bonus=0.0, last_bonus_at=datetime.utcnow())
-        # Never let a merchant application downgrade an administrator account.
-        # Admins may submit/test the form, but their role and account flags stay intact.
-        if user.role != 'admin':
-            user.full_name = real_name
-            user.phone = contact_phone
-            user.role = 'merchant'
-            user.is_trusted_merchant = True
-        db.session.add(req)
+                                  contact_phone=contact_phone, details='طلب تاجر مع وثيقة مرفقة',
+                                  encrypted_document=_api_cipher().encrypt(raw_document), document_type=document_type,
+                                  review_stage='استلام الطلب', status='pending', weekly_bonus=0.0)
+        db.session.add(req); db.session.commit()
+        db.session.add(AIBotLog(bot_key='merchant_review', event='received', message=f'تم استلام طلب تاجر #{req.id} للمستخدم #{user.id}'))
         db.session.commit()
-        send_user_notification(user.id, 'تم تفعيل حساب التاجر', 'تم قبول طلبك تلقائياً بعد التحقق من اكتمال البيانات وصيغة رابط التواصل ورقم الهاتف.', url_for('profile'))
+        notify_admins('طلب تاجر جديد', f'أرسل {user.username} طلب تاجر مع وثيقة للمراجعة.', url_for('admin_ai_bots') + '#merchant-queue')
         db.session.commit()
-        flash('تم استلام بياناتك وتفعيل حساب التاجر تلقائياً.', 'success')
+        flash('تم استلام طلب التاجر وإرساله للإدارة للمراجعة. لن يتم تفعيل الحساب قبل الموافقة.', 'success')
     return redirect(url_for('profile'))
 
 @app.route('/profile/api-request',methods=['POST'])
@@ -1795,8 +1818,27 @@ def verification():
         if not email or not phone or gender not in ('ذكر', 'أنثى', 'أفضل عدم الإجابة') or age is None or age < 13 or age > 120:
             flash('تحقق من البريد ورقم الهاتف والجنس والعمر (13 إلى 120).', 'error')
             return redirect(url_for('verification'))
-        req = VerificationRequest(user_id=user.id, full_name=user.full_name or user.username, email=email, phone=phone, gender=gender, age=age, status='pending')
+        document_type = (request.form.get('document_type') or '').strip()
+        expected_document_number = re.sub(r'\s+', '', request.form.get('document_number') or '')[:40]
+        upload = request.files.get('document')
+        allowed_types = {'iqd_qayd', 'passport', 'old_id', 'rescue_id'}
+        if document_type not in allowed_types or not upload or not upload.filename:
+            flash('اختر نوع الوثيقة وارفع صورة واضحة لها.', 'error')
+            return redirect(url_for('verification'))
+        if (upload.mimetype or '').lower() not in ('image/jpeg', 'image/png', 'image/webp'):
+            flash('صيغة الوثيقة يجب أن تكون JPG أو PNG أو WEBP.', 'error')
+            return redirect(url_for('verification'))
+        document_bytes = upload.read(8 * 1024 * 1024 + 1)
+        if not document_bytes or len(document_bytes) > 8 * 1024 * 1024:
+            flash('حجم الصورة يجب ألا يتجاوز 8 ميغابايت.', 'error')
+            return redirect(url_for('verification'))
+        if not expected_document_number or not re.fullmatch(r'[A-Za-z0-9٠-٩۰-۹-]{4,40}', expected_document_number):
+            flash('أدخل رقم الوثيقة أو الرقم الوطني بشكل صحيح للمطابقة.', 'error')
+            return redirect(url_for('verification'))
+        encrypted_document = _api_cipher().encrypt(document_bytes)
+        req = VerificationRequest(user_id=user.id, full_name=user.full_name or user.username, email=email, phone=phone, gender=gender, age=age, document_type=document_type, encrypted_document=encrypted_document, expected_document_number_encrypted=_api_cipher().encrypt(expected_document_number.encode('utf-8')), review_stage='استلام الطلب', status='pending')
         db.session.add(req)
+        db.session.add(AIBotLog(bot_key='identity_check', event='received', message=f'تم استلام طلب توثيق جديد للمستخدم #{user.id}'))
         user.email = email; user.phone = phone
         db.session.commit()
         notify_admins('طلب توثيق جديد', f'أرسل {user.username} طلب توثيق حساب للمراجعة.', url_for('admin'))
@@ -2612,7 +2654,165 @@ def admin_ai_assistant_test():
         except Exception as exc:
             app.logger.warning('AI provider test failed; provider details suppressed to protect credentials.')
             flash('فشل اختبار API: ' + str(exc)[:350], 'error')
+    if request.form.get('return_to') == 'ai-bots':
+        return redirect(url_for('admin_ai_bots'))
     return redirect(url_for('admin') + '#ai-assistant-center')
+
+
+@app.route('/admin/ai-bots', methods=['GET', 'POST'])
+@admin_required
+def admin_ai_bots():
+    bot_defs = [
+        ('customer_support', 'بوت خدمة العملاء والشكاوى'),
+        ('identity_check', 'بوت فحص التوثيق'),
+        ('merchant_review', 'بوت فحص طلبات التجار'),
+    ]
+    if request.method == 'POST':
+        action = (request.form.get('action') or '').strip()
+        if action == 'save_shared':
+            # Reuse the encrypted shared Gemini credential managed by the existing AI assistant.
+            try:
+                cfg = get_ai_assistant_config() or AIAssistantConfig()
+                if not cfg.id: db.session.add(cfg)
+                cfg.provider = 'gemini'
+                cfg.model = (request.form.get('model') or 'gemini-2.0-flash').strip()[:160]
+                cfg.api_url = 'https://generativelanguage.googleapis.com'
+                instructions = (request.form.get('shared_instructions') or '').strip()
+                cfg.instructions = instructions[:12000]
+                key = (request.form.get('api_key') or '').strip()
+                if key: cfg.encrypted_api_key = protect_api_key(key)
+                cfg.is_enabled = bool(cfg.encrypted_api_key) and request.form.get('shared_enabled') == '1'
+                db.session.commit()
+                db.session.add(AIBotLog(bot_key='system', event='settings', message='تم حفظ إعدادات Gemini المشتركة.'))
+                db.session.commit()
+                flash('تم حفظ إعدادات Gemini. المفتاح مشفّر ولا يُعرض في الصفحة.', 'success')
+            except Exception as exc:
+                db.session.rollback(); flash('تعذر حفظ إعدادات Gemini: ' + str(exc)[:250], 'error')
+        elif action == 'save_bots':
+            for key, label in bot_defs:
+                set_site_setting('ai_bot_' + key + '_enabled', '1' if request.form.get(key + '_enabled') == '1' else '0')
+                set_site_setting('ai_bot_' + key + '_instructions', (request.form.get(key + '_instructions') or '')[:6000])
+            db.session.add(AIBotLog(bot_key='system', event='settings', message='تم تحديث تشغيل وتعليمات البوتات.'))
+            db.session.commit()
+            flash('تم حفظ إعدادات البوتات.', 'success')
+        return redirect(url_for('admin_ai_bots'))
+    cfg = get_ai_assistant_config()
+    return render_template('page_admin_ai_bots.html', bot_defs=bot_defs, cfg=cfg,
+        bot_settings={key: {'enabled': get_site_setting('ai_bot_'+key+'_enabled','0') == '1',
+                            'instructions': get_site_setting('ai_bot_'+key+'_instructions','')} for key, label in bot_defs},
+        logs=AIBotLog.query.order_by(AIBotLog.id.desc()).limit(100).all(),
+        verification_requests=VerificationRequest.query.order_by(VerificationRequest.id.desc()).limit(100).all(),
+        merchant_requests=MerchantApplication.query.order_by(MerchantApplication.id.desc()).limit(100).all())
+
+
+@app.route('/admin/ai-bots/verification/<int:req_id>', methods=['POST'])
+@admin_required
+def admin_ai_bot_verification_review(req_id):
+    req = db.session.get(VerificationRequest, req_id)
+    if not req: abort(404)
+    action = request.form.get('decision')
+    if action == 'approve':
+        req.status = 'approved'; req.review_stage = 'مقبول'
+        req.user.is_verified = True
+    elif action == 'reject':
+        req.status = 'rejected'; req.review_stage = 'مرفوض'
+        req.rejection_reason = (request.form.get('reason') or 'لم تستوفِ الوثيقة شروط المراجعة.').strip()[:500]
+    elif action == 'more':
+        req.status = 'pending'; req.review_stage = 'طلب استكمال'
+        req.rejection_reason = (request.form.get('reason') or 'يرجى إعادة رفع وثيقة واضحة.').strip()[:500]
+    db.session.add(AIBotLog(bot_key='identity_check', event='review', message=f'قرار إداري لطلب التوثيق #{req.id}: {req.review_stage}'))
+    db.session.commit()
+    return redirect(url_for('admin_ai_bots') + '#verification-queue')
+
+
+@app.route('/admin/ai-bots/merchant/<int:req_id>', methods=['POST'])
+@admin_required
+def admin_ai_bot_merchant_review(req_id):
+    req = db.session.get(MerchantApplication, req_id)
+    if not req: abort(404)
+    action = request.form.get('decision')
+    if action == 'approve':
+        req.status = 'approved'; req.review_stage = 'مقبول'
+        if req.user.role != 'admin':
+            req.user.role = 'merchant'; req.user.is_trusted_merchant = True
+            req.user.full_name = req.real_name or req.user.full_name
+            req.user.phone = req.contact_phone or req.user.phone
+        try: req.weekly_bonus = max(0.0, float(request.form.get('weekly_bonus', 0) or 0))
+        except (TypeError, ValueError): req.weekly_bonus = 0.0
+        send_user_notification(req.user_id, 'تم قبول طلب التاجر', 'تمت الموافقة على طلبك وتفعيل حساب التاجر.', url_for('profile'))
+    elif action == 'reject':
+        req.status = 'rejected'; req.review_stage = 'مرفوض'
+        req.details = ((req.details or '') + ' | سبب الرفض: ' + (request.form.get('reason') or 'لم يستوفِ الشروط.'))[:4000]
+    elif action == 'more':
+        req.status = 'pending'; req.review_stage = 'طلب استكمال'
+        req.details = ((req.details or '') + ' | مطلوب استكمال: ' + (request.form.get('reason') or 'يرجى إرسال وثيقة أوضح.'))[:4000]
+    db.session.add(AIBotLog(bot_key='merchant_review', event='review', message=f'قرار إداري لطلب التاجر #{req.id}: {req.review_stage}'))
+    db.session.commit()
+    return redirect(url_for('admin_ai_bots') + '#merchant-queue')
+
+
+def _gemini_document_read(encrypted_document, document_type, person_name='', expected_number='', bot_key='identity_check'):
+    cfg = get_ai_assistant_config()
+    if not cfg or not cfg.is_enabled or cfg.provider != 'gemini' or not cfg.encrypted_api_key:
+        raise ValueError('فعّل إعدادات Gemini وأضف المفتاح أولاً.')
+    raw = _api_cipher().decrypt(bytes(encrypted_document))
+    if len(raw) > 8 * 1024 * 1024:
+        raise ValueError('حجم الوثيقة أكبر من الحد المسموح للفحص.')
+    import base64
+    mime = 'image/png'
+    if raw[:3] == b'\xff\xd8\xff': mime = 'image/jpeg'
+    elif raw[:4] == b'RIFF': mime = 'image/webp'
+    doc_labels = {'iqd_qayd':'إخراج قيد','passport':'جواز سفر','old_id':'هوية قديمة','rescue_id':'هوية إنقاذ'}
+    prompt = ('اقرأ الوثيقة التالية قراءة أولية فقط. نوع الوثيقة: ' + doc_labels.get(document_type, 'غير معروف') + '. '
+        + 'استخرج الحقول الظاهرة بوضوح، واذكر الحقول غير المقروءة على أنها غير واضحة. '
+        + 'الاسم المتوقع من الحساب: ' + (person_name or 'غير متوفر') + '. '
+        + 'رقم الوثيقة/الرقم الوطني المتوقع للمقارنة: ' + (expected_number or 'غير متوفر') + '. قارن الرقم المستخرج حرفياً بهذا الرقم واذكر التطابق أو الاختلاف بوضوح. '
+        + ('في هوية الإنقاذ، اقرأ الرقم الوطني من الجهة الخلفية أسفل الباركود. قد تظهر بادئات مثل 070 أو 02، لكنها ليست وحدها دليلاً على الصحة؛ افحص الرقم كاملاً. ' if document_type == 'rescue_id' else '')
+        + 'لا تصدر قرار قبول أو رفض، ولا تعتبر بادئة الرقم الوطني دليلاً على صحة الوثيقة. '
+        + 'اذكر أي مؤشرات تزوير محتملة بصيغة احتمالية، ووجّه الحالات غير الواضحة للمراجعة البشرية. '
+        + get_site_setting('ai_bot_' + bot_key + '_instructions','') + '\n'
+        + 'أعد النتيجة بالعربية بعناوين: نوع الوثيقة، البيانات المقروءة، المطابقة الأولية، جودة الصورة، نقاط تحتاج مراجعة بشرية.')
+    response = requests.post(
+        f'https://generativelanguage.googleapis.com/v1beta/models/{cfg.model}:generateContent',
+        params={'key': reveal_api_key(cfg.encrypted_api_key)},
+        json={'contents':[{'role':'user','parts':[{'text':prompt},{'inline_data':{'mime_type':mime,'data':base64.b64encode(raw).decode('ascii')}}]}],
+              'generationConfig':{'temperature':0.1,'maxOutputTokens':1200}}, timeout=(10,45))
+    payload = response.json() if response.content else {}
+    if not response.ok:
+        raise ValueError('تعذر فحص الوثيقة عبر Gemini. تحقق من إعدادات الاتصال.')
+    parts = (((payload.get('candidates') or [{}])[0].get('content') or {}).get('parts') or [])
+    result = '\n'.join(x.get('text','') for x in parts if isinstance(x,dict)).strip()
+    if not result: raise ValueError('لم يُرجع Gemini نتيجة نصية قابلة للعرض.')
+    return result[:6000]
+
+
+@app.route('/admin/ai-bots/document-scan/<kind>/<int:req_id>', methods=['POST'])
+@admin_required
+def admin_ai_document_scan(kind, req_id):
+    model = VerificationRequest if kind == 'verification' else MerchantApplication if kind == 'merchant' else None
+    if model is None: abort(404)
+    req = db.session.get(model, req_id)
+    if not req or not req.encrypted_document: abort(404)
+    bot_key = 'identity_check' if kind == 'verification' else 'merchant_review'
+    if get_site_setting('ai_bot_' + bot_key + '_enabled','0') != '1':
+        flash('فعّل هذا البوت من لوحة الإدارة أولاً.', 'error')
+        return redirect(url_for('admin_ai_bots'))
+    try:
+        req.review_stage = 'قراءة الوثيقة بواسطة Gemini'
+        expected = ''
+        if kind == 'verification' and req.expected_document_number_encrypted:
+            expected = _api_cipher().decrypt(bytes(req.expected_document_number_encrypted)).decode('utf-8', errors='replace')
+        result = _gemini_document_read(req.encrypted_document, req.document_type, getattr(req, 'full_name', '') or getattr(req, 'real_name', ''), expected, bot_key)
+        req.ai_review_result = result
+        req.review_stage = 'نتيجة أولية — بانتظار المراجعة البشرية'
+        db.session.add(AIBotLog(bot_key='identity_check' if kind == 'verification' else 'merchant_review', event='ai_scan', message=f'اكتملت القراءة الأولية للطلب #{req.id}; القرار النهائي بشري.'))
+        flash('اكتملت القراءة الأولية. راجع النتيجة ولا تعتمدها وحدها لاتخاذ القرار.', 'success')
+    except Exception as exc:
+        req.review_stage = 'مراجعة بشرية مطلوبة'
+        db.session.add(AIBotLog(bot_key='identity_check' if kind == 'verification' else 'merchant_review', event='error', message=f'تعذر فحص الطلب #{req.id}: {str(exc)[:250]}'))
+        flash('تعذر فحص الوثيقة: ' + str(exc)[:250], 'error')
+    db.session.commit()
+    return redirect(url_for('admin_ai_bots') + ('#verification-queue' if kind == 'verification' else '#merchant-queue'))
 
 
 @app.route('/ai_bot')
@@ -2633,7 +2833,7 @@ def ai_chat():
     # When an API is configured and enabled, NOVA uses it. Store-specific facts
     # are supplied only for the signed-in customer; the old local assistant remains fallback.
     ai_config = get_ai_assistant_config()
-    if ai_config and ai_config.is_enabled and ai_config.encrypted_api_key:
+    if ai_config and ai_config.is_enabled and ai_config.encrypted_api_key and get_site_setting('ai_bot_customer_support_enabled','0') == '1':
         try:
             normalized_message = message.lower().replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي')
             context_parts = ['معلومات المتجر: YNOVA STORE متجر خدمات رقمية وشحن ألعاب وحسابات.']
@@ -2650,11 +2850,13 @@ def ai_chat():
             context_parts.append('قنوات الدعم: مؤسس الموقع 963952169815؛ الشحن 963984727823؛ الطلبات 963951287267.')
             context_parts.append('لا تطلب كلمات المرور أو مفاتيح API من العملاء، ولا تدّع تنفيذ إجراء أو تغيير رصيد أو حالة طلب.')
             store_context = '\n'.join(context_parts)
-            prompt = (ai_config.instructions or 'أنت NOVA، مساعد YNOVA STORE. أجب بالعربية بوضوح واختصار، واستند إلى بيانات المتجر المقدمة فقط.') + '\n\n' + store_context
+            prompt = (ai_config.instructions or 'أنت NOVA، مساعد YNOVA STORE. أجب بالعربية بوضوح واختصار، واستند إلى بيانات المتجر المقدمة فقط.') + '\n\n' + get_site_setting('ai_bot_customer_support_instructions','') + '\n\n' + store_context
             reply = _call_ai_provider(ai_config, message, system_prompt=prompt)
+            db.session.add(AIBotLog(bot_key='customer_support', event='success', message='تمت معالجة محادثة عميل بواسطة Gemini.')); db.session.commit()
             return jsonify(reply=reply)
         except Exception:
             app.logger.warning('Configured AI assistant request failed; provider details suppressed to protect credentials.')
+            db.session.add(AIBotLog(bot_key='customer_support', event='error', message='فشل اتصال بوت خدمة العملاء بمزوّد الذكاء الاصطناعي.')); db.session.commit()
             return jsonify(reply='المساعد الذكي غير قادر على الاتصال بالخدمة حالياً. جرّب بعد قليل أو تواصل مع الدعم.'), 502
 
     # Normalize common Arabic spelling variants to improve keyword matching.
@@ -2766,9 +2968,9 @@ def support_ticket(ticket_id):
                 db.session.flush()
                 bot_reply = ''
                 ai_config = get_ai_assistant_config()
-                if ai_config and ai_config.is_enabled and ai_config.encrypted_api_key:
+                if ai_config and ai_config.is_enabled and ai_config.encrypted_api_key and get_site_setting('ai_bot_customer_support_enabled','0') == '1':
                     try:
-                        context = (ai_config.instructions or 'أنت مساعد خدمة عملاء YNOVA STORE. أجب بالعربية باختصار ووضوح. إذا لم تعرف الحل فاطلب تحويل المحادثة لموظف، ولا تخترع معلومات.')
+                        context = (ai_config.instructions or 'أنت مساعد خدمة عملاء YNOVA STORE. أجب بالعربية باختصار ووضوح. إذا لم تعرف الحل فاطلب تحويل المحادثة لموظف، ولا تخترع معلومات.') + '\n\n' + get_site_setting('ai_bot_customer_support_instructions','')
                         context += '\n\nأنت داخل محادثة دعم رسمية. لا تدّع تنفيذ عمليات على حساب العميل. إذا كانت المشكلة تحتاج صلاحية إدارية فاطلب منه الضغط على زر التواصل مع الموظف.'
                         bot_reply = _call_ai_provider(ai_config, content, system_prompt=context)
                     except Exception:
@@ -4987,6 +5189,20 @@ def import_backup():
 
 with app.app_context():
     db.create_all()
+    # Additive migrations for encrypted identity/merchant documents and review stages.
+    try:
+        from sqlalchemy import inspect
+        for table_name, additions in {
+            'verification_request': {'document_type': "VARCHAR(40) DEFAULT ''", 'encrypted_document': ('BYTEA' if db.engine.dialect.name == 'postgresql' else 'BLOB'), 'expected_document_number_encrypted': ('BYTEA' if db.engine.dialect.name == 'postgresql' else 'BLOB'), 'review_stage': "VARCHAR(60) DEFAULT 'استلام الطلب'", 'ai_review_result': "TEXT DEFAULT ''"},
+            'merchant_application': {'encrypted_document': ('BYTEA' if db.engine.dialect.name == 'postgresql' else 'BLOB'), 'document_type': "VARCHAR(40) DEFAULT ''", 'review_stage': "VARCHAR(60) DEFAULT 'استلام الطلب'", 'ai_review_result': "TEXT DEFAULT ''"},
+        }.items():
+            existing = {c['name'] for c in inspect(db.engine).get_columns(table_name)}
+            for column_name, column_type in additions.items():
+                if column_name not in existing:
+                    db.session.execute(db.text(f'ALTER TABLE "{table_name}" ADD COLUMN "{column_name}" {column_type}'))
+        db.session.commit()
+    except Exception:
+        db.session.rollback(); app.logger.exception('Could not apply identity/merchant review migrations')
     # Prevent concurrent requests from redeeming the same coupon twice per account.
     # Existing historical data is preserved; if duplicates already exist, log and continue.
     try:

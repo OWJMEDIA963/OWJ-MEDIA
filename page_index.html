@@ -6,6 +6,9 @@
 {% block content %}
 <style>
   /* Compact homepage hero: enforce small dimensions even if utility CSS overrides */
+  .owj-hero-logo{animation:ynovaLogoFloat 4s ease-in-out infinite;filter:drop-shadow(0 0 10px rgba(96,165,250,.28))}
+  @keyframes ynovaLogoFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(2deg)}}
+  @media(prefers-reduced-motion:reduce){.owj-hero-logo{animation:none}}
   .owj-hero-compact{padding:10px 12px!important;border-radius:14px!important;margin-bottom:0!important}
   .owj-hero-compact .owj-hero-pill{font-size:9px!important;line-height:1.2!important;padding:4px 8px!important}
   .owj-hero-compact .owj-hero-title{font-size:clamp(15px,4.2vw,19px)!important;line-height:1.3!important;margin-top:6px!important;font-weight:850!important}
@@ -63,10 +66,20 @@
   }
   .owj-category-card{transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease!important}
   .owj-category-card:active{transform:scale(.985)}
+  /* YNOVA: exactly three categories per row on phones, tablets and desktop */
+  .owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:clamp(7px,1.8vw,16px)!important}
+  @media(max-width:639px){
+    .owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+    .owj-category-card{border-radius:13px!important}
+    .owj-category-image-wrap{aspect-ratio:1/1!important;padding:3px!important}
+    .owj-category-name{font-size:clamp(10px,2.8vw,13px)!important;padding:7px 3px 4px!important}
+    .owj-category-count{font-size:10px!important;padding:0 3px 8px!important}
+  }
+  @media(min-width:640px){.owj-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important}}
 </style>
 <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4 sm:space-y-6">
- <section class="mb-5 overflow-hidden rounded-3xl border border-blue-400/15 bg-gradient-to-l from-slate-950 via-blue-950/40 to-slate-900 p-5 md:p-7">
-  <div class="flex items-center gap-4 md:gap-6"><div class="w-14 h-14 md:w-16 md:h-16 shrink-0 flex items-center justify-center"><img src="/assets/asset_ynova-logo.png" class="w-11 h-11 object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"></div><div class="min-w-0"><div class="text-[10px] md:text-xs tracking-[.22em] font-bold text-blue-300">NOVA DIGITAL MARKET</div><h2 class="text-lg md:text-2xl font-black mt-1">كل خدماتك الرقمية في مكان واحد</h2><p class="text-xs md:text-sm text-slate-400 mt-1">تجربة شراء واضحة، خدمات متنوعة، ودعم يتابع طلبك.</p></div></div>
+ <section class="owj-hero-compact mb-4 overflow-hidden rounded-2xl border border-blue-400/15 bg-gradient-to-l from-slate-950 via-blue-950/40 to-slate-900 p-3 md:p-6">
+  <div class="flex items-center gap-4 md:gap-6"><div class="w-14 h-14 md:w-16 md:h-16 shrink-0 flex items-center justify-center"><img src="/assets/asset_ynova-logo.png" class="owj-hero-logo w-11 h-11 object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"></div><div class="min-w-0"><div class="text-[10px] md:text-xs tracking-[.22em] font-bold text-blue-300">NOVA DIGITAL MARKET</div><h2 class="text-lg md:text-2xl font-black mt-1">كل خدماتك الرقمية في مكان واحد</h2><p class="text-xs md:text-sm text-slate-400 mt-1">تجربة شراء واضحة، خدمات متنوعة، ودعم يتابع طلبك.</p></div></div>
 </section>
 
  <section class="space-y-3" aria-label="البحث عن خدمة">
@@ -84,10 +97,7 @@
  {% endif %}
  <section><div class="mb-4 flex items-center justify-between"><h2 class="text-base font-black text-white">الأقسام الرئيسية</h2><span class="text-xs text-gray-500">{{ categories|length }} أقسام</span></div><div class="owj-category-grid">{% for cat in categories %}<a href="/category/{{ cat.id }}" class="owj-category-card transition duration-200 hover:opacity-95"><span class="owj-category-image-wrap">{% if cat.image_url %}<img src="{{ cat.image_url }}" alt="{{ cat.name }}" loading="lazy" class="owj-category-image">{% else %}<span class="owj-category-image owj-category-placeholder">{{ cat.name[:1] }}</span>{% endif %}</span><h3 class="owj-category-name">{{ cat.name }}</h3></a>{% else %}<p class="col-span-full rounded-2xl border border-gray-800 bg-gray-900 p-5 text-center text-sm text-gray-400">ستظهر الأقسام هنا بعد إضافتها من لوحة الإدارة.</p>{% endfor %}</div></section>
 
-  <section class="rounded-2xl border border-slate-800 bg-slate-900/50 p-4" aria-label="خدمات ينوفا ستور">
-   <h2 class="text-sm font-black text-white">YNOVA STORE - ينوفا ستور سوريا</h2>
-   <p class="mt-2 text-xs leading-7 text-slate-300">متجر ينوفا للخدمات الرقمية وشحن الألعاب والتطبيقات. تصفح خدمات شحن ببجي وفري فاير والبطاقات والأكواد الرقمية، وتابع طلباتك من مكان واحد.</p>
-  </section>
+  <p class="py-1 text-center text-[11px] font-bold tracking-wide text-slate-500">مشروع مستقبل منذ 2026</p>
 </div>
 <script>
 (() => {

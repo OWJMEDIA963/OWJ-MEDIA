@@ -22,7 +22,6 @@ body.light-theme #adminCurrencySettings input{background:#fff!important;color:#1
     {% if currency_rate > 0 %}<p class="text-[11px] font-bold text-emerald-300">السعر المعتمد حالياً: 1$ = {{ currency_rate|syp_short }} ل.س</p>{% else %}<p class="text-[11px] text-amber-300">لم يتم تحديد سعر الصرف بعد؛ سيبقى عرض الأسعار بالدولار حتى تحفظ السعر.</p>{% endif %}
   </section>
   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-    <a href="/admin/ai-bots" class="admin-action"><span>🤖</span><b>إدارة البوتات والذكاء الاصطناعي · Gemini</b><i>←</i></a>
     <a href="/admin/catalog/manage" class="admin-action"><span>🔌</span><b>مزودو API وإضافة المنتجات</b><i>←</i></a>
     <a href="/admin/catalog/categories" class="admin-action"><span>🗂️</span><b>إدارة الأقسام الرئيسية والفرعية</b><i>←</i></a>
     <a href="/admin/catalog/products" class="admin-action"><span>↕️</span><b>تعديل وترتيب المنتجات</b><i>←</i></a>

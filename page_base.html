@@ -41,7 +41,7 @@
         if (chosen === 'light') document.documentElement.classList.add('light-theme-pending');
       })();
     </script>
-    <style>html.light-theme-pending body{background:#f5f7fb!important;color:#172033!important}</style>
+    <style>html.light-theme-pending body{background:#F5F3EE!important;color:#171717!important}</style>
     <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
@@ -886,6 +886,147 @@ body.light-theme main [class*="bg-gray-950/"],body.light-theme main [class*="bg-
 body.light-theme main button[class*="bg-gray-"],body.light-theme main a[class*="bg-gray-"],body.light-theme main button[class*="bg-slate-"],body.light-theme main a[class*="bg-slate-"]{background:#2457d6!important;color:#fff!important;border-color:#2457d6!important}
 body.light-theme main button[class*="bg-black"],body.light-theme main a[class*="bg-black"]{background:#f4c542!important;color:#17243b!important;border-color:#d7a91c!important}
 body.light-theme main .text-emerald-300,body.light-theme main .text-cyan-300{color:#087f8c!important}
+
+/* YNOVA STORE — warm neutral palette, smooth interactions, modest spacing polish.
+   Existing markup, features, imagery and component order are preserved. */
+:root{
+  --yn-bg:#171717;--yn-panel:#252525;--yn-panel-2:#2d2d2d;
+  --yn-border:#3b3b3b;--yn-text:#F5F3EE;--yn-muted:#B8B8B3;
+  --yn-blue:#F5F3EE;--yn-blue-hover:#e7e4dc;--yn-blue-soft:#B8B8B3;
+  --yn-ocean:#B8B8B3;--yn-ocean-deep:#8f8f89;--yn-ocean-soft:#d4d2cb;
+  --yn-mobile-accent:#F5F3EE;--yn-mobile-accent-2:#B8B8B3;
+  --yn-mobile-surface:rgba(23,23,23,.96);
+}
+html.light-theme-pending body{background:#F5F3EE!important;color:#171717!important}
+body:not(.light-theme){background:#171717!important;color:#F5F3EE!important}
+body:not(.light-theme) header,body:not(.light-theme) nav,
+body:not(.light-theme) #sidebarMenu{border-color:#3b3b3b!important}
+body:not(.light-theme) #sidebarMenu{background:#202020!important}
+body:not(.light-theme) main .text-white,
+body:not(.light-theme) main .text-gray-100,
+body:not(.light-theme) main .text-gray-200,
+body:not(.light-theme) main .text-gray-300{color:#F5F3EE!important}
+body:not(.light-theme) main .text-gray-400,
+body:not(.light-theme) main .text-gray-500{color:#B8B8B3!important}
+body:not(.light-theme) main .border-gray-800,
+body:not(.light-theme) main .border-gray-700{border-color:#3b3b3b!important}
+
+/* Replace loud blue, cyan and purple accents with restrained monochrome accents. */
+body:not(.light-theme) [class*="text-blue-"],
+body:not(.light-theme) [class*="text-cyan-"],
+body:not(.light-theme) [class*="text-sky-"],
+body:not(.light-theme) [class*="text-indigo-"],
+body:not(.light-theme) [class*="text-violet-"],
+body:not(.light-theme) [class*="text-purple-"],
+body:not(.light-theme) [class*="text-teal-"]{color:#B8B8B3!important}
+body:not(.light-theme) [class*="bg-blue-"],
+body:not(.light-theme) [class*="bg-cyan-"],
+body:not(.light-theme) [class*="bg-sky-"],
+body:not(.light-theme) [class*="bg-indigo-"],
+body:not(.light-theme) [class*="bg-violet-"],
+body:not(.light-theme) [class*="bg-purple-"],
+body:not(.light-theme) [class*="bg-teal-"]{background-color:#F5F3EE!important}
+body:not(.light-theme) [class*="bg-blue-"] *,
+body:not(.light-theme) [class*="bg-cyan-"] *,
+body:not(.light-theme) [class*="bg-sky-"] *,
+body:not(.light-theme) [class*="bg-indigo-"] *,
+body:not(.light-theme) [class*="bg-violet-"] *,
+body:not(.light-theme) [class*="bg-purple-"] *,
+body:not(.light-theme) [class*="bg-teal-"] *{color:#171717!important}
+body:not(.light-theme) [class*="border-blue-"],
+body:not(.light-theme) [class*="border-cyan-"],
+body:not(.light-theme) [class*="border-sky-"],
+body:not(.light-theme) [class*="border-indigo-"],
+body:not(.light-theme) [class*="border-violet-"],
+body:not(.light-theme) [class*="border-purple-"],
+body:not(.light-theme) [class*="border-teal-"]{border-color:#4a4a4a!important}
+
+/* Chat assistant: remove the purple/indigo look without changing its layout. */
+#owjBotButton,#owjBotSend{background:#333333!important;border-color:#555!important;color:#F5F3EE!important;box-shadow:0 8px 22px rgba(0,0,0,.2)!important}
+#owjBotWindow{background:#202020!important;border-color:#3b3b3b!important}
+#owjBotWindow .owj-bot-head{background:#292929!important;border-color:#3b3b3b!important}
+#owjBotMessages{background:#202020!important}
+
+/* Day theme */
+body.light-theme{
+  color-scheme:light;background:#F5F3EE!important;color:#171717!important;
+  --yn-bg:#F5F3EE;--yn-panel:#FFFFFF;--yn-panel-2:#EEECE6;
+  --yn-border:#DEDAD1;--yn-text:#171717;--yn-muted:#777770;
+  --yn-blue:#171717;--yn-blue-hover:#333333;--yn-blue-soft:#777770;
+  --yn-ocean:#55554F;--yn-ocean-deep:#33332f;--yn-ocean-soft:#777770;
+  --yn-mobile-accent:#171717;--yn-mobile-accent-2:#777770;
+  --yn-mobile-surface:rgba(255,255,255,.97);
+}
+body.light-theme header,body.light-theme nav,
+body.light-theme #sidebarMenu{background-color:#FFFFFF!important;border-color:#DEDAD1!important}
+body.light-theme main .text-white,
+body.light-theme main .text-gray-100,
+body.light-theme main .text-gray-200,
+body.light-theme main .text-gray-300{color:#171717!important}
+body.light-theme main .text-gray-400,
+body.light-theme main .text-gray-500{color:#777770!important}
+body.light-theme main .border-gray-800,
+body.light-theme main .border-gray-700{border-color:#DEDAD1!important}
+body.light-theme [class*="text-blue-"],
+body.light-theme [class*="text-cyan-"],
+body.light-theme [class*="text-sky-"],
+body.light-theme [class*="text-indigo-"],
+body.light-theme [class*="text-violet-"],
+body.light-theme [class*="text-purple-"],
+body.light-theme [class*="text-teal-"]{color:#55554F!important}
+body.light-theme [class*="bg-blue-"],
+body.light-theme [class*="bg-cyan-"],
+body.light-theme [class*="bg-sky-"],
+body.light-theme [class*="bg-indigo-"],
+body.light-theme [class*="bg-violet-"],
+body.light-theme [class*="bg-purple-"],
+body.light-theme [class*="bg-teal-"]{background-color:#171717!important}
+body.light-theme [class*="bg-blue-"] *,
+body.light-theme [class*="bg-cyan-"] *,
+body.light-theme [class*="bg-sky-"] *,
+body.light-theme [class*="bg-indigo-"] *,
+body.light-theme [class*="bg-violet-"] *,
+body.light-theme [class*="bg-purple-"] *,
+body.light-theme [class*="bg-teal-"] *{color:#F5F3EE!important}
+body.light-theme [class*="border-blue-"],
+body.light-theme [class*="border-cyan-"],
+body.light-theme [class*="border-sky-"],
+body.light-theme [class*="border-indigo-"],
+body.light-theme [class*="border-violet-"],
+body.light-theme [class*="border-purple-"],
+body.light-theme [class*="border-teal-"]{border-color:#DEDAD1!important}
+body.light-theme #owjBotButton,body.light-theme #owjBotSend{
+  background:#171717!important;border-color:#333!important;color:#F5F3EE!important
+}
+body.light-theme #owjBotWindow{background:#FFFFFF!important;border-color:#DEDAD1!important}
+body.light-theme #owjBotWindow .owj-bot-head{background:#F0EEE8!important;border-color:#DEDAD1!important}
+body.light-theme #owjBotMessages{background:#F8F7F3!important}
+
+/* Gentle motion: short, consistent transitions; no forced movement or flashing. */
+a,button,[role="button"],input,select,textarea,
+.owj-category-card,.owj-subcategory-card,.product-panel,
+.yn-campaign-banner,#ynMobileNav,#sidebarMenu,
+#owjBotButton,#owjBotWindow{
+  transition:color .18s ease,background-color .18s ease,border-color .18s ease,
+  box-shadow .2s ease,opacity .18s ease,transform .2s ease!important;
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  button:hover,[role="button"]:hover{transform:translateY(-1px)}
+  .owj-category-card:hover,.owj-subcategory-card:hover,.product-panel:hover{
+    box-shadow:0 7px 18px rgba(0,0,0,.10)
+  }
+}
+@media(max-width:639px){
+  /* Slightly tighter rhythm on phones; no sections or controls are removed. */
+  main{scroll-behavior:smooth}
+  main .owj-category-card,main .owj-subcategory-card{padding:10px!important}
+  main .product-panel{padding:12px!important}
+  .yn-campaign-inner{padding:13px 14px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+
 </style>
 </body>
 </html>

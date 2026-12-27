@@ -41,7 +41,7 @@
         if (chosen === 'light') document.documentElement.classList.add('light-theme-pending');
       })();
     </script>
-    <style>html.light-theme-pending body{background:#f5f7fb!important;color:#172033!important}</style>
+    <style>html.light-theme-pending body{background:#F5F3EE!important;color:#171717!important}</style>
     <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
@@ -886,6 +886,114 @@ body.light-theme main [class*="bg-gray-950/"],body.light-theme main [class*="bg-
 body.light-theme main button[class*="bg-gray-"],body.light-theme main a[class*="bg-gray-"],body.light-theme main button[class*="bg-slate-"],body.light-theme main a[class*="bg-slate-"]{background:#2457d6!important;color:#fff!important;border-color:#2457d6!important}
 body.light-theme main button[class*="bg-black"],body.light-theme main a[class*="bg-black"]{background:#f4c542!important;color:#17243b!important;border-color:#d7a91c!important}
 body.light-theme main .text-emerald-300,body.light-theme main .text-cyan-300{color:#087f8c!important}
+
+/* YNOVA STORE — approved neutral palette: warm light / charcoal dark */
+:root{
+  --yn-bg:#171717;
+  --yn-panel:#252525;
+  --yn-panel-2:#2d2d2d;
+  --yn-border:#3b3b3b;
+  --yn-text:#F5F3EE;
+  --yn-muted:#B8B8B3;
+  --yn-blue:#F5F3EE;
+  --yn-blue-hover:#e7e4dc;
+  --yn-blue-soft:#B8B8B3;
+}
+html{color-scheme:dark}
+body{background:#171717!important;color:#F5F3EE!important}
+body:not(.light-theme) header,
+body:not(.light-theme) nav,
+body:not(.light-theme) #sidebarMenu{background:#202020!important;border-color:#3b3b3b!important}
+body:not(.light-theme) main [class*="bg-gray-950"],
+body:not(.light-theme) main [class*="bg-gray-900"],
+body:not(.light-theme) main [class*="bg-slate-950"],
+body:not(.light-theme) main [class*="bg-slate-900"]{background:#252525!important}
+body:not(.light-theme) main [class*="border-gray-800"],
+body:not(.light-theme) main [class*="border-gray-700"],
+body:not(.light-theme) main [class*="border-slate-800"],
+body:not(.light-theme) main [class*="border-slate-700"]{border-color:#3b3b3b!important}
+body:not(.light-theme) main .text-gray-400,
+body:not(.light-theme) main .text-gray-500{color:#B8B8B3!important}
+body:not(.light-theme) main .text-white,
+body:not(.light-theme) main .text-gray-100,
+body:not(.light-theme) main .text-gray-200,
+body:not(.light-theme) main .text-gray-300{color:#F5F3EE!important}
+
+/* Neutralize the old cyan/blue/purple accents and gradients. */
+main [class*="bg-cyan-"],main [class*="bg-sky-"],main [class*="bg-indigo-"],
+main [class*="bg-violet-"],main [class*="bg-purple-"],
+main [class*="bg-teal-"],main [class*="bg-blue-"]{
+  background-color:#333333!important
+}
+main [class*="text-cyan-"],main [class*="text-sky-"],main [class*="text-indigo-"],
+main [class*="text-violet-"],main [class*="text-purple-"],main [class*="text-teal-"],
+main [class*="text-blue-"]{color:#B8B8B3!important}
+main [class*="border-cyan-"],main [class*="border-sky-"],main [class*="border-indigo-"],
+main [class*="border-violet-"],main [class*="border-purple-"],main [class*="border-teal-"],
+main [class*="border-blue-"]{border-color:#4a4a4a!important}
+main [class*="bg-gradient-to-"]{background-image:none!important}
+main .owj-category-card,main .owj-subcategory-card{
+  background:#252525!important;border:1px solid #3b3b3b!important;
+  color:#F5F3EE!important;box-shadow:0 3px 10px rgba(0,0,0,.14)!important
+}
+main .owj-category-image-wrap,main .owj-category-image{background:#303030!important}
+main .owj-category-name,main .owj-subcategory-card div{color:#F5F3EE!important}
+button,[role="button"]{box-shadow:none!important}
+
+/* Day mode */
+html.light-theme,html.light-theme body,body.light-theme{
+  color-scheme:light;
+  background:#F5F3EE!important;color:#171717!important;
+  --yn-bg:#F5F3EE;--yn-panel:#FFFFFF;--yn-panel-2:#EEECE6;
+  --yn-border:#DEDAD1;--yn-text:#171717;--yn-muted:#777770;
+  --yn-blue:#171717;--yn-blue-hover:#333333;--yn-blue-soft:#777770;
+}
+body.light-theme header,body.light-theme nav{
+  background:#FFFFFF!important;border-color:#DEDAD1!important
+}
+body.light-theme #sidebarMenu{background:#FFFFFF!important;border-color:#DEDAD1!important}
+body.light-theme main [class*="bg-gray-950"],
+body.light-theme main [class*="bg-gray-900"],
+body.light-theme main [class*="bg-slate-950"],
+body.light-theme main [class*="bg-slate-900"]{background:#FFFFFF!important}
+body.light-theme main [class*="border-gray-800"],
+body.light-theme main [class*="border-gray-700"],
+body.light-theme main [class*="border-slate-800"],
+body.light-theme main [class*="border-slate-700"]{border-color:#DEDAD1!important}
+body.light-theme main .text-white,
+body.light-theme main .text-gray-100,
+body.light-theme main .text-gray-200,
+body.light-theme main .text-gray-300,
+body.light-theme main h1,body.light-theme main h2,body.light-theme main h3{
+  color:#171717!important
+}
+body.light-theme main .text-gray-400,
+body.light-theme main .text-gray-500{color:#777770!important}
+body.light-theme main [class*="bg-cyan-"],body.light-theme main [class*="bg-sky-"],
+body.light-theme main [class*="bg-indigo-"],body.light-theme main [class*="bg-violet-"],
+body.light-theme main [class*="bg-purple-"],body.light-theme main [class*="bg-teal-"],
+body.light-theme main [class*="bg-blue-"]{background:#171717!important;color:#FFFFFF!important}
+body.light-theme main [class*="text-cyan-"],body.light-theme main [class*="text-sky-"],
+body.light-theme main [class*="text-indigo-"],body.light-theme main [class*="text-violet-"],
+body.light-theme main [class*="text-purple-"],body.light-theme main [class*="text-teal-"],
+body.light-theme main [class*="text-blue-"]{color:#55554F!important}
+body.light-theme main [class*="border-cyan-"],body.light-theme main [class*="border-sky-"],
+body.light-theme main [class*="border-indigo-"],body.light-theme main [class*="border-violet-"],
+body.light-theme main [class*="border-purple-"],body.light-theme main [class*="border-teal-"],
+body.light-theme main [class*="border-blue-"]{border-color:#DEDAD1!important}
+body.light-theme main .owj-category-card,body.light-theme main .owj-subcategory-card{
+  background:#FFFFFF!important;border-color:#DEDAD1!important;color:#171717!important;
+  box-shadow:0 2px 8px rgba(23,23,23,.05)!important
+}
+body.light-theme main .owj-category-name,body.light-theme main .owj-subcategory-card div{
+  color:#171717!important
+}
+body.light-theme main .owj-category-image-wrap,body.light-theme main .owj-category-image,
+body.light-theme main .owj-subcategory-card img{background:#EEECE6!important}
+body.light-theme input,body.light-theme textarea,body.light-theme select{
+  background:#FFFFFF!important;color:#171717!important;border-color:#DEDAD1!important
+}
+
 </style>
 </body>
 </html>

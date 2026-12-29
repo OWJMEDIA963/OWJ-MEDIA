@@ -617,6 +617,13 @@ def get_site_setting(key, default=''):
         return default
 
 
+class AIUsageEvent(db.Model):
+    __tablename__ = 'ai_usage_event'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+
 class AIAssistantConfig(db.Model):
     __tablename__ = 'ai_assistant_config'
     id = db.Column(db.Integer, primary_key=True)
@@ -849,6 +856,16 @@ def admin_required(fn):
         if not user or user.role != 'admin': abort(403)
         return fn(*args, **kwargs)
     return wrapped
+
+def balance_sender_required(fn):
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
+        if not user or user.role != 'balance_sender':
+            abort(403)
+        return fn(*args, **kwargs)
+    return wrapped
+
 
 def employee_required(fn):
     @wraps(fn)
@@ -1337,6 +1354,8 @@ def login():
             # Only allow local relative paths; prevent open redirects to external sites.
             if target.startswith('/') and not target.startswith('//') and not urlparse(target).netloc:
                 return redirect(target)
+            if user.role == 'balance_sender':
+                return redirect(url_for('balance_sender_dashboard'))
             return redirect(url_for('index'))
         flash('اسم المستخدم أو كلمة المرور غير صحيحة.', 'error')
     return render_template('page_login.html', next_url=request.args.get('next', ''))
@@ -2466,6 +2485,12 @@ def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False)
     return answer[:6000]
 
 
+@app.route('/admin/ai-assistant')
+@admin_required
+def admin_ai_assistant_page():
+    return render_template('page_admin_ai_assistant.html', ai_config=get_ai_assistant_config())
+
+
 @app.route('/admin/ai-assistant/save', methods=['POST'])
 @admin_required
 def admin_ai_assistant_save():
@@ -2504,7 +2529,7 @@ def admin_ai_assistant_save():
     except Exception as exc:
         db.session.rollback()
         flash('تعذر حفظ إعدادات المساعد: ' + str(exc), 'error')
-    return redirect(url_for('admin') + '#ai-assistant-center')
+    return redirect(url_for('admin_ai_assistant_page'))
 
 
 @app.route('/admin/ai-assistant/test', methods=['POST'])
@@ -2520,7 +2545,7 @@ def admin_ai_assistant_test():
         except Exception as exc:
             app.logger.warning('AI provider test failed; provider details suppressed to protect credentials.')
             flash('فشل اختبار API: ' + str(exc)[:350], 'error')
-    return redirect(url_for('admin') + '#ai-assistant-center')
+    return redirect(url_for('admin_ai_assistant_page'))
 
 
 @app.route('/ai_bot')
@@ -2537,6 +2562,15 @@ def ai_chat():
     message = str(data.get('message', '')).strip()[:1000]
     if not message:
         return jsonify(reply='اكتب سؤالك أولاً.'), 400
+
+    # Database-backed limits apply across workers/restarts and prevent API abuse.
+    now = datetime.utcnow()
+    recent_count = AIUsageEvent.query.filter(AIUsageEvent.user_id == user.id, AIUsageEvent.created_at >= now - timedelta(minutes=5)).count()
+    daily_count = AIUsageEvent.query.filter(AIUsageEvent.user_id == user.id, AIUsageEvent.created_at >= now - timedelta(days=1)).count()
+    if recent_count >= 8 or daily_count >= 60:
+        return jsonify(reply='وصلت إلى حد استخدام المساعد مؤقتاً. انتظر قليلاً ثم حاول مجدداً.'), 429
+    db.session.add(AIUsageEvent(user_id=user.id, created_at=now))
+    db.session.commit()
 
     # When an API is configured and enabled, NOVA uses it. Store-specific facts
     # are supplied only for the signed-in customer; the old local assistant remains fallback.
@@ -2670,21 +2704,30 @@ def support_ticket(ticket_id):
             db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role=role, content=content))
             ticket.updated_at = datetime.utcnow()
             if role == 'user':
-                ticket.status = 'تم الرد بواسطة البوت'
-                db.session.flush()
-                bot_reply = ''
-                ai_config = get_ai_assistant_config()
-                if ai_config and ai_config.is_enabled and ai_config.encrypted_api_key:
-                    try:
-                        context = (ai_config.instructions or 'أنت مساعد خدمة عملاء YNOVA STORE. أجب بالعربية باختصار ووضوح. إذا لم تعرف الحل فاطلب تحويل المحادثة لموظف، ولا تخترع معلومات.')
-                        context += '\n\nأنت داخل محادثة دعم رسمية. لا تدّع تنفيذ عمليات على حساب العميل. إذا كانت المشكلة تحتاج صلاحية إدارية فاطلب منه الضغط على زر التواصل مع الموظف.'
-                        bot_reply = _call_ai_provider(ai_config, content, system_prompt=context)
-                    except Exception:
-                        app.logger.warning('Support bot AI call failed; details suppressed.')
-                if not bot_reply:
-                    bot_reply = 'وصلت رسالتك بنجاح. أنا مساعد YNOVA STORE، لكن لا أستطيع تأكيد حل هذه المشكلة تلقائياً حالياً. أرسل تفاصيل إضافية، أو اضغط «التواصل مع الموظف» لتحويل المحادثة إلى فريق الدعم مع الاحتفاظ بكل الرسائل.'
-                db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role='bot', content=bot_reply))
-                notify_admins('رسالة جديدة في دعم المتجر', f'أرسل {user.username} رسالة في المحادثة #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
+                if ticket.status != 'بانتظار الموظف':
+                    ticket.status = 'تم الرد بواسطة البوت'
+                    db.session.flush()
+                    bot_reply = ''
+                    ai_config = get_ai_assistant_config()
+                    if ai_config and ai_config.is_enabled and ai_config.encrypted_api_key:
+                        try:
+                            now = datetime.utcnow()
+                            recent_ai = AIUsageEvent.query.filter(AIUsageEvent.user_id == user.id, AIUsageEvent.created_at >= now - timedelta(minutes=5)).count()
+                            daily_ai = AIUsageEvent.query.filter(AIUsageEvent.user_id == user.id, AIUsageEvent.created_at >= now - timedelta(days=1)).count()
+                            if recent_ai >= 8 or daily_ai >= 60:
+                                raise ValueError('تم بلوغ حد استخدام المساعد مؤقتاً.')
+                            db.session.add(AIUsageEvent(user_id=user.id, created_at=now))
+                            db.session.flush()
+                            context = (ai_config.instructions or 'أنت مساعد خدمة عملاء YNOVA STORE. أجب بالعربية باختصار ووضوح. إذا لم تعرف الحل فاطلب تحويل المحادثة لموظف، ولا تخترع معلومات.')
+                            context += '\n\nأنت داخل محادثة دعم رسمية. لا تدّع تنفيذ عمليات على حساب العميل. إذا كانت المشكلة تحتاج صلاحية إدارية فاطلب منه الضغط على زر التواصل مع الموظف.'
+                            bot_reply = _call_ai_provider(ai_config, content, system_prompt=context)
+                        except Exception:
+                            app.logger.warning('Support bot AI call failed; details suppressed.')
+                    if not bot_reply:
+                        bot_reply = 'وصلت رسالتك بنجاح. لا أستطيع تأكيد حل هذه المشكلة تلقائياً حالياً. أرسل تفاصيل إضافية، أو اضغط «التواصل مع الموظف» لتحويل المحادثة إلى فريق الدعم مع الاحتفاظ بكل الرسائل.'
+                    db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role='bot', content=bot_reply))
+                else:
+                    notify_admins('رسالة جديدة بانتظار الموظف', f'أرسل {user.username} رسالة في المحادثة #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
             else:
                 ticket.status = 'تم الرد'
                 send_user_notification(ticket.user_id, 'تم الرد من الدعم', 'قام فريق YNOVA STORE بالرد على محادثتك.', url_for('support_ticket', ticket_id=ticket.id))
@@ -3575,6 +3618,53 @@ def add_employee():
         db.session.commit()
         flash('تم إنشاء حساب الموظف. صلاحياته محصورة بالدعم والطلبات وطلبات التاجر والتوثيق.', 'success')
     return redirect(url_for('admin'))
+
+@app.route('/admin/add_balance_sender', methods=['POST'])
+@admin_required
+def add_balance_sender():
+    username = (request.form.get('username') or '').strip()[:80]
+    password = request.form.get('password') or ''
+    full_name = (request.form.get('full_name') or '').strip()[:120]
+    if not username or len(password) < 8:
+        flash('أدخل اسم مستخدم وكلمة مرور من 8 أحرف على الأقل.', 'error')
+    elif User.query.filter_by(username=username).first():
+        flash('اسم المستخدم مستخدم مسبقاً.', 'error')
+    else:
+        staff = User(username=username, full_name=full_name or 'مدير إرسال الرصيد', role='balance_sender', balance_usd=0)
+        staff.set_password(password)
+        db.session.add(staff)
+        db.session.commit()
+        flash('تم إنشاء حساب مدير إرسال الرصيد بصلاحية إرسال الرصيد فقط.', 'success')
+    return redirect(url_for('admin'))
+
+
+@app.route('/balance-sender')
+@balance_sender_required
+def balance_sender_dashboard():
+    return render_template('page_balance_sender.html')
+
+
+@app.route('/balance-sender/send', methods=['POST'])
+@balance_sender_required
+def balance_sender_send():
+    sender = current_user()
+    user_id = request.form.get('user_id', type=int)
+    amount = request.form.get('amount', type=float)
+    if not user_id or amount is None or not math.isfinite(amount) or amount <= 0 or amount > 100000:
+        flash('تحقق من ID العميل والمبلغ (أكبر من صفر وبحد أقصى 100000 دولار).', 'error')
+        return redirect(url_for('balance_sender_dashboard'))
+    customer = db.session.get(User, user_id)
+    if not customer or customer.is_banned:
+        flash('لم يتم العثور على حساب عميل صالح بهذا ID.', 'error')
+        return redirect(url_for('balance_sender_dashboard'))
+    amount = round(amount, 2)
+    customer.balance_usd = round((customer.balance_usd or 0) + amount, 2)
+    db.session.add(WalletTransaction(user_id=customer.id, admin_id=sender.id, transaction_type='deposit', amount=amount, reason='إضافة رصيد بواسطة مدير إرسال الرصيد'))
+    send_user_notification(customer.id, 'تمت إضافة رصيد إلى محفظتك', f'تمت إضافة ${format_money(amount)} إلى رصيدك بواسطة فريق YNOVA STORE.', url_for('profile'))
+    db.session.commit()
+    flash(f'تم إرسال ${format_money(amount)} إلى الحساب #{customer.id} بنجاح.', 'success')
+    return redirect(url_for('balance_sender_dashboard'))
+
 
 @app.route('/admin/add_merchant', methods=['POST'])
 @admin_required

@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
+    <script>document.documentElement.classList.add("ynova-preload");</script>
+    <style>html.ynova-preload body{visibility:hidden}html{background:#080C13} :root{--yn-bg:#080C13;--yn-blue:#238BFA;--yn-muted:#AAB8CC;--yn-panel:#101827;--yn-panel-2:#172338;--yn-border:#263A57}</style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     {% set seo_home = request.endpoint == 'index' %}
     <title>{% block title %}YNOVA STORE | ينوفا ستور{% endblock %}</title>
@@ -84,7 +86,7 @@
     
 
 /* YNOVA STORE: realistic royal-blue theme (solid colors, restrained shadows) */
-:root{--yn-blue:#2457d6;--yn-blue-hover:#1d4ed8;--yn-blue-soft:#93c5fd;--yn-bg:#0b1220;--yn-panel:#111c2e;--yn-panel-2:#16243a;--yn-border:#263b60;--yn-text:#e8eef8;--yn-muted:#a8b6cc}
+:root{--yn-blue:#238BFA;--yn-blue-hover:#1476E5;--yn-blue-soft:#AAB8CC;--yn-bg:#080C13;--yn-panel:#111c2e;--yn-panel-2:#16243a;--yn-border:#263b60;--yn-text:#e8eef8;--yn-muted:#a8b6cc}
 html{color-scheme:dark}
 body{background-color:var(--yn-bg)!important;color:var(--yn-text)}
 /* Replace cyan/purple accent utilities with a consistent royal blue */
@@ -769,6 +771,9 @@ body.light-theme .currency-switcher option{background:#fff;color:#17243a}
 })();
 </script>
 
+    <script id="ynova-preload-release">
+      (function(){function show(){document.documentElement.classList.remove("ynova-preload");} if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",show,{once:true});}else{show();}})();
+    </script>
     <script>
         function applyTheme(theme) {
             const isLight = theme === 'light';
@@ -1244,6 +1249,10 @@ a,button,[role="button"],input,select,textarea,
   }
 }
 
+/* YNOVA responsive card contract */
+@media(max-width:639px){main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),main :is(.grid,[style*="display:grid"]):has(> .product-panel){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important}}
+@media(min-width:640px) and (max-width:1023px){main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),main :is(.grid,[style*="display:grid"]):has(> .product-panel){gap:16px!important}}
+@media(min-width:1024px){main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),main :is(.grid,[style*="display:grid"]):has(> .product-panel){gap:20px!important}}
 </style>
 </body>
 </html>

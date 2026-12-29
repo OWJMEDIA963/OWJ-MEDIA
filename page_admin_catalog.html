@@ -140,7 +140,7 @@
   </section>
   <section id="ai-assistant-center" class="rounded-2xl border border-violet-400/30 bg-gray-900 p-4 space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <div><h2 class="text-sm font-black text-violet-300">🤖 إعدادات المساعد الذكي NOVA</h2><p class="mt-1 text-[11px] leading-5 text-gray-400">اربط Gemini أو ChatGPT أو أي مزوّد يدعم واجهة OpenAI Chat Completions. المفتاح يُحفظ مشفّراً على الخادم ولا يُرسل للمتصفح.</p></div>
+      <div><h2 class="text-sm font-black text-violet-300">🤖 إعدادات المساعد الذكي NOVA</h2><a href="/admin/ai-assistant" class="inline-block rounded-lg bg-blue-600 px-3 py-2 text-xs font-black text-white">فتح صفحة إعدادات Gemini</a><p class="mt-1 text-[11px] leading-5 text-gray-400">اربط Gemini أو ChatGPT أو أي مزوّد يدعم واجهة OpenAI Chat Completions. المفتاح يُحفظ مشفّراً على الخادم ولا يُرسل للمتصفح.</p></div>
       <span class="rounded-full px-3 py-1 text-[10px] font-bold {% if ai_config and ai_config.is_enabled and ai_config.encrypted_api_key %}bg-emerald-900 text-emerald-300{% else %}bg-gray-800 text-gray-300{% endif %}">{% if ai_config and ai_config.is_enabled and ai_config.encrypted_api_key %}● المساعد متصل بالإعدادات{% else %}○ المساعد المحلي يعمل{% endif %}</span>
     </div>
     <form method="post" action="/admin/ai-assistant/save" class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-gray-800 bg-gray-950 p-3">

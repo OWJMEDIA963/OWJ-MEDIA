@@ -1,0 +1,9 @@
+{% extends "page_base.html" %}{% block title %}مدير إرسال الرصيد | YNOVA STORE{% endblock %}{% block content %}
+<div class="mx-auto max-w-xl space-y-4 px-4 py-8 pb-28" dir="rtl">
+ <header class="rounded-3xl border border-blue-500/30 bg-slate-900 p-5"><p class="text-xs font-bold text-blue-300">YNOVA STORE</p><h1 class="mt-1 text-2xl font-black text-white">إرسال رصيد للعميل</h1><p class="mt-2 text-xs leading-6 text-slate-400">أدخل رقم ID العميل والمبلغ بالدولار. هذه هي الصلاحية الوحيدة المتاحة لهذا الحساب.</p></header>
+ <form method="post" action="/balance-sender/send" class="space-y-3 rounded-3xl border border-slate-700 bg-slate-900 p-5" onsubmit="return confirm('تأكيد إضافة المبلغ إلى محفظة العميل؟')">
+  <label class="block text-xs font-bold text-slate-300">ID العميل<input type="number" name="user_id" min="1" step="1" required inputmode="numeric" placeholder="مثال: 125" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 p-4 text-base text-white"></label>
+  <label class="block text-xs font-bold text-slate-300">المبلغ بالدولار<input type="number" name="amount" min="0.01" max="100000" step="0.01" required inputmode="decimal" placeholder="0.00" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 p-4 text-base text-white" dir="ltr"></label>
+  <button class="w-full rounded-xl bg-blue-600 p-4 text-sm font-black text-white">تأكيد إرسال الرصيد</button>
+ </form><a href="/logout" class="block rounded-xl border border-slate-700 p-3 text-center text-xs font-bold text-slate-300">تسجيل الخروج</a>
+</div>{% endblock %}

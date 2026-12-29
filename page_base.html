@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <script>document.documentElement.classList.add("ynova-preload");</script>
-    <style>html.ynova-preload body{visibility:hidden}html{background:#080C13} :root{--yn-bg:#080C13;--yn-blue:#238BFA;--yn-muted:#AAB8CC;--yn-panel:#101827;--yn-panel-2:#172338;--yn-border:#263A57}</style>
+    <style>html.ynova-preload body{visibility:hidden!important}html,body{background:#080C13} :root{--yn-bg:#080C13;--yn-blue:#238BFA;--yn-muted:#AAB8CC;--yn-panel:#101827;--yn-panel-2:#172338;--yn-border:#263A57}</style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     {% set seo_home = request.endpoint == 'index' %}
     <title>{% block title %}YNOVA STORE | ينوفا ستور{% endblock %}</title>
@@ -772,7 +772,7 @@ body.light-theme .currency-switcher option{background:#fff;color:#17243a}
 </script>
 
     <script id="ynova-preload-release">
-      (function(){function show(){document.documentElement.classList.remove("ynova-preload");} if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",show,{once:true});}else{show();}})();
+      (function(){var root=document.documentElement,released=false;function show(){if(released)return;released=true;root.classList.remove('ynova-preload');}if(document.readyState==='complete'){show();}else{window.addEventListener('load',show,{once:true});window.addEventListener('pageshow',show,{once:true});}window.setTimeout(show,3500);})();
     </script>
     <script>
         function applyTheme(theme) {

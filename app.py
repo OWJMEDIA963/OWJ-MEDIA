@@ -846,6 +846,8 @@ def login_required(fn):
         if user.is_banned:
             session.clear()
             return redirect(url_for('banned_account', user_id=user.id))
+        if user.role == 'balance_sender' and request.endpoint not in ('balance_sender_dashboard', 'balance_sender_send', 'logout'):
+            return redirect(url_for('balance_sender_dashboard'))
         return fn(*args, **kwargs)
     return wrapped
 
@@ -861,7 +863,7 @@ def balance_sender_required(fn):
     @wraps(fn)
     def wrapped(*args, **kwargs):
         user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
-        if not user or user.role != 'balance_sender':
+        if not user or user.role != 'balance_sender' or user.is_banned:
             abort(403)
         return fn(*args, **kwargs)
     return wrapped
@@ -1348,14 +1350,17 @@ def login():
         if user and user.check_password(request.form.get('password','')):
             if user.is_banned:
                 return redirect(url_for('banned_account', user_id=user.id))
+            if user.role == 'balance_sender_disabled':
+                flash('تم إيقاف حساب مدير إرسال الرصيد. راجع إدارة الموقع.', 'error')
+                return redirect(url_for('login'))
             session.clear(); session.permanent = True; session['user_id'] = user.id
             flash('تم تسجيل الدخول بنجاح.', 'success')
+            if user.role == 'balance_sender':
+                return redirect(url_for('balance_sender_dashboard'))
             target = (request.form.get('next') or request.args.get('next') or '').strip()
             # Only allow local relative paths; prevent open redirects to external sites.
             if target.startswith('/') and not target.startswith('//') and not urlparse(target).netloc:
                 return redirect(target)
-            if user.role == 'balance_sender':
-                return redirect(url_for('balance_sender_dashboard'))
             return redirect(url_for('index'))
         flash('اسم المستخدم أو كلمة المرور غير صحيحة.', 'error')
     return render_template('page_login.html', next_url=request.args.get('next', ''))
@@ -3636,6 +3641,39 @@ def add_balance_sender():
         db.session.commit()
         flash('تم إنشاء حساب مدير إرسال الرصيد بصلاحية إرسال الرصيد فقط.', 'success')
     return redirect(url_for('admin'))
+
+
+@app.route('/admin/balance-senders')
+@admin_required
+def admin_balance_senders():
+    senders = User.query.filter(User.role.in_(['balance_sender', 'balance_sender_disabled'])).order_by(User.id.desc()).all()
+    return render_template('page_admin_balance_senders.html', senders=senders)
+
+@app.route('/admin/balance-senders/<int:sender_id>/toggle', methods=['POST'])
+@admin_required
+def admin_balance_sender_toggle(sender_id):
+    sender = User.query.get_or_404(sender_id)
+    if sender.role not in ('balance_sender', 'balance_sender_disabled'):
+        abort(404)
+    sender.role = 'balance_sender_disabled' if sender.role == 'balance_sender' else 'balance_sender'
+    db.session.commit()
+    flash('تم إيقاف حساب مدير الإرسال.' if sender.role == 'balance_sender_disabled' else 'تم تفعيل حساب مدير الإرسال.', 'success')
+    return redirect(url_for('admin_balance_senders'))
+
+@app.route('/admin/balance-senders/<int:sender_id>/password', methods=['POST'])
+@admin_required
+def admin_balance_sender_password(sender_id):
+    sender = User.query.get_or_404(sender_id)
+    if sender.role not in ('balance_sender', 'balance_sender_disabled'):
+        abort(404)
+    password = request.form.get('password') or ''
+    if len(password) < 8:
+        flash('كلمة المرور يجب أن تكون 8 أحرف على الأقل.', 'error')
+    else:
+        sender.set_password(password)
+        db.session.commit()
+        flash('تم تحديث كلمة مرور حساب مدير الإرسال.', 'success')
+    return redirect(url_for('admin_balance_senders'))
 
 
 @app.route('/balance-sender')

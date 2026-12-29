@@ -30,16 +30,7 @@ body.light-theme #adminCurrencySettings input{background:#fff!important;color:#1
       <input name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="كلمة المرور (8 أحرف+)" class="rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-white">
       <button class="sm:col-span-3 rounded-xl bg-blue-600 p-3 text-xs font-black text-white">إنشاء حساب محدود الصلاحيات</button>
     </form>
-  </section>
-  <section class="mb-5 rounded-2xl border border-blue-500/30 bg-slate-900 p-4 space-y-3">
-    <h2 class="text-sm font-black text-blue-300">إنشاء حساب مدير إرسال الرصيد</h2>
-    <p class="text-xs leading-6 text-slate-400">هذا الحساب يستطيع فقط إدخال ID العميل والمبلغ وإضافة الرصيد؛ لا يملك صلاحية لوحة الإدارة أو السحب أو تعديل المنتجات.</p>
-    <form method="post" action="/admin/add_balance_sender" class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-      <input name="full_name" maxlength="120" placeholder="اسم المدير" class="rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-white">
-      <input name="username" maxlength="80" required placeholder="اسم المستخدم" class="rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-white">
-      <input name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="كلمة المرور (8 أحرف+)" class="rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-white">
-      <button class="sm:col-span-3 rounded-xl bg-blue-600 p-3 text-xs font-black text-white">إنشاء حساب محدود الصلاحيات</button>
-    </form>
+    <a href="/admin/balance-senders" class="flex items-center justify-center gap-2 rounded-xl border border-blue-400/40 bg-blue-500/10 p-3 text-xs font-black text-blue-200">⚙️ إدارة حسابات مديري إرسال الرصيد</a>
   </section>
   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
     <a href="/admin/catalog/manage" class="admin-action"><span>🔌</span><b>مزودو API وإضافة المنتجات</b><i>←</i></a>

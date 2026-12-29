@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from urllib.parse import urlparse
 from functools import wraps
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort, send_file
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
@@ -317,6 +317,12 @@ class MerchantApplication(db.Model):
     status=db.Column(db.String(20),default='pending')
     weekly_bonus=db.Column(db.Float,default=0.0)
     last_bonus_at=db.Column(db.DateTime,default=None)
+    national_id_encrypted=db.Column(db.Text,default='')
+    document_path=db.Column(db.String(500),default='')
+    document_mime=db.Column(db.String(80),default='')
+    verification_status=db.Column(db.String(30),default='not_checked')
+    verification_result=db.Column(db.Text,default='')
+    verified_at=db.Column(db.DateTime,default=None)
     created_at=db.Column(db.DateTime,default=datetime.utcnow)
     user=db.relationship('User')
 
@@ -455,6 +461,8 @@ class Order(db.Model):
     total_price = db.Column(db.Float, default=0.0)
     status = db.Column(db.String(40), default='قيد المراجعة')
     provider_order_id = db.Column(db.String(120), default='', index=True)
+    # SamaCard idempotency/reference UUID, stored separately from provider's returned order_id.
+    provider_order_uuid = db.Column(db.String(36), default='', index=True)
     # Additive order controls: prevent API polling from undoing admin decisions and make refunds idempotent.
     admin_status_override = db.Column(db.Boolean, default=False, nullable=False)
     refunded = db.Column(db.Boolean, default=False, nullable=False)
@@ -617,13 +625,6 @@ def get_site_setting(key, default=''):
         return default
 
 
-class AIUsageEvent(db.Model):
-    __tablename__ = 'ai_usage_event'
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
-
-
 class AIAssistantConfig(db.Model):
     __tablename__ = 'ai_assistant_config'
     id = db.Column(db.Integer, primary_key=True)
@@ -632,6 +633,15 @@ class AIAssistantConfig(db.Model):
     model = db.Column(db.String(160), nullable=False, default='gpt-4o-mini')
     encrypted_api_key = db.Column(db.Text, nullable=False, default='')
     instructions = db.Column(db.Text, nullable=False, default='')
+    is_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class MerchantVerificationConfig(db.Model):
+    __tablename__ = 'merchant_verification_config'
+    id = db.Column(db.Integer, primary_key=True)
+    encrypted_api_key = db.Column(db.Text, nullable=False, default='')
+    model = db.Column(db.String(120), nullable=False, default='gemini-2.5-flash')
     is_enabled = db.Column(db.Boolean, nullable=False, default=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -856,16 +866,6 @@ def admin_required(fn):
         if not user or user.role != 'admin': abort(403)
         return fn(*args, **kwargs)
     return wrapped
-
-def balance_sender_required(fn):
-    @wraps(fn)
-    def wrapped(*args, **kwargs):
-        user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
-        if not user or user.role != 'balance_sender':
-            abort(403)
-        return fn(*args, **kwargs)
-    return wrapped
-
 
 def employee_required(fn):
     @wraps(fn)
@@ -1354,8 +1354,6 @@ def login():
             # Only allow local relative paths; prevent open redirects to external sites.
             if target.startswith('/') and not target.startswith('//') and not urlparse(target).netloc:
                 return redirect(target)
-            if user.role == 'balance_sender':
-                return redirect(url_for('balance_sender_dashboard'))
             return redirect(url_for('index'))
         flash('اسم المستخدم أو كلمة المرور غير صحيحة.', 'error')
     return render_template('page_login.html', next_url=request.args.get('next', ''))
@@ -1504,44 +1502,146 @@ def profile():
         api_key=decrypt_store_secret(ApiApplication.query.filter_by(user_id=user.id,status='approved').order_by(ApiApplication.id.desc()).first().encrypted_key) if ApiApplication.query.filter_by(user_id=user.id,status='approved').order_by(ApiApplication.id.desc()).first() else '')
 
 
+def get_merchant_verification_config():
+    return MerchantVerificationConfig.query.order_by(MerchantVerificationConfig.id.asc()).first()
+
+
+def verify_merchant_document_with_gemini(image_bytes, mime_type, entered_name, entered_national_id, document_type):
+    config = get_merchant_verification_config()
+    if not config or not config.is_enabled or not config.encrypted_api_key:
+        raise ValueError('التحقق الذكي غير مفعّل حالياً. يرجى المحاولة لاحقاً.')
+    api_key = reveal_api_key(config.encrypted_api_key)
+    model = (config.model or 'gemini-2.5-flash').strip()
+    endpoint = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+    prompt = '''افحص الوثيقة السورية المرفقة وفق نوعها المحدد من المستخدم، لمطابقة البيانات الظاهرة فقط. الأنواع المحتملة: هوية قديمة، هوية تالفة، إخراج قيد. ميّز بين هذه الأنواع ولا تصنف الوثيقة من شكلها وحده إذا لم تكن واضحة. استخرج الاسم الكامل والرقم الوطني فقط إذا كانا مقروءين بوضوح، ولا تخمّن أو تستنتج أرقاماً ناقصة. في الهوية التالفة افحص مواضع النص الظاهرة بعناية، وقد يظهر الرقم الوطني في الجزء السفلي من الوثيقة؛ لا تفترض موضعاً ثابتاً ولا تقبل رقماً غير مقروء. في إخراج القيد ابحث عن الرقم الوطني ضمن بيانات صاحب القيد. حدّد إن كانت تبدو وثيقة سورية من النوع المختار، لكن لا تدّعِ التحقق من قاعدة بيانات حكومية أو أصالة الوثيقة. قارن الاسم والرقم المستخرجين بالقيم المدخلة حرفياً/رقمياً. أعد JSON فقط بالمفاتيح: document_type, appears_syrian_official_document (boolean), extracted_full_name, extracted_national_id, name_match (boolean), national_id_match (boolean), confidence (number 0..1), readable (boolean), notes. إذا كان أي حقل غير مقروء اجعل readable=false والمطابقة false. لا تقبل المطابقة التقريبية للاسم أو الرقم.'''
+    user_payload = prompt + '\nنوع الوثيقة الذي اختاره المستخدم: ' + document_type + '\nالاسم المدخل: ' + entered_name + '\nالرقم الوطني المدخل: ' + entered_national_id
+    response = requests.post(endpoint, params={'key': api_key}, json={
+        'contents': [{'role':'user','parts':[{'text':user_payload},{'inlineData':{'mimeType':mime_type,'data':base64.b64encode(image_bytes).decode('ascii')}}]}],
+        'generationConfig': {'temperature':0, 'responseMimeType':'application/json', 'maxOutputTokens':700}
+    }, timeout=(10,45))
+    try: payload=response.json()
+    except ValueError: payload={}
+    if not response.ok:
+        err=(payload.get('error') or {}).get('message','تعذر الاتصال بخدمة Gemini') if isinstance(payload,dict) else 'تعذر الاتصال بخدمة Gemini'
+        raise ValueError(f'فشل فحص Gemini ({response.status_code}): {str(err)[:220]}')
+    parts=((((payload.get('candidates') or [{}])[0].get('content') or {}).get('parts')) or [])
+    raw='\n'.join(x.get('text','') for x in parts if isinstance(x,dict)).strip()
+    raw=re.sub(r'^```(?:json)?\s*|\s*```$', '', raw, flags=re.I)
+    try: result=json.loads(raw)
+    except Exception: raise ValueError('لم نستطع قراءة نتيجة التحقق. أعد رفع صورة أوضح.')
+    return result
+
+
 @app.route('/profile/merchant-request',methods=['POST'])
 @login_required
 def merchant_request():
-    user = current_user()
-    if user.is_trusted_merchant or user.role == 'merchant':
-        flash('حسابك تاجر بالفعل.', 'info')
-        return redirect(url_for('profile'))
-    real_name = ' '.join(request.form.get('real_name', '').split())
-    social_url = request.form.get('social_url', '').strip()
-    contact_phone = request.form.get('contact_phone', '').strip()
-    parsed = urlparse(social_url if social_url.startswith(('https://', 'http://')) else '')
-    host = (parsed.hostname or '').lower().removeprefix('www.')
-    allowed_hosts = ('facebook.com', 'fb.com', 'instagram.com', 'wa.me', 'whatsapp.com', 'whatsapp.net')
-    valid_social = parsed.scheme == 'https' and any(host == domain or host.endswith('.' + domain) for domain in allowed_hosts)
-    phone_digits = re.sub(r'\D', '', contact_phone)
-    if len(real_name.split()) < 3 or len(real_name) > 180:
-        flash('أدخل اسمك الحقيقي الثلاثي.', 'error')
-    elif not valid_social or len(social_url) > 500:
-        flash('أدخل رابطاً صحيحاً لفيسبوك أو إنستغرام أو واتساب يبدأ بـ https://.', 'error')
-    elif len(phone_digits) < 8 or len(phone_digits) > 15:
-        flash('أدخل رقم هاتف صحيحاً للتواصل.', 'error')
+    user=current_user()
+    if user.is_trusted_merchant or user.role=='merchant':
+        flash('حسابك تاجر بالفعل.','info'); return redirect(url_for('profile'))
+    real_name=' '.join(request.form.get('real_name','').split())
+    national_id=re.sub(r'\s+','',request.form.get('national_id','')).translate(str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹','01234567890123456789'))
+    document_type=(request.form.get('document_type') or '').strip()
+    allowed_document_types={'old_id':'هوية قديمة','damaged_id':'هوية تالفة','civil_extract':'إخراج قيد'}
+    if document_type not in allowed_document_types:
+        flash('اختر نوع الوثيقة قبل المتابعة.','error'); return redirect(url_for('profile'))
+    document=request.files.get('identity_document')
+    if len(real_name.split()) < 2 or len(real_name)>180:
+        flash('أدخل الاسم كما يظهر تماماً على الوثيقة.','error'); return redirect(url_for('profile'))
+    if not national_id or len(national_id)<6 or len(national_id)>24 or not national_id.isdigit():
+        flash('أدخل الرقم الوطني بالأرقام فقط وتأكد من صحته.','error'); return redirect(url_for('profile'))
+    if not document or not document.filename:
+        flash('ارفع صورة واضحة للهوية أو الوثيقة السورية الرسمية.','error'); return redirect(url_for('profile'))
+    raw=document.read(); mime=(document.mimetype or '').lower()
+    allowed={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}
+    if mime not in allowed or len(raw)>8*1024*1024 or len(raw)<1000:
+        flash('ارفع صورة JPG أو PNG أو WebP بحجم لا يتجاوز 8 ميغابايت.','error'); return redirect(url_for('profile'))
+    try:
+        Image.open(io.BytesIO(raw)).verify()
+        result=verify_merchant_document_with_gemini(raw,mime,real_name,national_id,allowed_document_types[document_type])
+    except Exception as exc:
+        flash('تعذر إتمام التحقق: '+str(exc)[:260],'error'); return redirect(url_for('profile'))
+    def _clean_name(value):
+        return ' '.join(str(value or '').split()).casefold()
+    def _clean_number(value):
+        return re.sub(r'\D','',str(value or '')).translate(str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹','01234567890123456789'))
+    exact_name_match = _clean_name(result.get('extracted_full_name')) == _clean_name(real_name)
+    exact_number_match = _clean_number(result.get('extracted_national_id')) == _clean_number(national_id)
+    matched=bool(result.get('readable') and result.get('appears_syrian_official_document') and result.get('name_match') and result.get('national_id_match') and exact_name_match and exact_number_match)
+    try: confidence=float(result.get('confidence',0) or 0)
+    except (TypeError,ValueError): confidence=0
+    matched=matched and confidence>=0.92
+    private_dir=os.path.join(app.instance_path,'private_merchant_documents'); os.makedirs(private_dir,exist_ok=True)
+    filename=f'merchant_{user.id}_{uuid.uuid4().hex}.{allowed[mime]}'
+    with open(os.path.join(private_dir,filename),'wb') as f: f.write(raw)
+    req=MerchantApplication(user_id=user.id,real_name=real_name,details='طلب تاجر موثق بمطابقة Gemini · نوع الوثيقة: '+allowed_document_types[document_type],
+        status='approved' if matched else 'pending',national_id_encrypted=protect_api_key(national_id),document_path=filename,document_mime=mime,
+        verification_status='matched' if matched else 'needs_review',
+        verification_result=json.dumps({k:result.get(k) for k in ('document_type','appears_syrian_official_document','extracted_full_name','name_match','national_id_match','confidence','readable','notes')},ensure_ascii=False)[:4000],
+        verified_at=datetime.utcnow() if matched else None)
+    db.session.add(req)
+    if matched and user.role!='admin':
+        user.full_name=real_name; user.role='merchant'; user.is_trusted_merchant=True
+    db.session.commit()
+    if matched:
+        send_user_notification(user.id,'تم تفعيل حساب التاجر','تمت مطابقة الاسم والرقم الوطني مع البيانات المقروءة من الوثيقة بواسطة Gemini، وتم تفعيل حساب التاجر تلقائياً. هذا فحص بصري وليس تحققاً من السجلات الحكومية.',url_for('profile'))
+        flash('تمت مطابقة البيانات وتفعيل حساب التاجر تلقائياً.','success')
     else:
-        req = MerchantApplication(user_id=user.id, real_name=real_name, social_url=social_url,
-                                  contact_phone=contact_phone, details='طلب تاجر عبر النموذج الجديد',
-                                  status='approved', weekly_bonus=0.0, last_bonus_at=datetime.utcnow())
-        # Never let a merchant application downgrade an administrator account.
-        # Admins may submit/test the form, but their role and account flags stay intact.
-        if user.role != 'admin':
-            user.full_name = real_name
-            user.phone = contact_phone
-            user.role = 'merchant'
-            user.is_trusted_merchant = True
-        db.session.add(req)
-        db.session.commit()
-        send_user_notification(user.id, 'تم تفعيل حساب التاجر', 'تم قبول طلبك تلقائياً بعد التحقق من اكتمال البيانات وصيغة رابط التواصل ورقم الهاتف.', url_for('profile'))
-        db.session.commit()
-        flash('تم استلام بياناتك وتفعيل حساب التاجر تلقائياً.', 'success')
-    return redirect(url_for('profile'))
+        send_user_notification(user.id,'طلب التاجر يحتاج مراجعة','لم يتمكن الفحص الآلي من تأكيد تطابق جميع البيانات. طلبك بانتظار المراجعة أو إعادة رفع صورة أوضح.',url_for('profile'))
+        flash('لم تتطابق البيانات بشكل مؤكد؛ تم تحويل الطلب للمراجعة دون تفعيل التاجر.','warning')
+    db.session.commit(); return redirect(url_for('profile'))
+
+
+@app.route('/admin/merchant-verification/document/<int:req_id>')
+@admin_required
+def admin_merchant_document(req_id):
+    req=MerchantApplication.query.get_or_404(req_id)
+    if not req.document_path: abort(404)
+    path=os.path.join(app.instance_path,'private_merchant_documents',os.path.basename(req.document_path))
+    if not os.path.isfile(path): abort(404)
+    return send_file(path,mimetype=req.document_mime or 'application/octet-stream',as_attachment=False,download_name='merchant_identity_document')
+
+
+@app.route('/admin/merchant-verification/test',methods=['POST'])
+@admin_required
+def admin_merchant_verification_test():
+    config=get_merchant_verification_config()
+    if not config or not config.encrypted_api_key:
+        flash('لا يوجد مفتاح Gemini محفوظ. أدخل المفتاح واحفظه أولاً ثم اختبر الاتصال.','error')
+        return redirect(url_for('admin_requests_extra'))
+    try:
+        api_key=reveal_api_key(config.encrypted_api_key)
+        model=(config.model or 'gemini-2.5-flash').strip()
+        endpoint=f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+        response=requests.post(endpoint,params={'key':api_key},json={
+            'contents':[{'role':'user','parts':[{'text':'أجب بكلمة واحدة: متصل'}]}],
+            'generationConfig':{'temperature':0,'maxOutputTokens':12}
+        },timeout=(8,25))
+        try: payload=response.json()
+        except ValueError: payload={}
+        if not response.ok:
+            err=(payload.get('error') or {}).get('message','رفض Gemini الاتصال') if isinstance(payload,dict) else 'رفض Gemini الاتصال'
+            raise ValueError(f'HTTP {response.status_code}: {str(err)[:220]}')
+        parts=((((payload.get('candidates') or [{}])[0].get('content') or {}).get('parts')) or [])
+        answer=' '.join(x.get('text','') for x in parts if isinstance(x,dict)).strip()
+        if not answer: raise ValueError('وصل الرد من Gemini لكن لم يصل محتوى صالح.')
+        flash('✓ Gemini متصل ويعمل بنجاح · النموذج: '+model+' · الرد: '+answer[:60],'success')
+    except Exception as exc:
+        flash('✕ فشل اتصال Gemini: '+str(exc)[:260],'error')
+    return redirect(url_for('admin_requests_extra'))
+
+
+@app.route('/admin/merchant-verification/save',methods=['POST'])
+@admin_required
+def admin_merchant_verification_save():
+    config=get_merchant_verification_config()
+    if not config: config=MerchantVerificationConfig(); db.session.add(config)
+    new_key=(request.form.get('api_key') or '').strip()
+    if new_key: config.encrypted_api_key=protect_api_key(new_key)
+    if request.form.get('clear_api_key')=='1': config.encrypted_api_key=''; config.is_enabled=False
+    config.model=(request.form.get('model') or 'gemini-2.5-flash').strip()[:120]
+    config.is_enabled=bool(config.encrypted_api_key) and request.form.get('is_enabled')=='1'
+    db.session.commit(); flash('تم حفظ إعدادات التحقق من وثائق التجار.','success')
+    return redirect(url_for('admin_requests_extra'))
 
 @app.route('/profile/api-request',methods=['POST'])
 @login_required
@@ -1558,7 +1658,7 @@ def api_request():
 @app.route('/admin/requests-extra')
 @admin_required
 def admin_requests_extra():
-    return render_template('page_admin_requests_extra.html',merchant_requests=MerchantApplication.query.order_by(MerchantApplication.id.desc()).all(),api_requests=ApiApplication.query.order_by(ApiApplication.id.desc()).all())
+    return render_template('page_admin_requests_extra.html',merchant_requests=MerchantApplication.query.order_by(MerchantApplication.id.desc()).all(),api_requests=ApiApplication.query.order_by(ApiApplication.id.desc()).all(),merchant_verification_config=get_merchant_verification_config())
 
 @app.route('/admin/merchant-application/<int:req_id>',methods=['POST'])
 @admin_required
@@ -1662,7 +1762,7 @@ def public_api_create_order():
     link = str(data.get('link', '')).strip()
     if not link:
         return jsonify(success=False, error='missing_link', message='حقل link مطلوب.'), 400
-    if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'):
+    if service.service_type in ('manual', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'):
         quantity = 1
         total = float(service_price_for(user, service) or 0)
     else:
@@ -1684,7 +1784,8 @@ def public_api_create_order():
     if float(user.balance_usd or 0) + 1e-9 < total:
         return jsonify(success=False, error='insufficient_balance', balance=round(float(user.balance_usd or 0), 2), required=round(total, 4), currency='USD'), 402
     provider_order_id = ''
-    if service.service_type in ('smm', 'smm_fixed'):
+    provider_order_uuid = ''
+    if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input'):
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
             notify_admins('تنبيه: مزوّد API غير متاح', f'طلب API خارجي للخدمة {service.name} تعذّر لأن المزوّد غير مربوط أو متوقف. حساب API المستخدم #{user.id}.', url_for('admin_catalog_page'))
@@ -1692,8 +1793,12 @@ def public_api_create_order():
             return jsonify(success=False, error='provider_not_configured', message='الخدمة غير مربوطة بمزوّد بشكل صحيح.'), 409
         try:
             if provider.api_protocol == 'samacard':
-                result = samacard_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params',
-                    {'qty': int(quantity), 'playerId': link, 'order_uuid': str(uuid.uuid4())}, timeout=35)
+                sama_uuid = str(uuid.uuid4())
+                sama_params = {'qty': int(quantity), 'order_uuid': sama_uuid}
+                if link:
+                    sama_params['playerId'] = link
+                result = samacard_request(provider, 'GET', f'client/api/newOrder/{service.api_service_id}/params',
+                    params=sama_params, timeout=35)
                 body = result.get('data', result) if isinstance(result, dict) else {}
                 remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
                 if isinstance(body, dict) and str(body.get('status', '')).lower() in ('reject', 'failed', 'error'):
@@ -1734,7 +1839,7 @@ def public_api_create_order():
     user.balance_usd = float(user.balance_usd or 0) - total
     order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link,
                   quantity=quantity, total_price=total,
-                  status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'),
+                  status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input') else 'قيد المراجعة'),
                   provider_order_id=provider_order_id)
     db.session.add(order)
     try:
@@ -1761,8 +1866,8 @@ def public_api_orders():
         limit = 50
     orders = Order.query.filter_by(user_id=user.id).order_by(Order.id.desc()).limit(limit).all()
     active_provider_orders = (Order.query.join(Service, Order.service_id == Service.id)
-        .filter(Order.user_id == user.id, Order.provider_order_id != '',
-                Order.admin_status_override.is_(False), Service.service_type.in_(('smm', 'smm_fixed')),
+        .filter(Order.user_id == user.id, db.or_(Order.provider_order_id != '', Order.provider_order_uuid != ''),
+                Order.admin_status_override.is_(False), Service.service_type.in_(('smm', 'smm_fixed', 'smm_fixed_input')),
                 Order.status.notin_(('مكتمل', 'تم استرداد المبلغ', 'مرفوض')))
         .order_by(Order.id.desc()).limit(10).all())
     for order in active_provider_orders:
@@ -1842,11 +1947,11 @@ def refund_order_once(order, reason=''):
 
 def refresh_api_order_status(order):
     """Refresh provider-backed orders using the same SMM API used to create them."""
-    if order.admin_status_override or not order.provider_order_id or not order.service:
+    if order.admin_status_override or (not order.provider_order_id and not getattr(order, 'provider_order_uuid', '')) or not order.service:
         return
     if order.status in ('مكتمل', 'تم استرداد المبلغ', 'مرفوض'):
         return
-    if order.service.service_type not in ('smm', 'smm_fixed') or not order.service.api_provider_id:
+    if order.service.service_type not in ('smm', 'smm_fixed', 'smm_fixed_input') or not order.service.api_provider_id:
         return
     provider = SMMProvider.query.filter_by(id=order.service.api_provider_id, is_active=True).first()
     if not provider:
@@ -1864,7 +1969,9 @@ def refresh_api_order_status(order):
             if isinstance(payload, dict) and payload.get('delivery'):
                 order.delivery_details = str(payload.get('delivery'))[:10000]
         elif provider.api_protocol == 'samacard':
-            checked = samacard_request(provider, 'GET', 'client/api/check', params={'orders': json.dumps([str(order.provider_order_id)]), 'uuid': 1}, timeout=10)
+            # SamaCard documents uuid=1 as lookup by the original order_uuid, not provider order_id.
+            lookup_value = order.provider_order_uuid or str(order.provider_order_id)
+            checked = samacard_request(provider, 'GET', 'client/api/check', params={'orders': json.dumps([lookup_value]), 'uuid': 1}, timeout=12)
             rows = checked.get('data', checked) if isinstance(checked, dict) else checked
             payload = rows[0] if isinstance(rows, list) and rows else (rows if isinstance(rows, dict) else {})
         elif provider.api_protocol == 'alwan_store':
@@ -1956,7 +2063,7 @@ def preview_coupon(service_id):
         quantity = int(request.form.get('quantity') or service.min_quantity or 1)
     except (TypeError, ValueError):
         quantity = 0
-    if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'):
+    if service.service_type in ('manual', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'):
         public_total = float(service.price or 0)
         base_total = service_price_for(user, service) or 0
     else:
@@ -1999,7 +2106,7 @@ def preview_coupon(service_id):
         return jsonify({'valid': False, 'message': 'استخدمت هذا الكود مسبقاً في حسابك. يمكن استخدامه مرة واحدة فقط.'})
     merchant_price_row = (CouponServiceAccess.query.filter_by(coupon_id=coupon.id, service_id=service.id).first() if merchant_only else None)
     if merchant_price_row and merchant_price_row.final_price is not None:
-        if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'):
+        if service.service_type in ('manual', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'):
             final_total = max(0.0, float(merchant_price_row.final_price))
         else:
             final_total = max(0.0, float(merchant_price_row.final_price) * quantity / 1000.0)
@@ -2033,7 +2140,7 @@ def place_order(service_id):
         link = '\\n'.join(f'{label}: {value}' for label, value in submitted_fields)[:1000]
     else:
         link = request.form.get('link','').strip()
-    if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'): 
+    if service.service_type in ('manual', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'): 
         # منتجات السعر الثابت لا تتطلب كمية. يمكن تعطيل مدخلات العميل لمنتجات الأكواد والاشتراكات.
         quantity = 1
         if service.requires_customer_input and not link:
@@ -2095,7 +2202,7 @@ def place_order(service_id):
             merchant_price_row = (CouponServiceAccess.query.filter_by(coupon_id=candidate_coupon.id, service_id=service.id).first() if user.is_trusted_merchant else None)
             if merchant_price_row and merchant_price_row.final_price is not None:
                 target_total = float(merchant_price_row.final_price or 0)
-                if service.service_type not in ('manual', 'smm_fixed', 'digital_no_fields'):
+                if service.service_type not in ('manual', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'):
                     target_total = target_total * quantity / 1000.0
                 discount = max(0.0, total - target_total)
                 total = max(0.0, target_total)
@@ -2105,15 +2212,27 @@ def place_order(service_id):
     if user.balance_usd < total:
         flash('رصيدك غير كافٍ. يرجى شحن المحفظة أولاً.', 'error'); return redirect(url_for('deposit'))
     provider_order_id = ''
-    if service.service_type in ('smm', 'smm_fixed'):
-        if service.service_type == 'smm_fixed':
+    provider_order_uuid = ''
+    if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input'):
+        if service.service_type in ('smm_fixed', 'smm_fixed_input'):
             quantity = 1
         provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
         if not provider or not service.api_service_id:
-            notify_admins('تنبيه: مزوّد API غير متاح', f'تعذر تنفيذ طلب {service.name} للمستخدم {user.username} (#{user.id}) لأن مزوّد API غير مربوط أو متوقف. المنتج #{service.id}.', url_for('admin_catalog_page'))
+            reason = 'المزوّد غير مربوط أو متوقف أو لا يوجد رقم خدمة صالح.'
+            user.balance_usd -= total
+            order = Order(user_id=user.id, service_id=service.id, service_name=service.name,
+                link=link, quantity=quantity, total_price=total, status='تنفيذ يدوي عاجل',
+                provider_order_id='', status_note='تحويل تلقائي لليدوي: ' + reason)
+            db.session.add(order); db.session.flush()
+            if applied_coupon:
+                applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
+                db.session.add(CouponUse(coupon_id=applied_coupon.id, user_id=user.id, order_id=order.id, discount=discount))
+            notify_admins(f'🚨 تنفيذ يدوي عاجل - الطلب #{order.id}',
+                f'**هذا الطلب وصلني لازم حوّله يدوي وبسرعة**\nرقم الطلب: #{order.id}\nالعميل: {user.username} (ID: {user.id})\nالمنتج: {service.name}\nالبيانات: {link}\nالقيمة: ${format_money(total)}\nالسبب: {reason}',
+                url_for('admin_orders_page'))
             db.session.commit()
-            flash('هذه الخدمة التلقائية غير مربوطة بمزوّد API بشكل صحيح. تم تنبيه الإدارة.', 'error')
-            return redirect(url_for('product_page', service_id=service.id))
+            flash('تعذر التنفيذ التلقائي، تم تحويل طلبك للإدارة للتنفيذ اليدوي.', 'success')
+            return redirect(url_for('my_orders'))
         try:
             # SMM providers commonly expect application/x-www-form-urlencoded.
             # requests encodes the data dict accordingly; do not send JSON and form data together.
@@ -2166,11 +2285,14 @@ def place_order(service_id):
                 if not remote_id:
                     raise ValueError('GH Store لم يرجع رقم الطلب.')
             elif provider.api_protocol == 'samacard':
-                sama_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
-                if link:
-                    sama_payload['playerId'] = link
-                api_result = samacard_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params',
-                    sama_payload, timeout=40)
+                provider_order_uuid = str(uuid.uuid4())
+                sama_meta = samacard_product_metadata(provider, service.api_service_id)
+                allowed_quantities = samacard_allowed_quantities(sama_meta)
+                if allowed_quantities and int(quantity) not in allowed_quantities:
+                    raise ValueError('الكمية غير مسموحة لهذا المنتج لدى SamaCard. الكميات المتاحة: ' + ', '.join(map(str, allowed_quantities[:30])))
+                sama_payload = samacard_order_parameters(provider, service, link, quantity, provider_order_uuid)
+                api_result = samacard_request(provider, 'GET', f'client/api/newOrder/{service.api_service_id}/params',
+                    params=sama_payload, timeout=40)
                 body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
                 remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
                 if isinstance(body, dict) and str(body.get('status', '')).lower() in ('reject', 'failed', 'error'):
@@ -2204,27 +2326,105 @@ def place_order(service_id):
             if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
             provider_order_id = str(remote_id)
         except Exception as exc:
-            app.logger.warning('SMM provider order failed: %s', exc)
             provider_label = provider.name if provider else f'المزوّد #{service.api_provider_id or "غير محدد"}'
-            notify_admins('فشل شحن عبر مزوّد API', f'فشل تنفيذ طلب المنتج «{service.name}» للمستخدم {user.username} (#{user.id}). المزوّد: {provider_label}. السبب التقني: {str(exc)[:280]}. لم يتم خصم رصيد الزبون.', url_for('admin_orders_page'))
-            db.session.commit()
-            flash('الخدمة غير متاحة حالياً، تم تنبيه الإدارة ولم يتم خصم رصيدك.', 'error')
-            return redirect(url_for('product_page', service_id=service.id))
+            reason = str(exc)[:280]
+            # Keep SamaCard's actual HTTP response for diagnosis. A generic requests
+            # HTTPError only says "500 Server Error" and hides the provider's message.
+            if provider and provider.api_protocol == 'samacard':
+                failed_response = getattr(exc, 'response', None)
+                if failed_response is not None:
+                    raw_provider_body = (getattr(failed_response, 'text', '') or '')[:1800]
+                    app.logger.error(
+                        'SamaCard newOrder HTTP failure: status=%s url=%s order_uuid=%s response_body=%r',
+                        getattr(failed_response, 'status_code', 'unknown'),
+                        getattr(failed_response, 'url', 'unknown'),
+                        provider_order_uuid or 'not-created', raw_provider_body)
+                    reason = (f'HTTP {getattr(failed_response, "status_code", "?")}: ' +
+                              (raw_provider_body.strip() or str(exc)))[:900]
+                else:
+                    app.logger.error('SamaCard newOrder client/parsing failure: order_uuid=%s error=%r',
+                                     provider_order_uuid or 'not-created', str(exc)[:900])
+            app.logger.warning('SMM provider order failed; queueing manual fulfillment: %s', reason[:900])
+            # A documented business rejection (notably code 107) is definitive:
+            # do not debit the customer and do not create a misleading pending/manual order.
+            if provider and provider.api_protocol == 'samacard' and 'code=107' in reason:
+                if 'once_per_account' in reason:
+                    message = 'هذا المنتج لدى سما كارد مسموح مرة واحدة لكل حساب لعبة أو أن مستوى الحساب لا يسمح به. لم يتم خصم رصيدك.'
+                elif 'code_invalid' in reason:
+                    message = 'كود الدفع المرسل غير صالح لدى سما كارد. لم يتم خصم رصيدك.'
+                elif 'code_used' in reason:
+                    message = 'كود الدفع مستخدم مسبقاً لدى سما كارد. لم يتم خصم رصيدك.'
+                else:
+                    message = 'سما كارد رفض بيانات الحساب أو مدخلات الطلب (107). لم يتم خصم رصيدك. تحقق من Player ID والحقول المطلوبة وشروط المنتج.'
+                flash(message, 'error')
+                return redirect(url_for('my_orders'))
+            # A timeout/unknown 5xx is ambiguous: verify by the exact UUID before retry/manual handling.
+            if provider and provider.api_protocol == 'samacard' and provider_order_uuid:
+                try:
+                    found = samacard_find_order_by_uuid(provider, provider_order_uuid)
+                except Exception as check_exc:
+                    found = None
+                    app.logger.warning('SamaCard UUID verification pending for order_uuid=%s: %s', provider_order_uuid, check_exc)
+                if found:
+                    remote_id = found.get('order_id') or found.get('id') or found.get('order')
+                    if remote_id not in (None, ''):
+                        provider_order_id = str(remote_id)
+                        api_result = {'data': found}
+                    else:
+                        # A matching UUID is evidence the order exists, even if no numeric ID is returned.
+                        provider_order_id = 'uuid:' + provider_order_uuid
+                        api_result = {'data': found}
+                else:
+                    user.balance_usd -= total
+                    order = Order(user_id=user.id, service_id=service.id, service_name=service.name,
+                        link=link, quantity=quantity, total_price=total, status='قيد التحقق من سما كارد',
+                        provider_order_id='', provider_order_uuid=provider_order_uuid,
+                        status_note='لم تصل استجابة إنشاء الطلب بوضوح؛ يجري التحقق من SamaCard باستخدام order_uuid قبل أي إعادة إرسال.')
+                    db.session.add(order); db.session.flush()
+                    if applied_coupon:
+                        applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
+                        db.session.add(CouponUse(coupon_id=applied_coupon.id, user_id=user.id, order_id=order.id, discount=discount))
+                    notify_admins(f'طلب سما كارد قيد التحقق #{order.id}',
+                        f'الطلب #{order.id} لم يتلقَّ استجابة حاسمة من SamaCard.\n'
+                        f'UUID: {provider_order_uuid}\n'
+                        f'الخدمة: {service.name} | Service ID: {service.api_service_id}\n'
+                        f'الكمية: {quantity}\n'
+                        f'تشخيص رد المزود: {reason[:900]}\n'
+                        'لا تعِد الشحن قبل مراجعة حالة UUID لدى المزود.',
+                        url_for('admin_orders_page'))
+                    db.session.commit()
+                    flash('طلبك قيد التحقق لدى مزوّد الخدمة. لا تعِد إرساله الآن لتجنب تكرار الشحن.', 'success')
+                    return redirect(url_for('my_orders'))
+            if not provider_order_id:
+                user.balance_usd -= total
+                order = Order(user_id=user.id, service_id=service.id, service_name=service.name,
+                    link=link, quantity=quantity, total_price=total, status='تنفيذ يدوي عاجل',
+                    provider_order_id='', status_note=f'تحويل تلقائي لليدوي بعد فشل API ({provider_label}): {reason}')
+                db.session.add(order); db.session.flush()
+                if applied_coupon:
+                    applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
+                    db.session.add(CouponUse(coupon_id=applied_coupon.id, user_id=user.id, order_id=order.id, discount=discount))
+                notify_admins(f'🚨🚨 طلب يحتاج تنفيذ يدوي فوراً #{order.id}',
+                    f'**هذا الطلب وصلني، لازم حوّله يدوي وبسرعة.**\nرقم الطلب: #{order.id}\nالعميل: {user.username} (ID: {user.id})\nالمنتج: {service.name}\nبيانات الشحن: {link}\nالكمية: {quantity}\nالقيمة: ${format_money(total)}\nالمزوّد: {provider_label}\nسبب التحويل: {reason}\nيرجى التحقق من لوحة المزود قبل التنفيذ إذا كان الخطأ بسبب انتهاء مهلة الاتصال، لتجنب الشحن المكرر.',
+                    url_for('admin_orders_page'))
+                db.session.commit()
+                flash('تعذر الشحن التلقائي، تم تسجيل طلبك وتحويله للإدارة للتنفيذ اليدوي.', 'success')
+                return redirect(url_for('my_orders'))
     user.balance_usd -= total
     initial_delivery = ''
-    if service.service_type in ('smm', 'smm_fixed') and provider and isinstance(api_result, dict):
+    if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input') and provider and isinstance(api_result, dict):
         if provider.api_protocol == 'gh_store':
             body = gh_unwrap(api_result, 'order')
             if isinstance(body, dict) and body.get('delivery'):
                 initial_delivery = json.dumps(body.get('delivery'), ensure_ascii=False)[:10000]
         elif provider.api_protocol == 'serva':
             initial_delivery = str(api_result.get('delivery') or '')
-        elif provider.api_protocol == 'alwan_store':
+        elif provider.api_protocol in ('alwan_store', 'samacard'):
             body = api_result.get('data', api_result)
             replay = body.get('replay_api') if isinstance(body, dict) else None
             if replay:
                 initial_delivery = json.dumps(replay, ensure_ascii=False, indent=2)[:10000]
-    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'), provider_order_id=provider_order_id, delivery_details=initial_delivery)
+    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input') else 'قيد المراجعة'), provider_order_id=provider_order_id, provider_order_uuid=provider_order_uuid, delivery_details=initial_delivery)
     db.session.add(order); db.session.flush()
     if applied_coupon:
         applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
@@ -2236,7 +2436,7 @@ def place_order(service_id):
         app.logger.warning('Order commit failed, possibly duplicate coupon redemption: %s', commit_error)
         flash('لم يكتمل الطلب بسبب استخدام الكود في طلب آخر أو تعارض متزامن. حدّث الصفحة وتحقق من طلباتك.', 'error')
         return redirect(url_for('my_orders'))
-    order_kind = 'تلقائي عبر API' if service.service_type in ('smm', 'smm_fixed') else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة')
+    order_kind = 'تلقائي عبر API' if service.service_type in ('smm', 'smm_fixed', 'smm_fixed_input') else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة')
     notify_admins(f'طلب جديد {order_kind} #{order.id}', f'المستخدم {user.username} (#{user.id}) أرسل طلب {service.name} بقيمة ${format_money(total)}. الحالة: {order.status}.', url_for('admin'))
     db.session.commit()
     flash('تم إرسال طلبك بنجاح.', 'success'); return redirect(url_for('my_orders'))
@@ -2485,12 +2685,6 @@ def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False)
     return answer[:6000]
 
 
-@app.route('/admin/ai-assistant')
-@admin_required
-def admin_ai_assistant_page():
-    return render_template('page_admin_ai_assistant.html', ai_config=get_ai_assistant_config())
-
-
 @app.route('/admin/ai-assistant/save', methods=['POST'])
 @admin_required
 def admin_ai_assistant_save():
@@ -2529,7 +2723,7 @@ def admin_ai_assistant_save():
     except Exception as exc:
         db.session.rollback()
         flash('تعذر حفظ إعدادات المساعد: ' + str(exc), 'error')
-    return redirect(url_for('admin_ai_assistant_page'))
+    return redirect(url_for('admin') + '#ai-assistant-center')
 
 
 @app.route('/admin/ai-assistant/test', methods=['POST'])
@@ -2545,7 +2739,7 @@ def admin_ai_assistant_test():
         except Exception as exc:
             app.logger.warning('AI provider test failed; provider details suppressed to protect credentials.')
             flash('فشل اختبار API: ' + str(exc)[:350], 'error')
-    return redirect(url_for('admin_ai_assistant_page'))
+    return redirect(url_for('admin') + '#ai-assistant-center')
 
 
 @app.route('/ai_bot')
@@ -2562,15 +2756,6 @@ def ai_chat():
     message = str(data.get('message', '')).strip()[:1000]
     if not message:
         return jsonify(reply='اكتب سؤالك أولاً.'), 400
-
-    # Database-backed limits apply across workers/restarts and prevent API abuse.
-    now = datetime.utcnow()
-    recent_count = AIUsageEvent.query.filter(AIUsageEvent.user_id == user.id, AIUsageEvent.created_at >= now - timedelta(minutes=5)).count()
-    daily_count = AIUsageEvent.query.filter(AIUsageEvent.user_id == user.id, AIUsageEvent.created_at >= now - timedelta(days=1)).count()
-    if recent_count >= 8 or daily_count >= 60:
-        return jsonify(reply='وصلت إلى حد استخدام المساعد مؤقتاً. انتظر قليلاً ثم حاول مجدداً.'), 429
-    db.session.add(AIUsageEvent(user_id=user.id, created_at=now))
-    db.session.commit()
 
     # When an API is configured and enabled, NOVA uses it. Store-specific facts
     # are supplied only for the signed-in customer; the old local assistant remains fallback.
@@ -2704,30 +2889,21 @@ def support_ticket(ticket_id):
             db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role=role, content=content))
             ticket.updated_at = datetime.utcnow()
             if role == 'user':
-                if ticket.status != 'بانتظار الموظف':
-                    ticket.status = 'تم الرد بواسطة البوت'
-                    db.session.flush()
-                    bot_reply = ''
-                    ai_config = get_ai_assistant_config()
-                    if ai_config and ai_config.is_enabled and ai_config.encrypted_api_key:
-                        try:
-                            now = datetime.utcnow()
-                            recent_ai = AIUsageEvent.query.filter(AIUsageEvent.user_id == user.id, AIUsageEvent.created_at >= now - timedelta(minutes=5)).count()
-                            daily_ai = AIUsageEvent.query.filter(AIUsageEvent.user_id == user.id, AIUsageEvent.created_at >= now - timedelta(days=1)).count()
-                            if recent_ai >= 8 or daily_ai >= 60:
-                                raise ValueError('تم بلوغ حد استخدام المساعد مؤقتاً.')
-                            db.session.add(AIUsageEvent(user_id=user.id, created_at=now))
-                            db.session.flush()
-                            context = (ai_config.instructions or 'أنت مساعد خدمة عملاء YNOVA STORE. أجب بالعربية باختصار ووضوح. إذا لم تعرف الحل فاطلب تحويل المحادثة لموظف، ولا تخترع معلومات.')
-                            context += '\n\nأنت داخل محادثة دعم رسمية. لا تدّع تنفيذ عمليات على حساب العميل. إذا كانت المشكلة تحتاج صلاحية إدارية فاطلب منه الضغط على زر التواصل مع الموظف.'
-                            bot_reply = _call_ai_provider(ai_config, content, system_prompt=context)
-                        except Exception:
-                            app.logger.warning('Support bot AI call failed; details suppressed.')
-                    if not bot_reply:
-                        bot_reply = 'وصلت رسالتك بنجاح. لا أستطيع تأكيد حل هذه المشكلة تلقائياً حالياً. أرسل تفاصيل إضافية، أو اضغط «التواصل مع الموظف» لتحويل المحادثة إلى فريق الدعم مع الاحتفاظ بكل الرسائل.'
-                    db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role='bot', content=bot_reply))
-                else:
-                    notify_admins('رسالة جديدة بانتظار الموظف', f'أرسل {user.username} رسالة في المحادثة #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
+                ticket.status = 'تم الرد بواسطة البوت'
+                db.session.flush()
+                bot_reply = ''
+                ai_config = get_ai_assistant_config()
+                if ai_config and ai_config.is_enabled and ai_config.encrypted_api_key:
+                    try:
+                        context = (ai_config.instructions or 'أنت مساعد خدمة عملاء YNOVA STORE. أجب بالعربية باختصار ووضوح. إذا لم تعرف الحل فاطلب تحويل المحادثة لموظف، ولا تخترع معلومات.')
+                        context += '\n\nأنت داخل محادثة دعم رسمية. لا تدّع تنفيذ عمليات على حساب العميل. إذا كانت المشكلة تحتاج صلاحية إدارية فاطلب منه الضغط على زر التواصل مع الموظف.'
+                        bot_reply = _call_ai_provider(ai_config, content, system_prompt=context)
+                    except Exception:
+                        app.logger.warning('Support bot AI call failed; details suppressed.')
+                if not bot_reply:
+                    bot_reply = 'وصلت رسالتك بنجاح. أنا مساعد YNOVA STORE، لكن لا أستطيع تأكيد حل هذه المشكلة تلقائياً حالياً. أرسل تفاصيل إضافية، أو اضغط «التواصل مع الموظف» لتحويل المحادثة إلى فريق الدعم مع الاحتفاظ بكل الرسائل.'
+                db.session.add(SupportMessage(ticket_id=ticket.id, sender_id=user.id, sender_role='bot', content=bot_reply))
+                notify_admins('رسالة جديدة في دعم المتجر', f'أرسل {user.username} رسالة في المحادثة #{ticket.id}.', url_for('admin_support_ticket', ticket_id=ticket.id))
             else:
                 ticket.status = 'تم الرد'
                 send_user_notification(ticket.user_id, 'تم الرد من الدعم', 'قام فريق YNOVA STORE بالرد على محادثتك.', url_for('support_ticket', ticket_id=ticket.id))
@@ -3146,7 +3322,7 @@ def update_site_settings():
 @app.route('/admin/wallet')
 @admin_required
 def admin_wallet_page():
-    return render_template('page_admin_wallet.html')
+    return render_template('page_admin_wallet.html', employee_send_balance_enabled=(get_site_setting('employee_send_balance_enabled', '0') == '1'))
 
 @app.route('/admin/deposits')
 @admin_required
@@ -3266,7 +3442,7 @@ def admin_orders_status_api():
     after_id = max(0, request.args.get('after_id', default=0, type=int) or 0)
     active_query = (Order.query.join(Service, Order.service_id == Service.id)
         .filter(Order.provider_order_id != '', Order.admin_status_override.is_(False),
-                Service.service_type.in_(('smm', 'smm_fixed')),
+                Service.service_type.in_(('smm', 'smm_fixed', 'smm_fixed_input')),
                 Order.status.notin_(('مكتمل', 'تم استرداد المبلغ', 'مرفوض'))))
     active_api_orders = active_query.filter(Order.id > after_id).order_by(Order.id.asc()).limit(10).all()
     next_cursor = active_api_orders[-1].id if len(active_api_orders) == 10 else 0
@@ -3285,11 +3461,46 @@ def admin_orders_status_api():
 @employee_required
 def employee_dashboard():
     recent_orders = Order.query.order_by(Order.id.desc()).all()
+    can_send_balance = get_site_setting('employee_send_balance_enabled', '0') == '1'
     return render_template('page_employee_dashboard.html',
+        can_send_balance=can_send_balance,
         tickets=SupportTicket.query.order_by(SupportTicket.updated_at.desc()).all(),
         merchant_requests=MerchantApplication.query.filter_by(status='pending').order_by(MerchantApplication.id.desc()).all(),
         verification_requests=VerificationRequest.query.filter_by(status='pending').order_by(VerificationRequest.id.desc()).all(),
         orders=recent_orders)
+
+@app.route('/employee/send_balance', methods=['POST'])
+@login_required
+@employee_required
+def employee_send_balance():
+    staff = current_user()
+    if staff.role != 'employee' or get_site_setting('employee_send_balance_enabled', '0') != '1':
+        abort(403)
+    user_id = request.form.get('user_id', type=int)
+    amount = request.form.get('amount', type=float)
+    reason = request.form.get('reason', '').strip()
+    target = User.query.filter_by(id=user_id).with_for_update().first() if user_id else None
+    if not target or target.role in ('admin', 'employee'):
+        flash('لم يتم العثور على حساب عميل صالح بهذا المعرف.', 'error')
+    elif amount is None or not math.isfinite(amount) or amount <= 0 or round(amount, 2) != amount:
+        flash('أدخل مبلغاً صحيحاً أكبر من صفر وبحد أقصى منزلتين عشريتين.', 'error')
+    elif not reason:
+        flash('اكتب سبب إرسال المبلغ ليصل ضمن إشعار العميل.', 'error')
+    else:
+        target.balance_usd = round((target.balance_usd or 0) + amount, 2)
+        db.session.add(WalletTransaction(user_id=target.id, admin_id=staff.id, transaction_type='deposit', amount=amount, reason=('إرسال رصيد بواسطة المدير: ' + reason)[:500]))
+        send_user_notification(target.id, 'تم إضافة رصيد إلى محفظتك', f'تم إضافة ${format_money(amount)} إلى رصيدك. السبب: {reason[:300]}', url_for('profile'))
+        db.session.commit()
+        flash(f'تم إرسال ${format_money(amount)} إلى حساب #{target.id}.', 'success')
+    return redirect(url_for('employee_dashboard'))
+
+@app.route('/admin/employee_balance_permission', methods=['POST'])
+@admin_required
+def admin_employee_balance_permission():
+    enabled = request.form.get('enabled') == '1'
+    set_site_setting('employee_send_balance_enabled', '1' if enabled else '0')
+    flash('تم تفعيل صلاحية إرسال الرصيد للمديرين.' if enabled else 'تم إيقاف صلاحية إرسال الرصيد عن المديرين.', 'success')
+    return redirect(url_for('admin_wallet_page'))
 
 @app.route('/employee/support/<int:ticket_id>', methods=['POST'])
 @login_required
@@ -3619,53 +3830,6 @@ def add_employee():
         flash('تم إنشاء حساب الموظف. صلاحياته محصورة بالدعم والطلبات وطلبات التاجر والتوثيق.', 'success')
     return redirect(url_for('admin'))
 
-@app.route('/admin/add_balance_sender', methods=['POST'])
-@admin_required
-def add_balance_sender():
-    username = (request.form.get('username') or '').strip()[:80]
-    password = request.form.get('password') or ''
-    full_name = (request.form.get('full_name') or '').strip()[:120]
-    if not username or len(password) < 8:
-        flash('أدخل اسم مستخدم وكلمة مرور من 8 أحرف على الأقل.', 'error')
-    elif User.query.filter_by(username=username).first():
-        flash('اسم المستخدم مستخدم مسبقاً.', 'error')
-    else:
-        staff = User(username=username, full_name=full_name or 'مدير إرسال الرصيد', role='balance_sender', balance_usd=0)
-        staff.set_password(password)
-        db.session.add(staff)
-        db.session.commit()
-        flash('تم إنشاء حساب مدير إرسال الرصيد بصلاحية إرسال الرصيد فقط.', 'success')
-    return redirect(url_for('admin'))
-
-
-@app.route('/balance-sender')
-@balance_sender_required
-def balance_sender_dashboard():
-    return render_template('page_balance_sender.html')
-
-
-@app.route('/balance-sender/send', methods=['POST'])
-@balance_sender_required
-def balance_sender_send():
-    sender = current_user()
-    user_id = request.form.get('user_id', type=int)
-    amount = request.form.get('amount', type=float)
-    if not user_id or amount is None or not math.isfinite(amount) or amount <= 0 or amount > 100000:
-        flash('تحقق من ID العميل والمبلغ (أكبر من صفر وبحد أقصى 100000 دولار).', 'error')
-        return redirect(url_for('balance_sender_dashboard'))
-    customer = db.session.get(User, user_id)
-    if not customer or customer.is_banned:
-        flash('لم يتم العثور على حساب عميل صالح بهذا ID.', 'error')
-        return redirect(url_for('balance_sender_dashboard'))
-    amount = round(amount, 2)
-    customer.balance_usd = round((customer.balance_usd or 0) + amount, 2)
-    db.session.add(WalletTransaction(user_id=customer.id, admin_id=sender.id, transaction_type='deposit', amount=amount, reason='إضافة رصيد بواسطة مدير إرسال الرصيد'))
-    send_user_notification(customer.id, 'تمت إضافة رصيد إلى محفظتك', f'تمت إضافة ${format_money(amount)} إلى رصيدك بواسطة فريق YNOVA STORE.', url_for('profile'))
-    db.session.commit()
-    flash(f'تم إرسال ${format_money(amount)} إلى الحساب #{customer.id} بنجاح.', 'success')
-    return redirect(url_for('balance_sender_dashboard'))
-
-
 @app.route('/admin/add_merchant', methods=['POST'])
 @admin_required
 def add_merchant():
@@ -3815,32 +3979,181 @@ def gh_extract_products(data):
     return None
 
 
+def _samacard_normalize_field(value):
+    value = str(value or '').strip().lower()
+    value = re.sub(r'[\s_\-]+', '', value)
+    return value
+
+
+def samacard_product_metadata(provider, product_id):
+    row = SMMCatalogService.query.filter_by(provider_id=provider.id, service_code=str(product_id)).first()
+    if not row or not row.package_json:
+        return {}
+    try:
+        value = json.loads(row.package_json)
+        return value if isinstance(value, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def samacard_order_parameters(provider, service, link, quantity, order_uuid):
+    """Build only the input parameters documented for the selected SamaCard product."""
+    metadata = samacard_product_metadata(provider, service.api_service_id)
+    expected = metadata.get('params') or metadata.get('parameters') or []
+    if isinstance(expected, dict):
+        expected = list(expected.keys())
+    if not isinstance(expected, list):
+        expected = []
+
+    submitted = {}
+    for line in str(link or '').splitlines():
+        if ':' in line:
+            label, value = line.split(':', 1)
+            if label.strip() and value.strip():
+                submitted[_samacard_normalize_field(label)] = value.strip()
+    raw_link = str(link or '').strip()
+    if raw_link and not submitted:
+        submitted[_samacard_normalize_field(service.input_label or 'playerId')] = raw_link
+
+    aliases = {
+        'playerid': 'playerId', 'playeridentifier': 'playerId', 'gameid': 'playerId',
+        'accountid': 'playerId', 'uid': 'playerId', 'معرفاللاعب': 'playerId',
+        'ايدياللاعب': 'playerId', 'رقماللاعب': 'playerId', 'idاللاعب': 'playerId',
+        'serverid': 'serverId', 'معرفالسيرفر': 'serverId', 'رقمالسيرفر': 'serverId',
+        'zoneid': 'zoneId', 'region': 'region', 'code': 'code', 'كود': 'code',
+        'email': 'email', 'البريدالالكتروني': 'email', 'username': 'username',
+        'اسمالمستخدم': 'username', 'password': 'password', 'كلمةالمرور': 'password',
+    }
+    params = {'qty': int(quantity), 'order_uuid': str(order_uuid)}
+    used = set()
+
+    def resolve_key(label, explicit=None):
+        explicit = str(explicit or '').strip()
+        candidate = explicit or str(label or '').strip()
+        norm = _samacard_normalize_field(candidate)
+        if norm in aliases:
+            return aliases[norm]
+        # SamaCard's documented camel-case Player ID parameter.
+        if norm in ('playerid', 'player_id'):
+            return 'playerId'
+        return re.sub(r'[^A-Za-z0-9_]', '', candidate) or 'playerId'
+
+    if expected:
+        for field in expected:
+            if isinstance(field, dict):
+                label = field.get('label') or field.get('name') or field.get('key') or ''
+                if isinstance(label, dict):
+                    label = label.get('ar') or label.get('en') or field.get('key') or ''
+                explicit_key = field.get('key') or field.get('param') or ''
+            else:
+                label, explicit_key = str(field), ''
+            key = resolve_key(label, explicit_key)
+            value = submitted.get(_samacard_normalize_field(label))
+            if value is None and explicit_key:
+                value = submitted.get(_samacard_normalize_field(explicit_key))
+            if value is None:
+                value = submitted.get(_samacard_normalize_field(key))
+            if value is None and raw_link and not submitted and not params.get('_raw_link_used'):
+                value = raw_link
+                params['_raw_link_used'] = True
+            if value is None:
+                raise ValueError('بيانات المنتج غير مكتملة لدى SamaCard. الحقل المطلوب: ' + str(label))
+            params[key] = value
+            used.add(_samacard_normalize_field(label))
+    else:
+        # Fallback for older catalog entries: the documented generic playerId field.
+        for normalized, value in submitted.items():
+            original = next((line.split(':', 1)[0].strip() for line in str(link or '').splitlines() if ':' in line and _samacard_normalize_field(line.split(':', 1)[0]) == normalized), '')
+            key = resolve_key(original or service.input_label or 'playerId')
+            params[key] = value
+        if raw_link and not submitted:
+            params['playerId'] = raw_link
+    params.pop('_raw_link_used', None)
+    return params
+
+
+def samacard_allowed_quantities(metadata):
+    values = metadata.get('qty_values') if isinstance(metadata, dict) else None
+    if isinstance(values, list):
+        clean = []
+        for value in values:
+            try:
+                number = int(value)
+                if number > 0:
+                    clean.append(number)
+            except (TypeError, ValueError):
+                continue
+        return sorted(set(clean))
+    return None
+
+
 def samacard_request(provider, method, path, payload=None, params=None, timeout=25):
     """Call SamaCard client API; token is kept server-side and sent in api-token header."""
-    base = (provider.api_url or 'https://api.samacard.com').rstrip('/')
+    base = (provider.api_url or 'https://api.samacard.com').strip().rstrip('/')
+    # SamaCard's documented base URL is the API host; avoid duplicating /client/api
+    # when an operator accidentally stores the full client/api endpoint.
+    if base.endswith('/client/api'):
+        base = base[:-len('/client/api')].rstrip('/')
     token = reveal_api_key(provider.api_key)
     response = requests.request(method.upper(), base + '/' + path.lstrip('/'),
         headers={'api-token': token, 'Accept': 'application/json',
                  'Content-Type': 'application/json'},
         json=payload if method.upper() in ('POST', 'PUT', 'PATCH') else None,
         params=params, timeout=timeout)
-    response.raise_for_status()
+    # SamaCard may return a JSON business error with HTTP 500. Parse that body
+    # BEFORE raise_for_status so code 107 is not mistaken for an ambiguous timeout.
     try:
         data = response.json()
     except ValueError:
+        if not response.ok:
+            raise ValueError(f'SamaCard HTTP {response.status_code}: {(response.text or "")[:700]}')
         raise ValueError('استجابة SamaCard ليست JSON صالحاً.')
     if isinstance(data, dict):
         status = str(data.get('status', '')).lower()
-        if data.get('success') is False or data.get('error') or status in ('error', 'failed'):
-            raise ValueError(str(data.get('message') or data.get('error') or 'رفض SamaCard الطلب'))
         try:
             code = int(data.get('code'))
         except (TypeError, ValueError):
             code = None
-        if code in (100, 105, 106, 107, 108, 109, 110, 111, 112, 120, 121, 122, 123, 130):
-            labels = {100:'الرصيد غير كافٍ',105:'الكمية غير متوفرة',106:'الكمية غير مسموحة',107:'معرّف اللاعب محظور',108:'مطلوب تحقق بخطوتين',109:'المنتج محذوف أو غير موجود',110:'المنتج غير متاح الآن',111:'أعد المحاولة لاحقاً',112:'الكمية صغيرة جداً',120:'مفتاح API مطلوب',121:'مفتاح API خاطئ',122:'استخدام API غير مسموح',123:'عنوان IP غير مسموح',130:'الموقع تحت الصيانة'}
-            raise ValueError(f"{labels.get(code, 'خطأ SamaCard')} ({code})")
+        if data.get('success') is False or data.get('error') or status in ('error', 'failed') or code in (100, 105, 106, 107, 108, 109, 110, 111, 112, 120, 121, 122, 123, 130):
+            labels = {100:'الرصيد غير كافٍ',105:'الكمية غير متوفرة',106:'الكمية غير مسموحة',107:'معرّف اللاعب محظور لدى سما كارد؛ تحقق من Player ID أو من تفعيل الخدمة لهذا المعرّف',108:'مطلوب تحقق بخطوتين',109:'المنتج محذوف أو غير موجود',110:'المنتج غير متاح الآن',111:'أعد المحاولة لاحقاً',112:'الكمية صغيرة جداً',120:'مفتاح API مطلوب',121:'مفتاح API خاطئ',122:'استخدام API غير مسموح',123:'عنوان IP غير مسموح',130:'الموقع تحت الصيانة'}
+            provider_msg = str(data.get('msg') or data.get('message') or data.get('error') or '').strip()
+            detail_code = str(data.get('error_code') or '').strip()
+            if code == 107 and detail_code == 'once_per_account':
+                provider_msg = provider_msg or 'هذا المنتج مسموح مرة واحدة لكل حساب لعبة أو أن مستوى الحساب لا يسمح به.'
+            elif code == 107 and detail_code in ('code_invalid', 'code_used'):
+                provider_msg = provider_msg or ('كود الدفع غير صالح.' if detail_code == 'code_invalid' else 'كود الدفع مستخدم مسبقاً.')
+            if code is not None:
+                suffix = f' ({detail_code})' if detail_code else ''
+                raise ValueError(f"SamaCard code={code}{suffix}: {labels.get(code, provider_msg or 'رفض المزود الطلب')} — {provider_msg}"[:900])
+            raise ValueError(f"SamaCard رفض الطلب: {provider_msg or status or 'خطأ غير معروف'}"[:900])
+    if not response.ok:
+        raise ValueError(f'SamaCard HTTP {response.status_code}: {json.dumps(data, ensure_ascii=False)[:700]}')
     return data
+
+
+def samacard_find_order_by_uuid(provider, order_uuid):
+    """Look up a previously submitted SamaCard order by its idempotency UUID.
+
+    SamaCard's documentation specifies check?uuid=1 for UUID lookup; `orders`
+    contains the original order_uuid value, not the provider's numeric order_id.
+    """
+    checked = samacard_request(provider, 'GET', 'client/api/check',
+        params={'orders': json.dumps([str(order_uuid)]), 'uuid': 1}, timeout=12)
+    rows = checked.get('data', checked) if isinstance(checked, dict) else checked
+    if isinstance(rows, list):
+        for row in rows:
+            if isinstance(row, dict):
+                return row
+        return None
+    if isinstance(rows, dict):
+        # Some responses wrap the list under a secondary key.
+        for key in ('orders', 'items', 'results'):
+            value = rows.get(key)
+            if isinstance(value, list):
+                return next((x for x in value if isinstance(x, dict)), None)
+        if any(k in rows for k in ('order_id', 'id', 'order', 'status')):
+            return rows
+    return None
 
 
 def alwan_store_request(provider, method, path, payload=None, params=None, timeout=25):
@@ -4055,15 +4368,30 @@ def fetch_smm_services(provider_id):
             rate = item.get('price', item.get('rate', pricing.get('price', pricing.get('base', 0)))) or 0
             try: rate = float(rate)
             except (TypeError, ValueError): rate = 0
-            qty_values = item.get('qty_values') if isinstance(item.get('qty_values'), dict) else {}
-            minimum = item.get('min_quantity', item.get('min', qty_values.get('min', 1))) or 1
-            maximum = item.get('max_quantity', item.get('max', qty_values.get('max', 10000))) or 10000
+            qty_values = item.get('qty_values')
+            if isinstance(qty_values, dict):
+                qmin = qty_values.get('min', qty_values.get('minimum', 1))
+                qmax = qty_values.get('max', qty_values.get('maximum', 10000))
+            elif isinstance(qty_values, list):
+                allowed = []
+                for qv in qty_values:
+                    try:
+                        qv = int(qv)
+                        if qv > 0: allowed.append(qv)
+                    except (TypeError, ValueError):
+                        pass
+                qmin, qmax = (min(allowed), max(allowed)) if allowed else (1, 10000)
+            else:
+                qmin, qmax = 1, (1 if str(item.get('product_type') or '').lower() == 'package' else 10000)
+            minimum = item.get('min_quantity', item.get('min', qmin)) or qmin
+            maximum = item.get('max_quantity', item.get('max', qmax)) or qmax
             try: minimum=max(1,int(minimum)); maximum=max(minimum,int(maximum))
             except (TypeError,ValueError): minimum,maximum=1,10000
             db.session.add(SMMCatalogService(provider_id=provider.id, service_code=str(code),
                 name=str(item.get('name') or item.get('title') or code),
                 category_name=str(item.get('category_name') or item.get('category') or item.get('categoryName') or ''),
-                rate=rate, min_quantity=minimum, max_quantity=maximum))
+                rate=rate, min_quantity=minimum, max_quantity=maximum,
+                package_json=json.dumps(item, ensure_ascii=False, default=str)))
             imported_count += 1
         if not imported_count: raise ValueError('لم تتضمن الاستجابة معرّفات منتجات صالحة.')
         db.session.commit()
@@ -4393,19 +4721,25 @@ def add_service():
         flash('أدخل سعراً صحيحاً للمنتج.', 'error')
         return redirect(url_for('admin'))
     typ=request.form.get('service_type','manual')
-    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'digital_no_fields'): typ = 'manual'
+    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'): typ = 'manual'
     minimum = request.form.get('min_quantity',type=int) or 1
     maximum = request.form.get('max_quantity',type=int) or 10000
     if price < 0 or minimum < 1 or maximum < minimum:
         flash('تحقق من السعر والحد الأدنى والأقصى للكمية.', 'error')
         return redirect(url_for('admin'))
-    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed') else None
-    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed') else ''
-    if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
-        flash('لخدمة SMM تلقائية، اختر مزوّد API وأدخل رقم الخدمة لدى المزوّد.', 'error'); return redirect(url_for('admin'))
+    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed', 'smm_fixed_input') else None
+    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed', 'smm_fixed_input') else ''
+    if typ in ('smm', 'smm_fixed', 'smm_fixed_input'):
+        provider = SMMProvider.query.filter_by(id=provider_id).first() if provider_id else None
+        if not provider or not api_service_id:
+            flash('لإضافة منتج API، اختر المزوّد الصحيح وأدخل رقم المنتج/الخدمة الموجود لدى المزوّد.', 'error')
+            return redirect(url_for('admin'))
+        if not provider.is_active:
+            flash('المزوّد المحدد غير مفعّل. فعّله من إدارة مزوّدي API أولاً.', 'error')
+            return redirect(url_for('admin'))
     merchant_price=max(0.0, request.form.get('merchant_price', type=float) or 0.0)
     wholesale_price=max(0.0, request.form.get('wholesale_price', type=float) or 0.0)
-    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, wholesale_price=wholesale_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=(request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
+    service=Service(name=name, category_id=cat.id, price=price, price_per_1000=price, merchant_price=merchant_price, wholesale_price=wholesale_price, discount_percent=max(0.0, min(100.0, request.form.get('discount_percent', type=float) or 0.0)), discount_active=(request.form.get('discount_active') == '1'), min_quantity=(minimum if typ in ('smm', 'manual_quantity') else 1), max_quantity=(maximum if typ in ('smm', 'manual_quantity') else 1), input_label=(request.form.get('input_label','').strip() if (request.form.get('requires_customer_input') == '1' or typ == 'smm_fixed_input') and typ != 'digital_no_fields' else ''), order_fields=json.dumps([x.strip() for x in request.form.get('order_fields','').splitlines() if x.strip()][:5] if (request.form.get('requires_customer_input') == '1' or typ == 'smm_fixed_input') and typ != 'digital_no_fields' else [], ensure_ascii=False), service_type=typ, api_provider_id=provider_id, api_service_id=api_service_id, requires_customer_input=((request.form.get('requires_customer_input') == '1' or typ == 'smm_fixed_input') and typ != 'digital_no_fields'), image_url=product_image, description=request.form.get('description','').strip(), extra_details=request.form.get('extra_details','').strip(), start_time=request.form.get('start_time','').strip(), is_available=(request.form.get('is_available', '1') == '1'))
     try:
         db.session.add(service)
         db.session.commit()
@@ -4444,13 +4778,13 @@ def update_service(service_id):
         flash('تحقق من السعر والحد الأدنى والأقصى.', 'error')
         return redirect(url_for('admin'))
     typ = request.form.get('service_type', 'manual')
-    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'digital_no_fields'): typ = 'manual'
+    if typ not in ('manual', 'manual_quantity', 'smm', 'smm_fixed', 'smm_fixed_input', 'digital_no_fields'): typ = 'manual'
     if price < 0 or minimum < 1 or maximum < minimum:
         flash('السعر يجب أن يكون موجباً، والحد الأقصى أكبر من أو يساوي الحد الأدنى.', 'error')
         return redirect(url_for('admin'))
-    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed') else None
-    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed') else ''
-    if typ in ('smm', 'smm_fixed') and (not provider_id or not api_service_id):
+    provider_id = request.form.get('api_provider_id', type=int) if typ in ('smm', 'smm_fixed', 'smm_fixed_input') else None
+    api_service_id = request.form.get('api_service_id', '').strip() if typ in ('smm', 'smm_fixed', 'smm_fixed_input') else ''
+    if typ in ('smm', 'smm_fixed', 'smm_fixed_input') and (not provider_id or not api_service_id):
         flash('اختر مزوّد API وأدخل رقم الخدمة للتلقائي SMM.', 'error')
         return redirect(url_for('admin'))
     service.name = name
@@ -4463,13 +4797,13 @@ def update_service(service_id):
     service.discount_active = request.form.get('discount_active') == '1'
     service.min_quantity = minimum if typ in ('smm', 'manual_quantity') else 1
     service.max_quantity = maximum if typ in ('smm', 'manual_quantity') else 1
-    service.input_label = request.form.get('input_label', '').strip() if request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields' else ''
+    service.input_label = request.form.get('input_label', '').strip() if (request.form.get('requires_customer_input') == '1' or typ == 'smm_fixed_input') and typ != 'digital_no_fields' else ''
     if 'order_fields' in request.form:
         service.order_fields = json.dumps([x.strip() for x in request.form.get('order_fields', '').splitlines() if x.strip()][:5], ensure_ascii=False)
     service.service_type = typ
     service.api_provider_id = provider_id
     service.api_service_id = api_service_id
-    service.requires_customer_input = request.form.get('requires_customer_input') == '1' and typ != 'digital_no_fields'
+    service.requires_customer_input = (request.form.get('requires_customer_input') == '1' or typ == 'smm_fixed_input') and typ != 'digital_no_fields'
     service.description = request.form.get('description', '').strip()
     service.extra_details = request.form.get('extra_details', '').strip()
     service.start_time = request.form.get('start_time', '').strip()
@@ -4947,6 +5281,18 @@ def import_backup():
 
 with app.app_context():
     db.create_all()
+    try:
+        if 'sqlite' in app.config['SQLALCHEMY_DATABASE_URI']:
+            existing_cols = {row[1] for row in db.session.execute(db.text('PRAGMA table_info(merchant_application)')).fetchall()}
+        else:
+            existing_cols = {row[0] for row in db.session.execute(db.text("SELECT column_name FROM information_schema.columns WHERE table_name='merchant_application'")).fetchall()}
+        for col, definition in {'national_id_encrypted':"TEXT DEFAULT ''",'document_path':"VARCHAR(500) DEFAULT ''",'document_mime':"VARCHAR(80) DEFAULT ''",'verification_status':"VARCHAR(30) DEFAULT 'not_checked'",'verification_result':"TEXT DEFAULT ''",'verified_at':'TIMESTAMP'}.items():
+            if col not in existing_cols:
+                db.session.execute(db.text(f'ALTER TABLE merchant_application ADD COLUMN {col} {definition}'))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
     # Prevent concurrent requests from redeeming the same coupon twice per account.
     # Existing historical data is preserved; if duplicates already exist, log and continue.
     try:
@@ -5035,6 +5381,7 @@ with app.app_context():
             ('admin_status_override', 'BOOLEAN NOT NULL DEFAULT FALSE'),
             ('refunded', 'BOOLEAN NOT NULL DEFAULT FALSE'),
             ('status_note', "TEXT DEFAULT ''"),
+            ('provider_order_uuid', "VARCHAR(36) DEFAULT ''"),
         ):
             if col not in order_columns:
                 db.session.execute(db.text(f'ALTER TABLE "order" ADD COLUMN {col} {definition}'))

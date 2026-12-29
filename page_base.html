@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
+    <script>document.documentElement.classList.add("ynova-preload");</script>
+    <style>html.ynova-preload body{visibility:hidden}html{background:#080C13} :root{--yn-bg:#080C13;--yn-blue:#238BFA;--yn-muted:#AAB8CC;--yn-panel:#101827;--yn-panel-2:#172338;--yn-border:#263A57}</style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     {% set seo_home = request.endpoint == 'index' %}
     <title>{% block title %}YNOVA STORE | ينوفا ستور{% endblock %}</title>
@@ -44,9 +46,7 @@
     <style>html.light-theme-pending body{background:#f5f7fb!important;color:#172033!important}</style>
     <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <style>html.yn-css-pending body{visibility:hidden}html.yn-css-ready body{visibility:visible}</style>
-    <script>document.documentElement.classList.add('yn-css-pending');</script>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4" onload="document.documentElement.classList.remove('yn-css-pending');document.documentElement.classList.add('yn-css-ready')" onerror="document.documentElement.classList.remove('yn-css-pending');document.documentElement.classList.add('yn-css-ready')"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Cairo', sans-serif; background-color: #0b0f19; color: #f3f4f6; touch-action: manipulation; }
@@ -86,7 +86,7 @@
     
 
 /* YNOVA STORE: realistic royal-blue theme (solid colors, restrained shadows) */
-:root{--yn-blue:#2457d6;--yn-blue-hover:#1d4ed8;--yn-blue-soft:#93c5fd;--yn-bg:#0b1220;--yn-panel:#111c2e;--yn-panel-2:#16243a;--yn-border:#263b60;--yn-text:#e8eef8;--yn-muted:#a8b6cc}
+:root{--yn-blue:#238BFA;--yn-blue-hover:#1476E5;--yn-blue-soft:#AAB8CC;--yn-bg:#080C13;--yn-panel:#111c2e;--yn-panel-2:#16243a;--yn-border:#263b60;--yn-text:#e8eef8;--yn-muted:#a8b6cc}
 html{color-scheme:dark}
 body{background-color:var(--yn-bg)!important;color:var(--yn-text)}
 /* Replace cyan/purple accent utilities with a consistent royal blue */
@@ -537,88 +537,9 @@ body.light-theme .currency-switcher{background:#fff!important;color:#17243a!impo
 body.light-theme .currency-switcher option{background:#fff;color:#17243a}
 </style>
 
-
-<style id="ynova-blue-black-responsive-refresh">
-:root{--yn-bg:#05070c;--yn-panel:#0b101a;--yn-panel-2:#101a2a;--yn-border:#1c2b43;--yn-text:#f3f7ff;--yn-muted:#9aa9bd;--yn-blue:#1769e8;--yn-blue-hover:#0f56c7;--yn-blue-soft:#8bbcff;--yn-mobile-nav-h:74px}
-html{background:#05070c;color-scheme:dark;scroll-behavior:smooth}
-body{background:var(--yn-bg)!important;color:var(--yn-text)!important}
-body main{color:var(--yn-text)}
-body main [class*="bg-gray-950"],body main [class*="bg-gray-900"],body main [class*="bg-slate-950"],body main [class*="bg-slate-900"]{background-color:var(--yn-panel)!important}
-body main [class*="border-gray-800"],body main [class*="border-gray-700"],body main [class*="border-slate-800"],body main [class*="border-slate-700"]{border-color:var(--yn-border)!important}
-body main .bg-blue-600,body main .bg-blue-700,body main .bg-blue-800,body main .bg-cyan-500,body main .bg-sky-600{background:var(--yn-blue)!important;color:#fff!important}
-body main .text-blue-200,body main .text-blue-300,body main .text-blue-400,body main .text-cyan-300,body main .text-cyan-400,body main .text-sky-300{color:#8bbcff!important}
-button,a,[role="button"],input,select,textarea{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}
-button:active,a[role="button"]:active{transform:scale(.985)}
-input:focus,select:focus,textarea:focus{border-color:#2879f5!important;box-shadow:0 0 0 3px rgba(23,105,232,.16)!important;outline:none}
-#sidebarMenu{background:#090e17!important;border-color:#1c2b43!important}
-#novaLoading{background:rgba(2,5,10,.82)!important}
-.nova-loader{background:#080d16!important;border:1px solid rgba(48,116,220,.28)!important}
-.nova-logo-ring:before{border-top-color:#4c9aff!important;border-right-color:#1769e8!important}
-#ynovaIntroSplash{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;background:#05070c;opacity:1;visibility:visible;transition:opacity .35s ease,visibility .35s ease}
-#ynovaIntroSplash.is-done{opacity:0;visibility:hidden;pointer-events:none}
-#ynovaIntroSplash .intro-core{display:flex;flex-direction:column;align-items:center;gap:13px;animation:ynIntroRise .7s cubic-bezier(.2,.8,.2,1) both}
-#ynovaIntroSplash .intro-ring{width:94px;height:94px;display:grid;place-items:center;position:relative}
-#ynovaIntroSplash .intro-ring:before{content:"";position:absolute;inset:0;border:2px solid rgba(23,105,232,.18);border-top-color:#5aa2ff;border-right-color:#1769e8;border-radius:50%;animation:ynIntroSpin 1.15s linear infinite}
-#ynovaIntroSplash .intro-ring:after{content:"";position:absolute;inset:9px;border:1px solid rgba(82,151,255,.2);border-radius:50%;box-shadow:0 0 25px rgba(23,105,232,.13)}
-#ynovaIntroSplash img{width:61px;height:61px;object-fit:contain;filter:drop-shadow(0 0 14px rgba(43,125,255,.3));animation:ynIntroPulse 1.5s ease-in-out infinite}
-#ynovaIntroSplash strong{font-size:18px;font-weight:900;letter-spacing:.16em;color:#f4f8ff}
-#ynovaIntroSplash small{font-size:11px;color:#8297b6;font-weight:700}
-@keyframes ynIntroSpin{to{transform:rotate(360deg)}}
-@keyframes ynIntroPulse{0%,100%{transform:scale(.96);opacity:.88}50%{transform:scale(1.04);opacity:1}}
-@keyframes ynIntroRise{from{opacity:0;transform:translateY(9px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
-body.light-theme{--yn-bg:#fff;--yn-panel:#fff;--yn-panel-2:#f4f8ff;--yn-border:#d8e4f4;--yn-text:#17243a;--yn-muted:#5b6c84;--yn-blue:#1769e8;--yn-blue-hover:#0f56c7;--yn-blue-soft:#245ca8;background:#fff!important;color:#17243a!important;color-scheme:light}
-body.light-theme main{color:#17243a!important}
-body.light-theme main [class*="bg-gray-950"],body.light-theme main [class*="bg-gray-900"],body.light-theme main [class*="bg-slate-950"],body.light-theme main [class*="bg-slate-900"]{background:#fff!important}
-body.light-theme main [class*="border-gray-800"],body.light-theme main [class*="border-gray-700"],body.light-theme main [class*="border-slate-800"],body.light-theme main [class*="border-slate-700"]{border-color:#d8e4f4!important}
-body.light-theme main .text-white,body.light-theme main .text-gray-100,body.light-theme main .text-gray-200,body.light-theme main .text-gray-300{color:#17243a!important}
-body.light-theme main .text-gray-400,body.light-theme main .text-gray-500{color:#5b6c84!important}
-body.light-theme main .text-blue-200,body.light-theme main .text-blue-300,body.light-theme main .text-blue-400,body.light-theme main .text-cyan-300,body.light-theme main .text-cyan-400,body.light-theme main .text-sky-300{color:#245ca8!important}
-body.light-theme main button[class*="bg-blue-"],body.light-theme main button[class*="bg-cyan-"],body.light-theme main a[class*="bg-blue-"],body.light-theme main a[class*="bg-cyan-"],body.light-theme main button[class*="bg-sky-"]{background:#1769e8!important;color:#fff!important;border-color:#1769e8!important}
-body.light-theme input,body.light-theme textarea,body.light-theme select{background:#fff!important;color:#17243a!important;border-color:#cbd9eb!important}
-body.light-theme #sidebarMenu{background:#fff!important;border-color:#d8e4f4!important}
-body.light-theme #sidebarMenu a,body.light-theme #sidebarMenu button{color:#243b5c!important}
-body.light-theme #novaLoading{background:rgba(255,255,255,.82)!important}
-body.light-theme .nova-loader{background:#fff!important;border-color:#d5e4fa!important}
-body.light-theme #ynovaIntroSplash{background:#fff}
-body.light-theme #ynovaIntroSplash strong{color:#10213d}
-body.light-theme #ynovaIntroSplash small{color:#64748b}
-body.light-theme #ynMobileNav{background:rgba(255,255,255,.96)!important;border-color:#d8e4f4!important}
-body.light-theme #ynMobileNav a{color:#526783!important}
-body.light-theme #ynMobileNav a[aria-current="page"]{color:#1769e8!important;background:#edf4ff!important}
-@media(max-width:639px){
- body{padding-bottom:calc(78px + env(safe-area-inset-bottom))!important}
- body>main{width:100%;max-width:100%;padding-left:12px;padding-right:12px}
- #ynMobileNav{padding-bottom:calc(8px + env(safe-area-inset-bottom))!important;min-height:calc(72px + env(safe-area-inset-bottom))!important}
- #ynMobileNav>div{max-width:520px!important;gap:2px!important}
- #ynMobileNav a{min-width:0;padding-left:2px!important;padding-right:2px!important}
- #ynMobileNav a span{font-size:9px!important}
- main .rounded-3xl{border-radius:19px!important}
- main .rounded-2xl{border-radius:15px!important}
- main table{font-size:11px}
- main form button,main form input[type="submit"]{min-height:42px}
-}
-@media(min-width:640px){body>main{width:100%;max-width:1500px;margin-inline:auto;padding-inline:24px}}
-@media(min-width:1200px){body>main{max-width:1600px;padding-inline:36px}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}#ynovaIntroSplash{display:none!important}}
-</style>
-
-
-<style id="ynova-premium-system">
-/* Premium glass navigation and subtle transitions across the store */
-header, #sidebarMenu, nav.fixed, .yn-home-nav{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-header{box-shadow:0 8px 28px rgba(0,0,0,.10)}
-button,a{ -webkit-tap-highlight-color:transparent }
-button:not(:disabled):active{transform:scale(.98)}
-.yn-premium-card{border:1px solid rgba(96,165,250,.20);box-shadow:0 10px 30px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.035)}
-body.light-theme header{box-shadow:0 8px 25px rgba(30,64,175,.06)}
-body.light-theme .yn-premium-card{box-shadow:0 8px 24px rgba(30,64,175,.06)}
-@media(prefers-reduced-motion:no-preference){body{transition:background-color .24s ease,color .24s ease}header,nav,#sidebarMenu{transition:background-color .24s ease,border-color .24s ease}}
-</style>
-
 </head>
 <body class="min-h-screen flex flex-col justify-between pb-28 {% if active_store_campaign and active_store_campaign.layout_style == 'full' %}yn-campaign-full{% endif %}" {% if active_store_campaign %}style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }}"{% endif %}>
 <script>document.body.classList.toggle('light-theme', document.documentElement.dataset.initialTheme === 'light');</script>
-{% if request.endpoint == 'index' %}<div id="ynovaIntroSplash" aria-label="YNOVA STORE"><div class="intro-core"><div class="intro-ring"><img src="/assets/asset_ynova-logo.png" alt="YNOVA STORE" width="128" height="128" fetchpriority="high"></div><strong>YNOVA STORE</strong><small>كل خدماتك الرقمية في مكان واحد</small></div></div><script>(function(){var el=document.getElementById('ynovaIntroSplash');if(!el)return;var seen=false;try{seen=sessionStorage.getItem('ynova-intro-seen')==='1';if(!seen)sessionStorage.setItem('ynova-intro-seen','1');}catch(e){seen=true;}if(seen){el.remove();return;}var hide=function(){el.classList.add('is-done');setTimeout(function(){el.remove();},420);};window.addEventListener('load',function(){setTimeout(hide,1050);},{once:true});setTimeout(hide,2200);})();</script>{% endif %}
 <div id="novaLoading" aria-live="polite" role="status"><div class="nova-loader"><div class="nova-logo-ring"><img src="/assets/asset_ynova-logo.png" alt="شعار YNOVA STORE" width="320" height="320" loading="eager" decoding="async"></div><div class="nova-loading-brand">YNOVA STORE</div><div class="nova-loading-message">جاري إتمام العملية...</div><div class="nova-loading-dots" aria-hidden="true"><i></i><i></i><i></i></div></div></div>
 
 
@@ -850,6 +771,9 @@ body.light-theme .yn-premium-card{box-shadow:0 8px 24px rgba(30,64,175,.06)}
 })();
 </script>
 
+    <script id="ynova-preload-release">
+      (function(){function show(){document.documentElement.classList.remove("ynova-preload");} if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",show,{once:true});}else{show();}})();
+    </script>
     <script>
         function applyTheme(theme) {
             const isLight = theme === 'light';
@@ -858,7 +782,7 @@ body.light-theme .yn-premium-card{box-shadow:0 8px 24px rgba(30,64,175,.06)}
             const icon = document.getElementById('themeToggleIcon');
             if (icon) icon.textContent = isLight ? '🌙' : '☀️';
             const meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', isLight ? '#ffffff' : '#05070c');
+            if (meta) meta.setAttribute('content', isLight ? '#f5f7fb' : '#0b0f19');
         }
         function toggleTheme() {
             const next = document.body.classList.contains('light-theme') ? 'dark' : 'light';
@@ -967,6 +891,368 @@ body.light-theme main [class*="bg-gray-950/"],body.light-theme main [class*="bg-
 body.light-theme main button[class*="bg-gray-"],body.light-theme main a[class*="bg-gray-"],body.light-theme main button[class*="bg-slate-"],body.light-theme main a[class*="bg-slate-"]{background:#2457d6!important;color:#fff!important;border-color:#2457d6!important}
 body.light-theme main button[class*="bg-black"],body.light-theme main a[class*="bg-black"]{background:#f4c542!important;color:#17243b!important;border-color:#d7a91c!important}
 body.light-theme main .text-emerald-300,body.light-theme main .text-cyan-300{color:#087f8c!important}
+
+
+/* YNOVA STORE — Royal Blue + Black visual identity.
+   Color-only overrides: existing markup, layout, features and content stay intact. */
+:root{
+  --yn-bg:#080C13!important;
+  --yn-panel:#101827!important;
+  --yn-panel-2:#172338!important;
+  --yn-border:#263A57!important;
+  --yn-text:#F5F7FB!important;
+  --yn-muted:#AAB8CC!important;
+  --yn-blue:#238BFA!important;
+  --yn-blue-hover:#1476E5!important;
+  --yn-blue-soft:#173D70!important;
+  --yn-mobile-accent:#238BFA!important;
+  --yn-mobile-accent-2:#AAB8CC!important;
+  --yn-mobile-surface:rgba(8,12,19,.98)!important;
+}
+body:not(.light-theme){
+  background:#080C13!important;color:#F5F7FB!important;
+}
+body:not(.light-theme) header,
+body:not(.light-theme) nav,
+body:not(.light-theme) #sidebarMenu,
+body:not(.light-theme) #ynMobileNav{
+  background-color:#0B111C!important;border-color:#263A57!important;
+}
+body:not(.light-theme) #sidebarMenu{color:#F5F7FB!important}
+body:not(.light-theme) header a[href="/deposit"],
+body:not(.light-theme) header a[href="/admin"],
+body:not(.light-theme) header a[href="/login"]{
+  background:#172338!important;color:#F5F7FB!important;
+  border:1px solid #29466B!important;box-shadow:none!important;
+}
+body:not(.light-theme) header a[href="/deposit"] *,
+body:not(.light-theme) header a[href="/admin"] *,
+body:not(.light-theme) header a[href="/login"] *{color:#F5F7FB!important}
+body:not(.light-theme) main .text-white,
+body:not(.light-theme) main .text-gray-100,
+body:not(.light-theme) main .text-gray-200,
+body:not(.light-theme) main .text-gray-300{color:#F5F7FB!important}
+body:not(.light-theme) main .text-gray-400,
+body:not(.light-theme) main .text-gray-500{color:#AAB8CC!important}
+body:not(.light-theme) main .border-gray-800,
+body:not(.light-theme) main .border-gray-700{border-color:#263A57!important}
+
+/* Existing blue/cyan accents become the chosen royal blue. */
+body:not(.light-theme) [class*="bg-blue-"],
+body:not(.light-theme) [class*="bg-cyan-"],
+body:not(.light-theme) [class*="bg-sky-"]{
+  background-color:#238BFA!important;
+}
+body:not(.light-theme) [class*="text-blue-"],
+body:not(.light-theme) [class*="text-cyan-"],
+body:not(.light-theme) [class*="text-sky-"]{color:#65B3FF!important}
+body:not(.light-theme) [class*="border-blue-"],
+body:not(.light-theme) [class*="border-cyan-"],
+body:not(.light-theme) [class*="border-sky-"]{border-color:#238BFA!important}
+
+/* Remove unrelated purple/teal/orange/gold accents; retain their original geometry. */
+body:not(.light-theme) [class*="bg-indigo-"],
+body:not(.light-theme) [class*="bg-violet-"],
+body:not(.light-theme) [class*="bg-purple-"],
+body:not(.light-theme) [class*="bg-teal-"],
+body:not(.light-theme) [class*="bg-amber-"],
+body:not(.light-theme) [class*="bg-orange-"]{
+  background-color:#172338!important;background-image:none!important;
+}
+body:not(.light-theme) [class*="text-indigo-"],
+body:not(.light-theme) [class*="text-violet-"],
+body:not(.light-theme) [class*="text-purple-"],
+body:not(.light-theme) [class*="text-teal-"],
+body:not(.light-theme) [class*="text-amber-"],
+body:not(.light-theme) [class*="text-orange-"]{color:#AAB8CC!important}
+body:not(.light-theme) [class*="border-indigo-"],
+body:not(.light-theme) [class*="border-violet-"],
+body:not(.light-theme) [class*="border-purple-"],
+body:not(.light-theme) [class*="border-teal-"],
+body:not(.light-theme) [class*="border-amber-"],
+body:not(.light-theme) [class*="border-orange-"]{border-color:#29466B!important}
+
+/* Cards and search fields: deep navy surfaces with subtle blue outlines. */
+body:not(.light-theme) .owj-category-card,
+body:not(.light-theme) .owj-subcategory-card,
+body:not(.light-theme) .owj-service-card,
+body:not(.light-theme) .product-panel{
+  background-color:#101827!important;border-color:#263A57!important;color:#F5F7FB!important;
+}
+body:not(.light-theme) .owj-category-image-wrap,
+body:not(.light-theme) .owj-category-image{background-color:#172B49!important}
+body:not(.light-theme) .owj-category-name{color:#F5F7FB!important}
+body:not(.light-theme) input,
+body:not(.light-theme) textarea,
+body:not(.light-theme) select{
+  background-color:#101827!important;color:#F5F7FB!important;border-color:#29466B!important;
+}
+body:not(.light-theme) .yn-home-nav{color:#AAB8CC!important}
+body:not(.light-theme) .yn-home-nav-icon{
+  background:#238BFA!important;color:#07111F!important;border-color:#0B111C!important;
+  box-shadow:0 5px 18px rgba(35,139,250,.22)!important;
+}
+body:not(.light-theme) .yn-home-nav-icon svg{color:#07111F!important}
+body:not(.light-theme) #ynMobileNav a{color:#AAB8CC!important}
+body:not(.light-theme) #ynMobileNav .yn-home-nav{color:#65B3FF!important}
+body:not(.light-theme) .yn-confirm-order{
+  background:#238BFA!important;color:#07111F!important;border-color:#238BFA!important;
+  box-shadow:0 5px 16px rgba(35,139,250,.18)!important;
+}
+
+/* Assistant widget follows the same palette. */
+body:not(.light-theme) #owjBotButton,
+body:not(.light-theme) #owjBotSend{
+  background:#172338!important;border-color:#29466B!important;color:#F5F7FB!important;
+}
+body:not(.light-theme) #owjBotWindow,
+body:not(.light-theme) #owjBotForm{background:#101827!important;border-color:#263A57!important}
+body:not(.light-theme) #owjBotWindow .owj-bot-head{background:#172338!important;border-color:#263A57!important}
+body:not(.light-theme) #owjBotMessages{background:#0B111C!important}
+
+/* Light mode remains available, using a restrained matching blue accent. */
+body.light-theme{
+  --yn-bg:#F5F7FB!important;--yn-panel:#FFFFFF!important;--yn-panel-2:#EDF2F8!important;
+  --yn-border:#D6E0ED!important;--yn-text:#101827!important;--yn-muted:#66758A!important;
+  --yn-blue:#176FC5!important;--yn-blue-hover:#105CA8!important;--yn-blue-soft:#DCEBFA!important;
+  --yn-mobile-accent:#176FC5!important;--yn-mobile-accent-2:#66758A!important;
+  --yn-mobile-surface:rgba(255,255,255,.98)!important;
+  background:#F5F7FB!important;color:#101827!important;
+}
+body.light-theme header,
+body.light-theme nav,
+body.light-theme #sidebarMenu,
+body.light-theme #ynMobileNav{background:#FFFFFF!important;border-color:#D6E0ED!important}
+body.light-theme header a[href="/deposit"],
+body.light-theme header a[href="/admin"],
+body.light-theme header a[href="/login"]{
+  background:#176FC5!important;color:#FFFFFF!important;border:1px solid #176FC5!important;
+}
+body.light-theme header a[href="/deposit"] *,
+body.light-theme header a[href="/admin"] *,
+body.light-theme header a[href="/login"] *{color:#FFFFFF!important}
+body.light-theme main .text-white,
+body.light-theme main .text-gray-100,
+body.light-theme main .text-gray-200,
+body.light-theme main .text-gray-300{color:#101827!important}
+body.light-theme main .text-gray-400,
+body.light-theme main .text-gray-500{color:#66758A!important}
+body.light-theme main .border-gray-800,
+body.light-theme main .border-gray-700{border-color:#D6E0ED!important}
+body.light-theme [class*="bg-blue-"],
+body.light-theme [class*="bg-cyan-"],
+body.light-theme [class*="bg-sky-"]{background-color:#176FC5!important}
+body.light-theme [class*="text-blue-"],
+body.light-theme [class*="text-cyan-"],
+body.light-theme [class*="text-sky-"]{color:#176FC5!important}
+body.light-theme [class*="border-blue-"],
+body.light-theme [class*="border-cyan-"],
+body.light-theme [class*="border-sky-"]{border-color:#B7D2EF!important}
+body.light-theme [class*="bg-indigo-"],
+body.light-theme [class*="bg-violet-"],
+body.light-theme [class*="bg-purple-"],
+body.light-theme [class*="bg-teal-"],
+body.light-theme [class*="bg-amber-"],
+body.light-theme [class*="bg-orange-"]{background-color:#E7EEF7!important}
+body.light-theme [class*="text-indigo-"],
+body.light-theme [class*="text-violet-"],
+body.light-theme [class*="text-purple-"],
+body.light-theme [class*="text-teal-"],
+body.light-theme [class*="text-amber-"],
+body.light-theme [class*="text-orange-"]{color:#53657D!important}
+body.light-theme .owj-category-card,
+body.light-theme .owj-subcategory-card,
+body.light-theme .owj-service-card,
+body.light-theme .product-panel{background:#FFFFFF!important;border-color:#D6E0ED!important;color:#101827!important}
+body.light-theme .owj-category-image-wrap,
+body.light-theme .owj-category-image{background:#E7EEF7!important}
+body.light-theme .owj-category-name{color:#101827!important}
+body.light-theme input,
+body.light-theme textarea,
+body.light-theme select{background:#FFFFFF!important;color:#101827!important;border-color:#D6E0ED!important}
+body.light-theme .yn-home-nav-icon{
+  background:#176FC5!important;color:#FFFFFF!important;border-color:#FFFFFF!important;
+  box-shadow:0 5px 16px rgba(23,111,197,.18)!important;
+}
+body.light-theme .yn-home-nav-icon svg{color:#FFFFFF!important}
+body.light-theme .yn-confirm-order{background:#176FC5!important;color:#FFFFFF!important;border-color:#176FC5!important}
+body.light-theme #owjBotButton,
+body.light-theme #owjBotSend{background:#176FC5!important;border-color:#176FC5!important;color:#FFFFFF!important}
+body.light-theme #owjBotWindow,
+body.light-theme #owjBotForm{background:#FFFFFF!important;border-color:#D6E0ED!important}
+body.light-theme #owjBotWindow .owj-bot-head{background:#EDF2F8!important;border-color:#D6E0ED!important}
+body.light-theme #owjBotMessages{background:#F5F7FB!important}
+
+/* Smooth feedback only; no layout movement or component removal. */
+a,button,[role="button"],input,select,textarea,
+.owj-category-card,.owj-subcategory-card,.owj-service-card,.product-panel,
+#ynMobileNav a,#owjBotButton{
+  transition:background-color .2s ease,color .2s ease,border-color .2s ease,
+  box-shadow .2s ease,opacity .2s ease!important;
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}
+}
+
+
+
+/* YNOVA — clean responsive category/product card grids */
+@media(max-width:639px){
+  main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),
+  main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),
+  main :is(.grid,[style*="display:grid"]):has(> .product-panel){
+    display:grid!important;
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    gap:9px!important;
+    align-items:stretch!important;
+  }
+  main .owj-category-card,
+  main .owj-subcategory-card,
+  main .product-panel{
+    min-width:0!important;
+    height:100%!important;
+    min-height:0!important;
+    display:flex!important;
+    flex-direction:column!important;
+    overflow:hidden!important;
+    border:1px solid var(--yn-border,#263A57)!important;
+    border-radius:13px!important;
+    box-shadow:0 1px 4px rgba(0,0,0,.10)!important;
+    background:var(--yn-panel,#101827)!important;
+  }
+  /* Category image: full-width square, cropped cleanly */
+  main .owj-category-card .owj-category-image-wrap,
+  main .owj-category-card .owj-category-image,
+  main .owj-subcategory-card > img,
+  main .owj-subcategory-card .owj-category-image-wrap{
+    width:100%!important;
+    aspect-ratio:1/1!important;
+    height:auto!important;
+    min-height:0!important;
+    flex:0 0 auto!important;
+    object-fit:cover!important;
+    border-radius:0!important;
+    border-bottom:1px solid var(--yn-border,#263A57)!important;
+  }
+  main .owj-category-card img,
+  main .owj-subcategory-card img{
+    width:100%!important;height:100%!important;
+    aspect-ratio:1/1!important;object-fit:cover!important;
+  }
+  main .owj-category-name{
+    display:-webkit-box!important;
+    -webkit-box-orient:vertical!important;
+    -webkit-line-clamp:2!important;
+    overflow:hidden!important;
+    min-height:2.76em!important;
+    padding:9px 6px 10px!important;
+    margin:0!important;
+    text-align:center!important;
+    font-size:clamp(11px,2.7vw,15px)!important;
+    line-height:1.38!important;
+    font-weight:600!important;
+    overflow-wrap:anywhere!important;
+  }
+  main .owj-category-card > :not(.owj-category-image-wrap):not(.owj-category-image):not(.owj-category-name){
+    min-width:0!important;
+  }
+  /* Product cards: square image, compact details, aligned call-to-action */
+  main .product-panel{gap:0!important}
+  main .product-panel > img,
+  main .product-panel .product-image,
+  main .product-panel .product-image-wrap,
+  main .product-panel [class*="image-wrap"]{
+    width:100%!important;
+    aspect-ratio:1/1!important;
+    height:auto!important;
+    min-height:0!important;
+    flex:0 0 auto!important;
+    object-fit:cover!important;
+    overflow:hidden!important;
+    border-radius:0!important;
+    border-bottom:1px solid var(--yn-border,#263A57)!important;
+  }
+  main .product-panel img{
+    max-width:100%!important;
+    object-fit:cover!important;
+  }
+  main .product-panel [class*="discount"],
+  main .product-panel [class*="badge"]{
+    top:6px!important;right:6px!important;
+    padding:2px 6px!important;border-radius:6px!important;
+    font-size:10px!important;font-weight:700!important;
+    line-height:1.35!important;
+  }
+  main .product-panel .product-title,
+  main .product-panel h3,
+  main .product-panel h4{
+    display:-webkit-box!important;
+    -webkit-box-orient:vertical!important;
+    -webkit-line-clamp:2!important;
+    overflow:hidden!important;
+    min-height:2.76em!important;
+    margin:0!important;padding:8px 6px 0!important;
+    text-align:center!important;
+    font-size:clamp(10.5px,2.55vw,14px)!important;
+    line-height:1.38!important;font-weight:600!important;
+    overflow-wrap:anywhere!important;
+  }
+  main .product-panel .price,
+  main .product-panel [class*="price"]{
+    font-variant-numeric:tabular-nums!important;
+    font-size:clamp(10px,2.45vw,13px)!important;
+    line-height:1.35!important;
+  }
+  main .product-panel [class*="price"]{
+    min-width:0!important;
+  }
+  main .product-panel del,
+  main .product-panel s{
+    font-size:clamp(9px,2.1vw,11px)!important;
+    opacity:.7!important;
+  }
+  main .product-panel button,
+  main .product-panel a[class*="button"],
+  main .product-panel a[class*="btn"]{
+    min-height:34px!important;
+    margin-top:auto!important;
+    margin-inline:6px!important;
+    margin-bottom:8px!important;
+    width:calc(100% - 12px)!important;
+    padding:6px 5px!important;
+    border-radius:9px!important;
+    font-size:clamp(10.5px,2.5vw,13px)!important;
+    line-height:1.25!important;font-weight:600!important;
+  }
+}
+@media(min-width:640px) and (max-width:1023px){
+  main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),
+  main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),
+  main :is(.grid,[style*="display:grid"]):has(> .product-panel){
+    gap:16px!important;align-items:stretch!important;
+  }
+  main .owj-category-card,main .owj-subcategory-card,main .product-panel{border-radius:16px!important}
+  main .product-panel button,main .product-panel a[class*="button"],main .product-panel a[class*="btn"]{min-height:38px!important}
+}
+@media(min-width:1024px){
+  main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),
+  main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),
+  main :is(.grid,[style*="display:grid"]):has(> .product-panel){
+    gap:20px!important;align-items:stretch!important;
+  }
+  main .owj-category-card,main .owj-subcategory-card,main .product-panel{border-radius:16px!important}
+  main .product-panel button,main .product-panel a[class*="button"],main .product-panel a[class*="btn"]{min-height:38px!important}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  main .owj-category-card:hover,main .owj-subcategory-card:hover,main .product-panel:hover{
+    box-shadow:0 3px 10px rgba(0,0,0,.12)!important;
+  }
+}
+
+/* YNOVA responsive card contract */
+@media(max-width:639px){main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),main :is(.grid,[style*="display:grid"]):has(> .product-panel){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important}}
+@media(min-width:640px) and (max-width:1023px){main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),main :is(.grid,[style*="display:grid"]):has(> .product-panel){gap:16px!important}}
+@media(min-width:1024px){main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),main :is(.grid,[style*="display:grid"]):has(> .product-panel){gap:20px!important}}
 </style>
 </body>
 </html>

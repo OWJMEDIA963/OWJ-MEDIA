@@ -2,8 +2,12 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <script>document.documentElement.classList.add("ynova-preload");</script>
-    <style>html.ynova-preload body{visibility:hidden!important}html,body{background:#080C13} :root{--yn-bg:#080C13;--yn-blue:#238BFA;--yn-muted:#AAB8CC;--yn-panel:#101827;--yn-panel-2:#172338;--yn-border:#263A57}</style>
+    <script>
+      (function(){var root=document.documentElement,theme={{ (site_default_theme or 'dark')|tojson }};
+        try{var saved=localStorage.getItem('owj-theme');if(saved==='dark'||saved==='light')theme=saved;}catch(e){}
+        root.classList.add('ynova-preload');if(theme==='light')root.classList.add('light-theme-pending');})();
+    </script>
+    <style>html.ynova-preload body{visibility:hidden!important}html,body{background:#080C13} :root{--yn-bg:#080C13;--yn-blue:#238BFA;--yn-muted:#AAB8CC;--yn-panel:#101827;--yn-panel-2:#172338;--yn-border:#263A57}html.light-theme-pending,html.light-theme-pending body{background:#f3f7ff!important;color-scheme:light}@view-transition{navigation:auto}@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     {% set seo_home = request.endpoint == 'index' %}
     <title>{% block title %}YNOVA STORE | ينوفا ستور{% endblock %}</title>
@@ -772,7 +776,12 @@ body.light-theme .currency-switcher option{background:#fff;color:#17243a}
 </script>
 
     <script id="ynova-preload-release">
-      (function(){var root=document.documentElement,released=false;function show(){if(released)return;released=true;root.classList.remove('ynova-preload');}if(document.readyState==='complete'){show();}else{window.addEventListener('load',show,{once:true});window.addEventListener('pageshow',show,{once:true});}window.setTimeout(show,3500);})();
+      (function(){var root=document.documentElement,released=false;
+        function show(){if(released)return;released=true;root.classList.remove('ynova-preload');}
+        function tailwindReady(){return Array.prototype.some.call(document.head.querySelectorAll('style'),function(s){return s.textContent.indexOf('tailwindcss v4')>-1;});}
+        function wait(){if(released)return;if(tailwindReady()){requestAnimationFrame(show);}else{setTimeout(wait,30);}}
+        if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',wait,{once:true});}else{wait();}
+        window.addEventListener('load',show,{once:true});window.addEventListener('pageshow',show,{once:true});window.setTimeout(show,2500);})();
     </script>
     <script>
         function applyTheme(theme) {
@@ -796,10 +805,11 @@ body.light-theme .currency-switcher option{background:#fff;color:#17243a}
         }
     </script>
 <script>
-(function(){const overlay=document.getElementById('novaLoading');if(!overlay)return;
-document.addEventListener('submit',e=>{if(e.target.matches('form')&&!e.target.dataset.noLoader&&!['owjBotForm','fullChatForm'].includes(e.target.id)&&!e.target.closest('#owjBotWindow')){overlay.classList.add('active');}});
-document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(a&&!a.target&&!a.href.startsWith('javascript:')&&!a.href.includes('#')&&a.origin===location.origin){overlay.classList.add('active');}});
-window.addEventListener('pageshow',()=>overlay.classList.remove('active'));
+(function(){const overlay=document.getElementById('novaLoading');if(!overlay)return;let timer;
+function hide(){clearTimeout(timer);overlay.classList.remove('active');}
+document.addEventListener('submit',e=>{if(!e.defaultPrevented&&e.target.matches('form')&&!e.target.dataset.noLoader&&!['owjBotForm','fullChatForm'].includes(e.target.id)&&!e.target.closest('#owjBotWindow')){overlay.classList.add('active');}});
+document.addEventListener('click',e=>{if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;const a=e.target.closest('a[href]');if(a&&!a.target&&!a.hasAttribute('download')&&!a.pathname.includes('export')&&!a.href.startsWith('javascript:')&&!a.href.includes('#')&&a.origin===location.origin){clearTimeout(timer);timer=setTimeout(()=>overlay.classList.add('active'),350);}});
+window.addEventListener('pageshow',hide);window.addEventListener('pagehide',()=>clearTimeout(timer));
 })();
 </script>
 
@@ -1253,6 +1263,51 @@ a,button,[role="button"],input,select,textarea,
 @media(max-width:639px){main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),main :is(.grid,[style*="display:grid"]):has(> .product-panel){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important}}
 @media(min-width:640px) and (max-width:1023px){main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),main :is(.grid,[style*="display:grid"]):has(> .product-panel){gap:16px!important}}
 @media(min-width:1024px){main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),main :is(.grid,[style*="display:grid"]):has(> .product-panel){gap:20px!important}}
+</style>
+<style id="ynova-polish">
+/* smooth motion */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+a,button,summary,label[for],[role="button"]{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+a,button,summary,.owj-category-card,.owj-subcategory-card{transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease,opacity .18s ease}
+#sidebarMenu,#ynMobileNav,main{overscroll-behavior:contain}
+main{overscroll-behavior:auto}
+#novaLoading.active{animation:ynFade .2s ease}
+@keyframes ynFade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none}a,button,summary{transition:none!important}}
+/* selection and focus use the store blue */
+::selection{background:#2f7df6;color:#fff}
+a:focus-visible,button:focus-visible{outline:2px solid #5aa2ff;outline-offset:2px}
+/* assistant widget: same royal blue identity as the store instead of purple */
+#owjBotButton{background:linear-gradient(135deg,#2f7df6,#1552c4)!important;border-color:#8dbbff!important;box-shadow:0 12px 30px rgba(22,100,230,.34)!important}
+#owjBotWindow{background:#0c1424!important;border-color:rgba(90,162,255,.34)!important;box-shadow:0 24px 70px rgba(3,10,26,.55)!important}
+#owjBotWindow .owj-bot-head{background:linear-gradient(115deg,#123a7a,#0d2450)!important;border-bottom-color:rgba(141,187,255,.2)!important}
+#owjBotWindow>div:not(#owjBotMessages){background:#101b30!important;color:#a9c6f5!important;border-color:rgba(90,162,255,.14)!important}
+#owjBotWindow .owj-bot-head p{color:#bcd4fb!important}
+#owjBotMessages{background:#0b1220!important}
+#owjBotMessages .bot-msg{background:#152238!important;border-color:#27405f!important;color:#eef4ff!important}
+#owjBotMessages .user-msg{background:#1c63d5!important;border-color:#3c80e8!important;color:#fff!important}
+#owjBotMessages .quick-question{background:#172a49!important;border-color:#33598f!important;color:#cfe0ff!important}
+#owjBotForm{background:#101b30!important;border-top-color:#223552!important}
+#owjBotInput{background:#17243b!important;border-color:#2d476c!important;color:#fff!important}
+#owjBotSend{background:linear-gradient(135deg,#2f7df6,#1552c4)!important;color:#fff!important}
+body.light-theme #owjBotButton,body.light-theme #owjBotSend{background:linear-gradient(135deg,#2f6fe8,#2457d6)!important;color:#fff!important}
+body.light-theme #owjBotWindow{background:#fff!important;border-color:#cbd9ee!important;box-shadow:0 22px 60px rgba(30,64,120,.18)!important}
+body.light-theme #owjBotWindow>div:not(#owjBotMessages){background:#eaf1ff!important;color:#1d4a99!important;border-color:#d5e0f0!important}
+body.light-theme #owjBotMessages{background:#f6f9ff!important}
+body.light-theme #owjBotMessages .bot-msg{background:#fff!important;border-color:#d5e0f0!important;color:#172b4d!important}
+body.light-theme #owjBotMessages .user-msg{background:#2457d6!important;color:#fff!important}
+body.light-theme #owjBotMessages .quick-question{background:#eaf1ff!important;border-color:#b9d0f2!important;color:#1d4a99!important}
+body.light-theme #owjBotForm{background:#fff!important;border-top-color:#d5e0f0!important}
+body.light-theme #owjBotInput{background:#f8fbff!important;border-color:#b9cbe5!important;color:#172b4d!important}
+/* wallet balance readable in daylight */
+html body.light-theme header a[href="/deposit"],html body.light-theme header a[href="/deposit"] *{background-color:#eaf2ff!important;color:#173b80!important}
+/* one royal blue across the bottom bar and assistant button */
+html body #ynMobileNav .yn-home-nav-icon{background:linear-gradient(145deg,#4c97ff,#1a5fd6)!important;color:#fff!important;box-shadow:0 7px 22px rgba(47,125,246,.34)!important}
+html body:not(.light-theme) #ynMobileNav a[aria-current="page"]{color:#8dbbff!important;background:rgba(47,125,246,.14)!important}
+html body.light-theme #ynMobileNav a[aria-current="page"]{color:#1d4fc4!important;background:#eaf1ff!important}
+html body.light-theme #ynMobileNav .yn-home-nav-icon{background:linear-gradient(145deg,#4c8bf5,#2457d6)!important;color:#fff!important}
+html body:not(.light-theme) #owjBotButton,html body:not(.light-theme) #owjBotSend{background:linear-gradient(135deg,#2f7df6,#1552c4)!important;color:#fff!important;border-color:#5d9cff!important}
 </style>
 </body>
 </html>

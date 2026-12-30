@@ -147,11 +147,11 @@
       <label class="text-[11px] font-bold text-gray-300">مزوّد الذكاء الاصطناعي
         <select id="novaAiProvider" name="provider" class="mt-1 w-full rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
           <option value="gemini" {% if ai_config and ai_config.provider == 'gemini' %}selected{% endif %}>Google Gemini</option>
-          <option value="openai" {% if not ai_config or ai_config.provider == 'openai' %}selected{% endif %}>ChatGPT / OpenAI أو API متوافق</option>
+          <option value="openai" {% if ai_config and ai_config.provider == 'openai' %}selected{% endif %}>ChatGPT / OpenAI أو API متوافق</option>
         </select>
       </label>
       <label class="text-[11px] font-bold text-gray-300">اسم النموذج
-        <input name="model" required maxlength="160" value="{{ ai_config.model if ai_config else 'gpt-4o-mini' }}" placeholder="gpt-4o-mini أو gemini-2.5-flash" class="mt-1 w-full rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
+        <input name="model" required maxlength="160" value="{{ ai_config.model if ai_config else 'gemini-3.8-flash' }}" placeholder="gemini-3.8-flash" class="mt-1 w-full rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white">
       </label>
       <label id="novaAiEndpointWrap" class="sm:col-span-2 text-[11px] font-bold text-gray-300">رابط API (اترك الافتراضي لـ OpenAI، أو ضع رابط مزوّد متوافق)
         <input name="api_url" maxlength="500" value="{{ ai_config.api_url if ai_config and ai_config.provider == 'openai' else 'https://api.openai.com/v1' }}" placeholder="https://api.openai.com/v1" class="mt-1 w-full rounded-xl border border-gray-700 bg-gray-900 p-3 text-xs text-white" dir="ltr">

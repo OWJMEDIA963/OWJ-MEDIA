@@ -249,7 +249,7 @@ class User(db.Model):
     role = db.Column(db.String(20), default='user')
     balance_usd = db.Column(db.Float, default=0.0)
     loyalty_points = db.Column(db.Integer, default=0, nullable=False)
-    referral_code = db.Column(db.String(20), unique=True, index=True, default='')
+    referral_code = db.Column(db.String(20), unique=True, index=True, default=None)
     referred_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True, index=True)
     referral_rewarded = db.Column(db.Boolean, default=False, nullable=False)
     is_verified = db.Column(db.Boolean, default=False)
@@ -844,7 +844,7 @@ def login_required(fn):
             session.clear()
             return redirect(url_for('login'))
         if user.is_banned:
-            session.clear()
+            session.clear(); session['banned_uid'] = user.id
             return redirect(url_for('banned_account', user_id=user.id))
         if user.role == 'balance_sender' and request.endpoint not in ('balance_sender_dashboard', 'balance_sender_send', 'logout'):
             return redirect(url_for('balance_sender_dashboard'))
@@ -937,6 +937,77 @@ def process_weekly_merchant_bonus(user):
         application.last_bonus_at = now
         db.session.commit()
 
+# ---------------- YNOVA security layer ----------------
+USERNAME_PATTERN = re.compile(r'[A-Za-z0-9_\u0621-\u064A\u0660-\u0669.\-]{3,40}')
+RESERVED_USERNAMES = {'admin', 'administrator', 'root', 'support', 'system', 'ynova', 'ynovastore', 'ynova_store', 'nova', 'مدير', 'الادارة', 'الإدارة', 'الدعم'}
+_LOGIN_FAILURES = {}
+_MAX_REQUEST_BYTES = 12 * 1024 * 1024  # admins keep the large limit for backups
+
+
+def _login_keys(username):
+    name = (username or '').strip().lower()[:80]
+    return ((('ip', request.remote_addr, name), 8), (('name', name), 30))
+
+
+def login_is_blocked(username):
+    cutoff = datetime.utcnow() - timedelta(minutes=10)
+    for key, limit in _login_keys(username):
+        recent = [t for t in _LOGIN_FAILURES.get(key, []) if t > cutoff]
+        if len(recent) >= limit:
+            return True
+    return False
+
+
+def record_login_failure(username):
+    cutoff = datetime.utcnow() - timedelta(minutes=10)
+    if len(_LOGIN_FAILURES) > 5000:
+        for key in [k for k, v in _LOGIN_FAILURES.items() if not v or v[-1] <= cutoff]:
+            _LOGIN_FAILURES.pop(key, None)
+    for key, _ in _login_keys(username):
+        _LOGIN_FAILURES[key] = [t for t in _LOGIN_FAILURES.get(key, []) if t > cutoff] + [datetime.utcnow()]
+
+
+def is_local_path(value):
+    return bool(value) and value.startswith('/') and not value.startswith('//') and '\\' not in value \
+        and not any(ord(c) < 32 for c in value) and not urlparse(value).netloc
+
+
+def lock_row(model, row_id):
+    # Row lock (PostgreSQL) so two parallel requests cannot spend or credit the same money twice.
+    return db.session.query(model).filter_by(id=row_id).with_for_update().populate_existing().first()
+
+
+@app.before_request
+def security_guard():
+    if request.method not in ('POST', 'PUT', 'PATCH', 'DELETE'):
+        return None
+    if (request.content_length or 0) > _MAX_REQUEST_BYTES:
+        user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
+        if not user or user.role != 'admin':
+            abort(413)
+    if request.path.startswith('/api/v1/'):
+        return None  # authenticated by API key, not by cookies
+    source = request.headers.get('Origin') or request.headers.get('Referer')
+    if source:
+        site_host = urlparse(app.config['SITE_URL']).netloc
+        allowed = {request.host.lower(), site_host, 'www.' + site_host}
+        if urlparse(source).netloc.lower() not in allowed:
+            abort(403)
+    return None
+
+
+@app.after_request
+def security_headers(response):
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+    response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    if app.config['SESSION_COOKIE_SECURE']:
+        response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000')
+    if request.endpoint == 'flat_public_asset' and response.status_code == 200:
+        response.headers['Cache-Control'] = 'public, max-age=604800'
+    return response
+
+
 @app.before_request
 def enforce_account_ban():
     user_id = session.get('user_id')
@@ -946,7 +1017,7 @@ def enforce_account_ban():
     if user and user.is_trusted_merchant and not user.is_banned and request.endpoint not in {'static'}:
         process_weekly_merchant_bonus(user)
     if user and user.is_banned and request.endpoint not in {'banned_account', 'submit_ban_appeal', 'logout', 'static'}:
-        session.clear()
+        session.clear(); session['banned_uid'] = user.id
         return redirect(url_for('banned_account', user_id=user.id))
     # Optional per-account site lock. All pages stay inaccessible until unlocked.
     if user and request.endpoint not in {'static', 'site_lock', 'site_lock_unlock', 'logout'}:
@@ -1030,8 +1101,8 @@ def digital_accounts_store():
 @app.route('/store/accounts/<int:product_id>/buy', methods=['POST'])
 @login_required
 def buy_digital_account(product_id):
-    product=DigitalAccountProduct.query.filter_by(id=product_id,is_available=True).first_or_404()
-    user=current_user()
+    product=DigitalAccountProduct.query.filter_by(id=product_id,is_available=True).with_for_update().first_or_404()
+    user=lock_row(User, session['user_id'])
     if user.balance_usd < product.price:
         flash('رصيدك غير كافٍ. اشحن محفظتك ثم أعد المحاولة.','error')
         return redirect(url_for('digital_accounts_store'))
@@ -1242,7 +1313,7 @@ def _verify_firebase_id_token(id_token):
 
 def _safe_local_next(value):
     value = (value or '').strip()
-    if value.startswith('/') and not value.startswith('//') and not urlparse(value).netloc:
+    if is_local_path(value):
         return value
     return url_for('index')
 
@@ -1266,6 +1337,7 @@ def _google_token_from_request():
 
 def _finish_google_login(user, next_value=''):
     if user.is_banned:
+        session.clear(); session['banned_uid'] = user.id
         return jsonify(ok=False, message='هذا الحساب موقوف حالياً.', redirect=url_for('banned_account', user_id=user.id)), 403
     session.clear()
     session.permanent = True
@@ -1315,8 +1387,8 @@ def google_auth_complete():
         return error
     username = str(payload.get('username') or '').strip()
     phone = str(payload.get('phone') or '').strip()[:40]
-    if not re.fullmatch(r'[A-Za-z0-9_\u0600-\u06FF.-]{3,80}', username):
-        return jsonify(ok=False, message='اسم المستخدم يجب أن يكون من 3 إلى 80 حرفاً، ويمكن استخدام الحروف والأرقام والشرطة السفلية.'), 400
+    if not USERNAME_PATTERN.fullmatch(username) or username.lower() in RESERVED_USERNAMES:
+        return jsonify(ok=False, message='اسم المستخدم يجب أن يكون من 3 إلى 40 حرفاً، ويمكن استخدام الحروف والأرقام والشرطة السفلية.'), 400
     try:
         # Re-check under the write transaction so repeated requests cannot create duplicates.
         user = User.query.filter_by(firebase_uid=identity['uid']).first()
@@ -1346,9 +1418,14 @@ def google_auth_complete():
 @app.route('/login', methods=['GET','POST'])
 def login():
     if request.method == 'POST':
-        user = User.query.filter_by(username=request.form.get('username','').strip()).first()
+        username = request.form.get('username','').strip()
+        if login_is_blocked(username):
+            flash('محاولات كثيرة. انتظر 10 دقائق ثم حاول مجدداً.', 'error')
+            return render_template('page_login.html', next_url=request.args.get('next', '')), 429
+        user = User.query.filter_by(username=username).first()
         if user and user.check_password(request.form.get('password','')):
             if user.is_banned:
+                session.clear(); session['banned_uid'] = user.id
                 return redirect(url_for('banned_account', user_id=user.id))
             if user.role == 'balance_sender_disabled':
                 flash('تم إيقاف حساب مدير إرسال الرصيد. راجع إدارة الموقع.', 'error')
@@ -1359,9 +1436,10 @@ def login():
                 return redirect(url_for('balance_sender_dashboard'))
             target = (request.form.get('next') or request.args.get('next') or '').strip()
             # Only allow local relative paths; prevent open redirects to external sites.
-            if target.startswith('/') and not target.startswith('//') and not urlparse(target).netloc:
+            if is_local_path(target):
                 return redirect(target)
             return redirect(url_for('index'))
+        record_login_failure(username)
         flash('اسم المستخدم أو كلمة المرور غير صحيحة.', 'error')
     return render_template('page_login.html', next_url=request.args.get('next', ''))
 
@@ -1370,9 +1448,11 @@ def register():
     if request.method == 'POST':
         username = request.form.get('username','').strip()
         password = request.form.get('password','')
-        if len(username) < 3 or len(password) < 8:
-            flash('اسم المستخدم 3 أحرف على الأقل وكلمة المرور 8 أحرف على الأقل.', 'error')
-        elif User.query.filter_by(username=username).first():
+        if not USERNAME_PATTERN.fullmatch(username) or username.lower() in RESERVED_USERNAMES:
+            flash('اسم المستخدم من 3 إلى 40 حرفاً: حروف وأرقام و _ . - فقط، بدون مسافات، وبعض الأسماء محجوزة.', 'error')
+        elif len(password) < 8:
+            flash('كلمة المرور 8 أحرف على الأقل.', 'error')
+        elif User.query.filter(db.func.lower(User.username) == username.lower()).first():
             flash('اسم المستخدم مستخدم بالفعل.', 'error')
         else:
             invite_code = (request.form.get('referral_code') or '').strip().upper()
@@ -1388,7 +1468,7 @@ def register():
             session['user_id'] = user.id
             flash('تم إنشاء الحساب بنجاح.', 'success')
             target = (request.form.get('next') or request.args.get('next') or '').strip()
-            if target.startswith('/') and not target.startswith('//') and not urlparse(target).netloc:
+            if is_local_path(target):
                 return redirect(target)
             return redirect(url_for('index'))
     return render_template('page_register.html', next_url=request.form.get('next') or request.args.get('next', ''))
@@ -1686,6 +1766,7 @@ def public_api_create_order():
     if total <= 0:
         return jsonify(success=False, error='invalid_service_price'), 409
     # Check balance before contacting a provider; debit only after provider acceptance.
+    user = lock_row(User, user.id)
     if float(user.balance_usd or 0) + 1e-9 < total:
         return jsonify(success=False, error='insufficient_balance', balance=round(float(user.balance_usd or 0), 2), required=round(total, 4), currency='USD'), 402
     provider_order_id = ''
@@ -2107,6 +2188,7 @@ def place_order(service_id):
             else:
                 discount = min(total, total * (applied_coupon.discount_percent or 0) / 100 + (applied_coupon.discount_fixed or 0))
                 total = max(0.0, total - discount)
+    user = lock_row(User, user.id)
     if user.balance_usd < total:
         flash('رصيدك غير كافٍ. يرجى شحن المحفظة أولاً.', 'error'); return redirect(url_for('deposit'))
     provider_order_id = ''
@@ -2269,7 +2351,7 @@ def deposit():
             amount = (entered_amount * 1000) / rate
         else:
             amount = entered_amount
-        if entered_amount <= 0 or amount <= 0:
+        if not math.isfinite(entered_amount) or not math.isfinite(amount) or entered_amount <= 0 or amount <= 0:
             flash('أدخل مبلغاً صحيحاً.', 'error')
         else:
             payment_id = request.form.get('payment_method_id', type=int)
@@ -2429,7 +2511,7 @@ def _validate_ai_endpoint(provider, endpoint):
     return endpoint.rstrip('/')
 
 
-def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False):
+def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False, history=None):
     api_key = reveal_api_key(config.encrypted_api_key)
     if not api_key:
         raise ValueError('لم يتم حفظ مفتاح API بعد.')
@@ -2440,19 +2522,29 @@ def _call_ai_provider(config, user_message, system_prompt=None, test_mode=False)
     if test_mode:
         user_message = 'أجب بكلمة واحدة فقط: OK'
     if config.provider == 'gemini':
+        model = model.removeprefix('models/')
+        if not re.fullmatch(r'[A-Za-z0-9._\-]+', model):
+            raise ValueError('اسم نموذج Gemini غير صالح.')
         endpoint = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
-        response = requests.post(endpoint, params={'key': api_key}, json={
+        contents = [{'role': 'model' if role == 'model' else 'user', 'parts': [{'text': text[:2000]}]} for role, text in (history or [])]
+        contents.append({'role': 'user', 'parts': [{'text': user_message[:4000]}]})
+        # The key travels in a header so it never appears in URLs or server logs.
+        response = requests.post(endpoint, headers={'x-goog-api-key': api_key}, json={
             'systemInstruction': {'parts': [{'text': instructions[:12000]}]},
-            'contents': [{'role': 'user', 'parts': [{'text': user_message[:4000]}]}],
-            'generationConfig': {'temperature': 0.4, 'maxOutputTokens': 900}
+            'contents': contents,
+            # Newer Gemini models spend part of this budget on internal reasoning.
+            'generationConfig': {'maxOutputTokens': 4096}
         }, timeout=(8, 30))
-        payload = response.json() if response.content else {}
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {}
         if not response.ok:
             error = (payload.get('error') or {}).get('message') if isinstance(payload, dict) else ''
             raise ValueError(f'Gemini API رفض الطلب ({response.status_code}): {str(error or "تحقق من المفتاح واسم النموذج")[:300]}')
         candidates = payload.get('candidates') or []
         parts = (((candidates[0] or {}).get('content') or {}).get('parts') or []) if candidates else []
-        answer = '\n'.join(str(part.get('text') or '') for part in parts if isinstance(part, dict)).strip()
+        answer = '\n'.join(str(part.get('text') or '') for part in parts if isinstance(part, dict) and not part.get('thought')).strip()
     else:
         endpoint = _validate_ai_endpoint('openai', config.api_url)
         if not endpoint.endswith('/chat/completions'):
@@ -2725,7 +2817,10 @@ def support_ticket(ticket_id):
                             db.session.flush()
                             context = (ai_config.instructions or 'أنت مساعد خدمة عملاء YNOVA STORE. أجب بالعربية باختصار ووضوح. إذا لم تعرف الحل فاطلب تحويل المحادثة لموظف، ولا تخترع معلومات.')
                             context += '\n\nأنت داخل محادثة دعم رسمية. لا تدّع تنفيذ عمليات على حساب العميل. إذا كانت المشكلة تحتاج صلاحية إدارية فاطلب منه الضغط على زر التواصل مع الموظف.'
-                            bot_reply = _call_ai_provider(ai_config, content, system_prompt=context)
+                            earlier = (SupportMessage.query.filter_by(ticket_id=ticket.id)
+                                       .order_by(SupportMessage.id.desc()).offset(1).limit(8).all())
+                            history = [('user' if m.sender_role == 'user' else 'model', m.content) for m in reversed(earlier)]
+                            bot_reply = _call_ai_provider(ai_config, content, system_prompt=context, history=history)
                         except Exception:
                             app.logger.warning('Support bot AI call failed; details suppressed.')
                     if not bot_reply:
@@ -2813,6 +2908,10 @@ def push_subscribe():
     endpoint, p256dh, auth = sub.get('endpoint'), keys.get('p256dh'), keys.get('auth')
     if not all(isinstance(v, str) and v for v in (endpoint, p256dh, auth)):
         return jsonify(ok=False, error='بيانات الاشتراك غير مكتملة'), 400
+    try:
+        _validate_ai_endpoint('openai', endpoint.split('?')[0])
+    except ValueError:
+        return jsonify(ok=False, error='رابط الاشتراك غير صالح'), 400
     existing = PushSubscription.query.filter_by(endpoint=endpoint).first()
     if existing:
         existing.user_id, existing.p256dh, existing.auth = current_user().id, p256dh, auth
@@ -2889,7 +2988,7 @@ def review_social_reward(req_id):
 @app.route('/profile/redeem-points', methods=['POST'])
 @login_required
 def redeem_loyalty_points():
-    user = current_user()
+    user = lock_row(User, session['user_id'])
     points = user.loyalty_points or 0
     if points < 100:
         flash('تحتاج إلى 100 نقطة على الأقل لتحويلها إلى دولار واحد.', 'error')
@@ -3364,14 +3463,14 @@ def employee_verification(req_id):
 @app.route('/account-banned/<int:user_id>', methods=['GET'])
 def banned_account(user_id):
     user = db.session.get(User, user_id)
-    if not user or not user.is_banned:
+    if not user or not user.is_banned or session.get('banned_uid') != user.id:
         return redirect(url_for('login'))
     return render_template('page_account_banned.html', user=user)
 
 @app.route('/account-banned/<int:user_id>/appeal', methods=['POST'])
 def submit_ban_appeal(user_id):
     user = db.session.get(User, user_id)
-    if not user or not user.is_banned:
+    if not user or not user.is_banned or session.get('banned_uid') != user.id:
         return redirect(url_for('login'))
     appeal = request.form.get('appeal', '').strip()
     if len(appeal) < 10:
@@ -3471,13 +3570,13 @@ def admin_account_action():
 @app.route('/admin/handle_deposit/<int:deposit_id>', methods=['POST'])
 @admin_required
 def handle_deposit(deposit_id):
-    deposit = DepositRequest.query.get_or_404(deposit_id)
+    deposit = lock_row(DepositRequest, deposit_id) or abort(404)
     action = request.form.get('action', '').strip()
     if deposit.status != 'قيد المراجعة':
         flash('تمت معالجة طلب التحويل هذا سابقاً.', 'error')
         return redirect(url_for('admin_deposits_page'))
     if action == 'approve':
-        user = db.session.get(User, deposit.user_id)
+        user = lock_row(User, deposit.user_id)
         if not user:
             flash('تعذر العثور على حساب صاحب الطلب.', 'error')
             return redirect(url_for('admin_deposits_page'))
@@ -3602,7 +3701,7 @@ def withdraw_balance():
 @admin_required
 def send_balance():
     user=User.query.get(request.form.get('user_id',type=int)); amount=request.form.get('amount',type=float)
-    if not user or amount is None or amount <= 0: flash('تحقق من ID والمبلغ.', 'error')
+    if not user or amount is None or not math.isfinite(amount) or amount <= 0: flash('تحقق من ID والمبلغ.', 'error')
     else: user.balance_usd += amount; db.session.commit(); flash('تم إرسال الرصيد.', 'success')
     return redirect(url_for('admin_wallet_page'))
 
@@ -5028,19 +5127,6 @@ with app.app_context():
         catalog_columns = {column['name'] for column in inspect(db.engine).get_columns('smm_catalog_service')}
         if 'display_name_ar' not in catalog_columns:
             db.session.execute(db.text("ALTER TABLE smm_catalog_service ADD COLUMN display_name_ar VARCHAR(240) DEFAULT ''"))
-            db.session.commit()
-    except Exception:
-        db.session.rollback()
-    # Create the requested employee account once; never overwrite an existing account/password.
-    try:
-        staff = User.query.filter_by(username='ali').first()
-        if not staff:
-            staff = User(username='ali', full_name='موظف YNOVA STORE', role='employee', balance_usd=0)
-            staff.set_password('20102010aayyss')
-            db.session.add(staff)
-            db.session.commit()
-        elif staff.role != 'admin' and staff.role != 'employee':
-            staff.role = 'employee'
             db.session.commit()
     except Exception:
         db.session.rollback()

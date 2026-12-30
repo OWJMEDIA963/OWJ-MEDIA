@@ -50,7 +50,7 @@
     <style>html.light-theme-pending body{background:#f5f7fb!important;color:#172033!important}</style>
     <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="/assets/asset_tailwind.css?v=9">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Cairo', sans-serif; background-color: #0b0f19; color: #f3f4f6; touch-action: manipulation; }
@@ -541,90 +541,7 @@ body.light-theme .currency-switcher{background:#fff!important;color:#17243a!impo
 body.light-theme .currency-switcher option{background:#fff;color:#17243a}
 </style>
 
-</head>
-<body class="min-h-screen flex flex-col justify-between pb-28 {% if active_store_campaign and active_store_campaign.layout_style == 'full' %}yn-campaign-full{% endif %}" {% if active_store_campaign %}style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }}"{% endif %}>
-<script>document.body.classList.toggle('light-theme', document.documentElement.dataset.initialTheme === 'light');</script>
-
-
-
-    <div id="sidebarOverlay" onclick="toggleSidebar()"></div>
-
-    <!-- القائمة الجانبية -->
-    <div id="sidebarMenu">
-        <div>
-            <div class="flex items-center justify-between mb-8 pb-4 border-b border-gray-800">
-                <div class="flex items-center gap-3">
-                    <div class="w-12 h-12 shrink-0 flex items-center justify-center"><img src="/assets/asset_ynova-logo.png" class="w-full h-full object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"></div>
-                    <div>
-                        <h3 class="text-sm font-black text-white">YNOVA STORE</h3>
-                        <p class="text-[11px] text-gray-400">الخدمات الرقمية</p>
-                    </div>
-                </div>
-                <button onclick="toggleSidebar()" class="text-gray-400 hover:text-white p-2">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
-            
-            <button type="button" onclick="toggleTheme()" class="w-full flex items-center justify-between px-4 py-3 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-xs font-bold mb-4"><span>المظهر: ليلي / نهاري</span><span id="themeToggleIcon">☀️</span></button>
-            <form method="post" action="/currency/set" class="mb-4 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3">
-              <label for="storeCurrencyMenu" class="mb-2 block text-xs font-black text-sky-200">💱 عملة عرض الأسعار</label>
-              <select id="storeCurrencyMenu" name="currency" onchange="this.form.submit()" class="currency-switcher w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-bold text-white">
-                <option value="USD" {% if store_currency == 'USD' %}selected{% endif %}>الدولار الأمريكي ($)</option>
-                <option value="SYP" {% if store_currency == 'SYP' %}selected{% endif %} {% if currency_rate <= 0 %}disabled{% endif %}>الليرة السورية (ل.س)</option>
-              </select>
-              {% if currency_rate > 0 %}<p class="mt-2 text-[10px] text-slate-400">1 دولار = {{ currency_rate|syp_short }} ليرة سورية</p>{% else %}<p class="mt-2 text-[10px] text-amber-300">الليرة ستتوفر بعد تحديد سعر الصرف من الإدارة.</p>{% endif %}
-            </form>
-            <div id="novaSortableMenu" class="space-y-4" aria-label="روابط القائمة">
-                <a href="/" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
-                    <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                    <span>الرئيسية</span>
-                </a>
-
-                <a href="/deposit" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
-                    <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.5 7.5A2.5 2.5 0 016 5h12a2.5 2.5 0 012.5 2.5v11A2.5 2.5 0 0118 21H6a2.5 2.5 0 01-2.5-2.5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M3.5 8h17M15.5 14h2.5M7 5V3.8A1.8 1.8 0 018.8 2h6.4A1.8 1.8 0 0117 3.8V5"/></svg>
-                    <span>شحن المحفظة</span>
-                </a>
-                <a href="/partners" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
-                    <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 20v-1.5a4.5 4.5 0 00-4.5-4.5h-3A4.5 4.5 0 004 18.5V20"/><circle cx="10" cy="7" r="4"/><path d="M17 11a4 4 0 100-8m3 17v-1.5a4.5 4.5 0 00-3.2-4.3"/></svg>
-                    <span>عملاؤنا المميزون</span>
-                </a>
-                <a href="/about" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
-                    <svg class="w-5 h-5 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span>من نحن والتواصل</span>
-                </a>
-                <a href="/ai_bot" class="yn-ai-menu flex items-center gap-4 px-4 py-3.5 bg-cyan-950/40 text-cyan-300 rounded-2xl text-xs font-bold border border-cyan-500/30">
-                    <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                    <span>المساعد الذكي</span>
-                </a>
-                {% if current_user %}
-                <a href="/support" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
-                    <svg class="w-5 h-5 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4z"/><path d="m4 7 8 6 8-6"/></svg><span>تواصل مع الدعم</span>
-                </a>
-                <a href="/store/accounts/my" class="yn-purchases-menu flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800"><svg class="w-5 h-5 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg><span>مشترياتي</span></a>{% if current_user and current_user.role == 'admin' %}<a href="/admin/digital-accounts" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800"><svg class="w-5 h-5 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10M7 13h4"/></svg><span>إدارة متجر الحسابات</span></a>{% endif %}<a href="/notifications" class="yn-notify-menu flex items-center justify-between gap-3 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
-                    <span class="flex items-center gap-4"><svg class="w-5 h-5 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span>الإشعارات</span></span>
-                    {% if unread_notification_count %}<span class="min-w-5 rounded-full bg-rose-500 px-1.5 py-0.5 text-center text-[10px] text-white">{{ unread_notification_count }}</span>{% endif %}
-                </a>
-                {% if current_user.role == 'admin' %}
-                <a href="/admin/requests-extra" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800"><svg class="w-5 h-5 text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg><span>طلبات التاجر و API</span></a><a href="/admin/support" class="flex items-center gap-4 px-4 py-3.5 bg-amber-500/10 text-amber-300 rounded-2xl text-xs font-bold border border-amber-500/30">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 21V4m0 1h13l-3 4 3 4H5"/></svg><span>الشكاوى والرسائل</span>
-                </a>
-                {% endif %}
-                {% endif %}
-                <a href="/profile" class="yn-account-menu flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
-                    <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                    <span>حسابي الشخصي</span>
-                </a>
-            </div>
-        </div>
-        
-        <div class="pt-4 border-t border-gray-800 text-center">
-            {% if current_user %}
-            <a href="/logout" class="block bg-rose-500/10 border border-rose-500/30 text-rose-400 py-3 rounded-2xl text-xs font-bold mb-3">تسجيل الخروج</a>
-            {% endif %}
-            <p class="text-[10px] text-gray-500">© 2026 YNOVA STORE</p>
-        </div>
-    </div>
-
-    <style>
+<style>
       .yn-header-inner{min-width:0}
       .yn-header-actions{flex:0 0 auto}
       .yn-header-actions a[aria-label="الإشعارات"],.yn-header-actions a[aria-label="رصيدي وشحن المحفظة"]{flex-shrink:0}
@@ -632,46 +549,7 @@ body.light-theme .currency-switcher option{background:#fff;color:#17243a}
       @media(max-width:480px){.yn-header-inner{gap:6px}.yn-header-inner>div:first-child{gap:6px}.yn-header-inner>div:first-child>a{gap:5px;font-size:13px}.yn-header-inner>div:first-child>a img{width:27px;height:27px}.yn-header-actions{gap:5px!important}.yn-header-actions a[aria-label="الإشعارات"]{width:36px;height:36px}.yn-header-actions a[aria-label="رصيدي وشحن المحفظة"]{padding:7px 8px!important;gap:5px!important;font-size:10px!important}.yn-header-actions a[href="/admin"]{padding:7px 8px!important;font-size:10px!important}}
       @media(max-width:360px){.yn-header-inner{padding-left:8px!important;padding-right:8px!important}.yn-header-inner>div:first-child>button{padding:6px!important}.yn-header-actions a[aria-label="رصيدي وشحن المحفظة"] span{max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
     </style>
-    <!-- رأس الصفحة -->
-    <header class="bg-gray-900/80 border-b border-gray-800 sticky top-0 z-40 backdrop-blur-md">
-        <div class="yn-header-inner max-w-6xl mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-                <button onclick="toggleSidebar()" class="text-gray-300 p-2 bg-gray-800 rounded-xl">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
-                </button>
-                <a href="/" class="text-sm font-black text-white flex items-center gap-1.5 min-w-0 shrink" aria-label="YNOVA STORE - ينوفا ستور">
-                    <img src="/assets/asset_ynova-logo.png" class="w-8 h-8 md:w-9 md:h-9 shrink-0 object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async">
-                    <span class="yn-header-brand-name">YNOVA STORE</span>
-                    {% if current_user and current_user.is_verified %}
-                    <svg class="w-4 h-4 text-cyan-400" fill="currentColor" viewBox="0 0 20 20"><path d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.25a.75.75 0 00-1.14-.976l-3.36 3.92-1.74-1.74a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.12-.08l4-4.5z"/></svg>
-                    {% endif %}
-                    
-                </a>
-            </div>
-            <div class="yn-header-actions flex items-center gap-1.5 sm:gap-2 shrink-0">
-                {% if current_user %}
-                <a href="/notifications" aria-label="الإشعارات" class="relative inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-700 bg-slate-800/70 text-blue-200"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>{% if unread_notification_count %}<span class="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-[9px] font-black text-white flex items-center justify-center">{{unread_notification_count}}</span>{% endif %}</a><a href="/deposit" aria-label="رصيدي وشحن المحفظة" class="inline-flex items-center gap-2 bg-blue-500/10 border border-blue-400/30 text-blue-300 px-3.5 py-1.5 rounded-xl text-xs font-black hover:bg-blue-500/15 transition-colors">
-                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="2.5"/><path d="M3 9h18M16 14h2M6 6V4.8A1.8 1.8 0 017.8 3h10.4A1.8 1.8 0 0120 4.8V6"/></svg>
-                    <span>{{ current_user.balance_usd|display_balance }}</span>
-                </a>
-                {% if current_user.role == 'admin' %}
-                <a href="/admin" class="bg-amber-500 text-gray-950 px-3 py-1.5 rounded-xl text-xs font-black">لوحة التحكم</a>
-                {% endif %}
-                {% else %}
-                <a href="/login" class="bg-cyan-500 text-gray-950 px-3.5 py-1.5 rounded-xl text-xs font-black">دخول</a>
-                {% endif %}
-            </div>
-        </div>
-    </header>
-
-    {% if active_store_campaign %}
-    <section id="ynCampaignBanner" class="yn-campaign-banner yn-campaign-{{ active_store_campaign.layout_style }} yn-animation-{{ active_store_campaign.animation }}" style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }};">
-      {% if active_store_campaign.image_url %}<div class="yn-campaign-image" style="background-image:url('{{ active_store_campaign.image_url|e }}')"></div>{% endif %}
-      <div class="yn-campaign-inner"><span class="yn-campaign-kicker">عرض خاص من YNOVA STORE</span><h2>{{ active_store_campaign.banner_text or active_store_campaign.title }}</h2>{% if active_store_campaign.message %}<p>{{ active_store_campaign.message }}</p>{% endif %}
-      {% if active_store_campaign.ends_at %}<div class="yn-campaign-timer-wrap">ينتهي العرض خلال <strong id="ynCampaignTimer" data-end="{{ active_store_campaign.ends_at.isoformat() }}Z">--:--:--</strong></div>{% endif %}
-      {% if active_store_campaign.discount_percent %}<span class="yn-campaign-discount">خصم {{ active_store_campaign.discount_percent|money }}%</span>{% endif %}</div>
-    </section>
-    <style>
+<style>
       .yn-campaign-banner{position:relative;isolation:isolate;overflow:hidden;margin:10px auto 14px;width:calc(100% - 24px);max-width:1320px;border:1px solid color-mix(in srgb,var(--campaign-accent) 55%,transparent);border-radius:20px;background:var(--campaign-bg);color:var(--campaign-text);box-shadow:0 12px 35px rgba(0,0,0,.22)}
       .yn-campaign-inner{position:relative;z-index:2;padding:16px 18px;text-align:center}.yn-campaign-kicker{display:inline-block;color:var(--campaign-accent);font-size:10px;font-weight:900;letter-spacing:.08em}.yn-campaign-inner h2{font-size:clamp(19px,4vw,32px);font-weight:1000;margin:5px 0}.yn-campaign-inner p{font-size:12px;line-height:1.7;opacity:.9;margin:4px auto;max-width:760px}.yn-campaign-timer-wrap{font-size:11px;margin-top:9px}.yn-campaign-timer-wrap strong{display:inline-block;margin-inline-start:5px;padding:5px 10px;border-radius:9px;background:var(--campaign-accent);color:#111827;font-variant-numeric:tabular-nums}.yn-campaign-discount{display:inline-flex;margin-top:9px;padding:5px 13px;border-radius:999px;background:var(--campaign-accent);color:#111827;font-size:12px;font-weight:1000}
       .yn-campaign-image{position:absolute;inset:0;background-position:center;background-size:cover;opacity:.22;z-index:0}.yn-campaign-event .yn-campaign-inner{padding:22px 18px}.yn-campaign-strip .yn-campaign-inner{padding:9px 14px}.yn-campaign-strip .yn-campaign-inner h2{font-size:16px;display:inline-block;margin:0 8px}.yn-campaign-strip .yn-campaign-inner p{display:inline;font-size:11px}.yn-campaign-full:before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse at 10% 0%,color-mix(in srgb,var(--campaign-accent) 12%,transparent),transparent 45%);animation:ynCampaignAmbient 7s ease-in-out infinite alternate}.yn-campaign-full main,.yn-campaign-full header{position:relative;z-index:1}.yn-campaign-full{background-image:radial-gradient(ellipse at 50% -10%,color-mix(in srgb,var(--campaign-accent) 13%,transparent),transparent 58%)}.yn-campaign-full header{background:color-mix(in srgb,var(--campaign-bg) 90%,#050816)!important;border-bottom:1px solid color-mix(in srgb,var(--campaign-accent) 45%,transparent)!important}.yn-campaign-full main .owj-category-card,.yn-campaign-full main .owj-service-card{border-color:color-mix(in srgb,var(--campaign-accent) 40%,#263b60)!important;box-shadow:0 8px 25px color-mix(in srgb,var(--campaign-accent) 9%,transparent)!important}.yn-campaign-full main h1,.yn-campaign-full main h2{ text-shadow:0 2px 18px color-mix(in srgb,var(--campaign-accent) 22%,transparent)}
@@ -680,57 +558,6 @@ body.light-theme .currency-switcher option{background:#fff;color:#17243a}
       @media(max-width:640px){.yn-campaign-banner{width:calc(100% - 16px);border-radius:15px;margin:8px auto 10px}.yn-campaign-inner{padding:13px 10px}.yn-campaign-event .yn-campaign-inner{padding:16px 10px}}
       @media(prefers-reduced-motion:reduce){.yn-campaign-banner,.yn-campaign-banner:before,.yn-campaign-banner:after,.yn-campaign-inner,.yn-campaign-full:before{animation:none!important}}
     </style>
-    <script>
-      (()=>{const el=document.getElementById('ynCampaignTimer');if(!el)return;const end=new Date(el.dataset.end.replace(' ','T'));const tick=()=>{let ms=Math.max(0,end.getTime()-Date.now());const d=Math.floor(ms/86400000);ms%=86400000;const h=Math.floor(ms/3600000);ms%=3600000;const m=Math.floor(ms/60000);const sec=Math.floor(ms%60000/1000);el.textContent=(d?d+' يوم ':'')+[h,m,sec].map(x=>String(x).padStart(2,'0')).join(':');if(end.getTime()<=Date.now())location.reload();};tick();setInterval(tick,1000);})();
-    </script>
-    {% endif %}
-    <main class="flex-1">{% block content %}{% endblock %}</main>
-    {% with toast_messages = get_flashed_messages(with_categories=true) %}
-      {% if toast_messages %}<div id="owjToastStack" aria-live="polite" aria-atomic="false">
-        {% for category, message in toast_messages %}
-          {% set tone = 'success' if category == 'success' else ('warning' if category in ['warning','warn'] else ('info' if category in ['info','message'] else 'error')) %}
-          <div class="owj-toast {{ tone }}" role="status">
-            <span class="text-lg leading-5">{% if tone == 'success' %}✓{% elif tone == 'warning' %}⚠{% elif tone == 'info' %}ⓘ{% else %}✕{% endif %}</span>
-            <p class="flex-1 text-xs sm:text-sm font-bold leading-6">{{ message }}</p>
-            <button type="button" class="owj-toast-close rounded-lg px-2 text-lg leading-5 opacity-80 hover:opacity-100" aria-label="إغلاق التنبيه">×</button>
-          </div>
-        {% endfor %}
-      </div>{% endif %}
-    {% endwith %}
-    <script>
-    (()=>{const stack=document.getElementById('owjToastStack');if(!stack)return;stack.querySelectorAll('.owj-toast').forEach(toast=>{let timer=setTimeout(close,5200);function close(){clearTimeout(timer);toast.classList.add('hide');setTimeout(()=>toast.remove(),320);}toast.querySelector('.owj-toast-close')?.addEventListener('click',close);});})();
-    </script>
-
-    <!-- شريط التنقل السفلي -->
-    <nav id="ynMobileNav" aria-label="التنقل الرئيسي" class="fixed bottom-0 left-0 right-0 bg-gray-950/95 border-t border-gray-800/80 backdrop-blur-lg z-40 py-2.5 px-4 shadow-2xl">
-        <div class="max-w-md mx-auto flex items-center justify-around text-center">
-            <a href="/my_orders" {% if request.path == '/my_orders' %}aria-current="page"{% endif %} class="text-gray-400 hover:text-cyan-400 text-[11px] font-bold flex flex-col items-center gap-1">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
-                <span>طلباتي</span>
-            </a>
-            <a href="/deposit" {% if request.path == '/deposit' %}aria-current="page"{% endif %} class="text-gray-400 hover:text-cyan-400 text-[11px] font-bold flex flex-col items-center gap-1">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
-                <span>الشحن</span>
-            </a>
-            <a href="/" {% if request.path == '/' %}aria-current="page"{% endif %} class="yn-home-nav text-cyan-400 text-xs font-black flex flex-col items-center gap-1">
-                <div class="yn-home-nav-icon w-12 h-12 -mt-6 bg-cyan-500 rounded-full flex items-center justify-center text-gray-950 shadow-2xl border-4 border-[#0b0f19]">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                </div>
-                <span>الرئيسية</span>
-            </a>
-            <a href="/store/accounts" {% if request.path.startswith('/store/accounts') %}aria-current="page"{% endif %} class="text-gray-400 hover:text-cyan-400 text-[11px] font-bold flex flex-col items-center gap-1" aria-label="متجر الحسابات">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7h18l-2 13H5L3 7Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 7a4 4 0 0 1 8 0"/></svg>
-                <span>المتجر</span>
-            </a>
-            <a href="/profile" {% if request.path == '/profile' %}aria-current="page"{% endif %} class="text-gray-400 hover:text-cyan-400 text-[11px] font-bold flex flex-col items-center gap-1">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                <span>حسابي</span>
-            </a>
-        </div>
-    </nav>
-
-
-<!-- مساعد YNOVA STORE العائم: هوية محادثة بنفسجي/نيلي مستقلة عن ألوان المتجر -->
 <style>
  #owjBotButton{background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;border:1px solid #c4b5fd;box-shadow:0 12px 32px rgba(99,102,241,.38)}
  #owjBotWindow{background:#111126;border:1px solid rgba(167,139,250,.42);box-shadow:0 24px 70px rgba(20,12,55,.58)}
@@ -745,59 +572,6 @@ body.light-theme .currency-switcher option{background:#fff;color:#17243a}
  #owjBotMessages .quick-question{background:#30285b;border:1px solid #6d5ca8;color:#ddd6fe}
  @media(max-width:480px){ #owjBotWindow{bottom:6.1rem;left:.75rem;width:calc(100vw - 1.5rem);max-width:none}#owjBotMessages{height: min(56vh,390px)}}
 </style>
-<button id="owjBotButton" type="button" aria-label="فتح مساعد YNOVA STORE" aria-controls="owjBotWindow" aria-expanded="false" class="fixed bottom-24 left-4 z-50 w-14 h-14 rounded-full flex items-center justify-center active:scale-95 transition">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-7 h-7"><rect x="3" y="7" width="18" height="13" rx="4"/><path d="M12 3v4M8 13h.01M16 13h.01M9 17h6"/></svg>
- <span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#111126]"></span>
-</button>
-<section id="owjBotWindow" dir="rtl" role="dialog" aria-label="مساعد YNOVA STORE" aria-modal="false" class="fixed bottom-40 left-4 z-50 w-[calc(100vw-2rem)] max-w-sm hidden overflow-hidden rounded-3xl">
- <header class="owj-bot-head flex items-center justify-between p-4">
-  <div class="flex items-center gap-3"><div class="w-11 h-11 shrink-0 flex items-center justify-center"><img src="/assets/asset_ynova-logo.png" class="w-full h-full object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"></div><div><h2 class="text-sm font-black text-white">مساعد YNOVA STORE</h2><p class="text-[10px] text-violet-200 flex items-center gap-1"><span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span> جاهز لمساعدتك</p></div></div>
-  <button id="owjBotClose" type="button" aria-label="إغلاق المحادثة" class="w-9 h-9 rounded-xl bg-white/10 text-white hover:bg-white/20 text-xl">×</button>
- </header>
- <div class="px-4 py-2 bg-[#1c1938] text-[10px] text-violet-200 border-b border-violet-400/10">اسأل عن الخدمات أو الطلبات أو شحن المحفظة</div>
- <div id="owjBotMessages" aria-live="polite" class="h-80 overflow-y-auto p-4 space-y-3 text-xs">
-  <div class="bot-msg max-w-[92%] p-3 leading-6">أهلاً بك في YNOVA STORE<br>أنا مساعدك الرقمي، كيف فيني أساعدك اليوم؟
-   <div class="mt-3 flex flex-wrap gap-2"><button type="button" data-question="كيف أطلب خدمة؟" class="quick-question rounded-xl px-3 py-2">طريقة الطلب</button><button type="button" data-question="كيف أشحن رصيدي؟" class="quick-question rounded-xl px-3 py-2">شحن الرصيد</button><button type="button" data-question="كيف أتابع طلباتي؟" class="quick-question rounded-xl px-3 py-2">متابعة الطلبات</button></div>
-  </div>
- </div>
- <form id="owjBotForm" data-no-loader="true" class="flex items-center gap-2 p-3"><input id="owjBotInput" type="text" maxlength="1000" autocomplete="off" required placeholder="اكتب رسالتك هنا..." class="min-w-0 flex-1 rounded-xl px-3 py-3 text-xs outline-none"/><button id="owjBotSend" type="submit" class="rounded-xl px-4 py-3 text-xs font-black disabled:opacity-50">إرسال</button></form>
-</section>
-<script>
-(() => {
- const button=document.getElementById('owjBotButton'),win=document.getElementById('owjBotWindow'),close=document.getElementById('owjBotClose'),form=document.getElementById('owjBotForm'),input=document.getElementById('owjBotInput'),messages=document.getElementById('owjBotMessages'),send=document.getElementById('owjBotSend');
- if(!button||!win||!form)return;
- function toggleBot(show){win.classList.toggle('hidden',!show);button.setAttribute('aria-expanded',String(show));if(show)input.focus();}
- button.addEventListener('click',()=>toggleBot(win.classList.contains('hidden')));close.addEventListener('click',()=>toggleBot(false));
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){toggleBot(false);document.getElementById('sidebarMenu')?.classList.remove('open');document.getElementById('sidebarOverlay')?.classList.remove('open');}});
- function addMessage(text,type){const el=document.createElement('div');el.className=(type==='user'?'user-msg mr-auto':'bot-msg')+' max-w-[92%] p-3 leading-6 whitespace-pre-wrap break-words';el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;return el;}
- async function askBot(question){if(!question.trim()||send.disabled)return;addMessage(question,'user');send.disabled=true;input.disabled=true;const waiting=addMessage('عم حضّرلك الرد...','bot');try{const res=await fetch('/api/ai_chat',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},credentials:'same-origin',body:JSON.stringify({message:question})});const ct=res.headers.get('content-type')||'';if(!ct.includes('application/json'))throw new Error('تعذّر قراءة رد الخادم. حدّث الصفحة وسجّل الدخول مجدداً إذا لزم الأمر.');const data=await res.json();if(!res.ok){waiting.textContent=data.reply||'تعذّر تنفيذ الطلب. حاول مجدداً.';return;}waiting.textContent=typeof data.reply==='string'&&data.reply.trim()?data.reply:'لم يصل رد واضح. حاول مجدداً.';}catch(e){waiting.textContent=e.message||'تعذّر الوصول للمساعد. تحقق من اتصالك وحاول مجدداً.';}finally{send.disabled=false;input.disabled=false;input.focus();messages.scrollTop=messages.scrollHeight;}}
- form.addEventListener('submit',async e=>{e.preventDefault();const q=input.value.trim();if(!q)return;input.value='';await askBot(q);});messages.addEventListener('click',e=>{const b=e.target.closest('[data-question]');if(b)askBot(b.dataset.question);});
-})();
-</script>
-
-    
-    <script>
-        function applyTheme(theme) {
-            const isLight = theme === 'light';
-            document.body.classList.toggle('light-theme', isLight);
-            document.documentElement.classList.toggle('light-theme-pending', isLight);
-            const icon = document.getElementById('themeToggleIcon');
-            if (icon) icon.textContent = isLight ? '🌙' : '☀️';
-            const meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', isLight ? '#f5f7fb' : '#0b0f19');
-        }
-        function toggleTheme() {
-            const next = document.body.classList.contains('light-theme') ? 'dark' : 'light';
-            try { localStorage.setItem('owj-theme', next); } catch (e) {}
-            applyTheme(next);
-        }
-        try { applyTheme(localStorage.getItem('owj-theme') || document.documentElement.dataset.initialTheme || {{ (site_default_theme or 'dark')|tojson }}); } catch (e) { applyTheme({{ (site_default_theme or 'dark')|tojson }}); }
-        function toggleSidebar() {
-            document.getElementById('sidebarMenu').classList.toggle('open');
-            document.getElementById('sidebarOverlay').classList.toggle('open');
-        }
-    </script>
-
 <style id="yn-mobile-first-refresh">
 :root{--yn-mobile-nav-h:74px;--yn-mobile-accent:#20c5d5;--yn-mobile-accent-2:#2476dc;--yn-mobile-surface:rgba(12,22,39,.94)}
 @media(max-width:639px){
@@ -825,8 +599,6 @@ body.light-theme #ynMobileNav a{color:#61738c!important}
 body.light-theme #ynMobileNav .yn-home-nav{color:#174d73!important}
 body.light-theme #ynMobileNav .yn-home-nav-icon{border-color:#f8fbff!important}
 </style>
-
-
 <style id="nova-assistant-matching-theme">
  #owjBotButton,#owjBotSend{background:linear-gradient(135deg,#102a4c,#1b4777)!important;border-color:#365b83!important;color:#fff!important;box-shadow:0 12px 32px rgba(16,42,76,.32)!important}
  #owjBotWindow{background:#0d1f36!important;border-color:#254365!important;box-shadow:0 24px 70px rgba(3,12,26,.45)!important}
@@ -1249,14 +1021,6 @@ a,button,[role="button"],input,select,textarea,
 @media(min-width:640px) and (max-width:1023px){main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),main :is(.grid,[style*="display:grid"]):has(> .product-panel){gap:16px!important}}
 @media(min-width:1024px){main :is(.grid,[style*="display:grid"]):has(> .owj-category-card),main :is(.grid,[style*="display:grid"]):has(> .owj-subcategory-card),main :is(.grid,[style*="display:grid"]):has(> .product-panel){gap:20px!important}}
 </style>
-<div id="novaLoading" aria-live="polite" role="status" aria-label="جاري إتمام العملية"><div class="yn-orbit" aria-hidden="true"><img src="/assets/asset_ynova-logo.png" alt="" width="320" height="320"></div></div>
-<script>
-(function(){const overlay=document.getElementById('novaLoading');if(!overlay)return;
-document.addEventListener('submit',e=>{if(e.defaultPrevented)return;if(e.target.matches('form')&&!e.target.dataset.noLoader&&!['owjBotForm','fullChatForm'].includes(e.target.id)&&!e.target.closest('#owjBotWindow')){overlay.classList.add('active');}});
-document.addEventListener('click',e=>{if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;const a=e.target.closest('a[href]');if(a&&!a.target&&!a.hasAttribute('download')&&!a.pathname.includes('export')&&!a.href.startsWith('javascript:')&&!a.href.includes('#')&&a.origin===location.origin){overlay.classList.add('active');}});
-window.addEventListener('pageshow',()=>overlay.classList.remove('active'));
-})();
-</script>
 <style id="ynova-polish">
 /* smooth motion */
 a,button,summary,label[for],[role="button"]{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -1300,14 +1064,251 @@ html body.light-theme #ynMobileNav .yn-home-nav-icon{background:linear-gradient(
 html body:not(.light-theme) #owjBotButton,html body:not(.light-theme) #owjBotSend{background:linear-gradient(135deg,#2f7df6,#1552c4)!important;color:#fff!important;border-color:#5d9cff!important}
 /* small loading pill: no dimming, no black screen */
 html body #novaLoading,html body.light-theme #novaLoading{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;align-items:center;padding:16px}
-.yn-orbit{position:relative;width:76px;height:76px;display:grid;place-items:center;border-radius:50%;background:#0b1733;box-shadow:0 12px 30px rgba(8,24,60,.34);animation:ynPop .2s ease both}
-.yn-orbit:before{content:"";position:absolute;inset:4px;border-radius:50%;border:3px solid rgba(141,187,255,.18);border-top-color:#5aa2ff;border-right-color:#2f7df6;animation:ynSpin .85s linear infinite}
-html body .yn-orbit img{width:40px!important;height:40px!important;object-fit:contain;margin:0!important}
-@keyframes ynSpin{to{transform:rotate(360deg)}}
-html body.light-theme .yn-orbit{background:#fff;box-shadow:0 12px 30px rgba(30,64,120,.2);border:1px solid #dbe5f2}
-html body.light-theme .yn-orbit:before{border-color:rgba(37,99,235,.14);border-top-color:#2457d6;border-right-color:#2f7df6}
-html body.light-theme .yn-orbit img{filter:drop-shadow(0 0 1px rgba(11,23,51,.75))}
+/* loading: logo with three bouncing dots */
+.yn-load{display:grid;justify-items:center;gap:12px;animation:ynPop .2s ease both}
+html body .yn-load img{width:54px!important;height:54px!important;object-fit:contain;margin:0!important}
+html body.light-theme .yn-load img{filter:drop-shadow(0 0 1px rgba(11,23,51,.75))}
+.yn-load p{display:flex;gap:6px;margin:0}
+.yn-load p i{width:8px;height:8px;border-radius:50%;background:#2f7df6;animation:ynDot .9s ease-in-out infinite}
+.yn-load p i:nth-child(2){animation-delay:.12s}.yn-load p i:nth-child(3){animation-delay:.24s}
+@keyframes ynDot{40%{transform:translateY(-8px)}}
 @keyframes ynPop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
 </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between pb-28 {% if active_store_campaign and active_store_campaign.layout_style == 'full' %}yn-campaign-full{% endif %}" {% if active_store_campaign %}style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }}"{% endif %}>
+<script>document.body.classList.toggle('light-theme', document.documentElement.dataset.initialTheme === 'light');</script>
+
+
+
+    <div id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+    <!-- القائمة الجانبية -->
+    <div id="sidebarMenu">
+        <div>
+            <div class="flex items-center justify-between mb-8 pb-4 border-b border-gray-800">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 shrink-0 flex items-center justify-center"><img src="/assets/asset_ynova-logo.png" class="w-full h-full object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"></div>
+                    <div>
+                        <h3 class="text-sm font-black text-white">YNOVA STORE</h3>
+                        <p class="text-[11px] text-gray-400">الخدمات الرقمية</p>
+                    </div>
+                </div>
+                <button onclick="toggleSidebar()" class="text-gray-400 hover:text-white p-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            
+            <button type="button" onclick="toggleTheme()" class="w-full flex items-center justify-between px-4 py-3 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-xs font-bold mb-4"><span>المظهر: ليلي / نهاري</span><span id="themeToggleIcon">☀️</span></button>
+            <form method="post" action="/currency/set" class="mb-4 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3">
+              <label for="storeCurrencyMenu" class="mb-2 block text-xs font-black text-sky-200">💱 عملة عرض الأسعار</label>
+              <select id="storeCurrencyMenu" name="currency" onchange="this.form.submit()" class="currency-switcher w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-bold text-white">
+                <option value="USD" {% if store_currency == 'USD' %}selected{% endif %}>الدولار الأمريكي ($)</option>
+                <option value="SYP" {% if store_currency == 'SYP' %}selected{% endif %} {% if currency_rate <= 0 %}disabled{% endif %}>الليرة السورية (ل.س)</option>
+              </select>
+              {% if currency_rate > 0 %}<p class="mt-2 text-[10px] text-slate-400">1 دولار = {{ currency_rate|syp_short }} ليرة سورية</p>{% else %}<p class="mt-2 text-[10px] text-amber-300">الليرة ستتوفر بعد تحديد سعر الصرف من الإدارة.</p>{% endif %}
+            </form>
+            <div id="novaSortableMenu" class="space-y-4" aria-label="روابط القائمة">
+                <a href="/" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
+                    <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                    <span>الرئيسية</span>
+                </a>
+
+                <a href="/deposit" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
+                    <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.5 7.5A2.5 2.5 0 016 5h12a2.5 2.5 0 012.5 2.5v11A2.5 2.5 0 0118 21H6a2.5 2.5 0 01-2.5-2.5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M3.5 8h17M15.5 14h2.5M7 5V3.8A1.8 1.8 0 018.8 2h6.4A1.8 1.8 0 0117 3.8V5"/></svg>
+                    <span>شحن المحفظة</span>
+                </a>
+                <a href="/partners" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
+                    <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 20v-1.5a4.5 4.5 0 00-4.5-4.5h-3A4.5 4.5 0 004 18.5V20"/><circle cx="10" cy="7" r="4"/><path d="M17 11a4 4 0 100-8m3 17v-1.5a4.5 4.5 0 00-3.2-4.3"/></svg>
+                    <span>عملاؤنا المميزون</span>
+                </a>
+                <a href="/about" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
+                    <svg class="w-5 h-5 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span>من نحن والتواصل</span>
+                </a>
+                <a href="/ai_bot" class="yn-ai-menu flex items-center gap-4 px-4 py-3.5 bg-cyan-950/40 text-cyan-300 rounded-2xl text-xs font-bold border border-cyan-500/30">
+                    <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                    <span>المساعد الذكي</span>
+                </a>
+                {% if current_user %}
+                <a href="/support" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
+                    <svg class="w-5 h-5 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4z"/><path d="m4 7 8 6 8-6"/></svg><span>تواصل مع الدعم</span>
+                </a>
+                <a href="/store/accounts/my" class="yn-purchases-menu flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800"><svg class="w-5 h-5 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg><span>مشترياتي</span></a>{% if current_user and current_user.role == 'admin' %}<a href="/admin/digital-accounts" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800"><svg class="w-5 h-5 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10M7 13h4"/></svg><span>إدارة متجر الحسابات</span></a>{% endif %}<a href="/notifications" class="yn-notify-menu flex items-center justify-between gap-3 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
+                    <span class="flex items-center gap-4"><svg class="w-5 h-5 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span>الإشعارات</span></span>
+                    {% if unread_notification_count %}<span class="min-w-5 rounded-full bg-rose-500 px-1.5 py-0.5 text-center text-[10px] text-white">{{ unread_notification_count }}</span>{% endif %}
+                </a>
+                {% if current_user.role == 'admin' %}
+                <a href="/admin/requests-extra" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800"><svg class="w-5 h-5 text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg><span>طلبات التاجر و API</span></a><a href="/admin/support" class="flex items-center gap-4 px-4 py-3.5 bg-amber-500/10 text-amber-300 rounded-2xl text-xs font-bold border border-amber-500/30">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 21V4m0 1h13l-3 4 3 4H5"/></svg><span>الشكاوى والرسائل</span>
+                </a>
+                {% endif %}
+                {% endif %}
+                <a href="/profile" class="yn-account-menu flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
+                    <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                    <span>حسابي الشخصي</span>
+                </a>
+            </div>
+        </div>
+        
+        <div class="pt-4 border-t border-gray-800 text-center">
+            {% if current_user %}
+            <a href="/logout" class="block bg-rose-500/10 border border-rose-500/30 text-rose-400 py-3 rounded-2xl text-xs font-bold mb-3">تسجيل الخروج</a>
+            {% endif %}
+            <p class="text-[10px] text-gray-500">© 2026 YNOVA STORE</p>
+        </div>
+    </div>
+
+    <!-- رأس الصفحة -->
+    <header class="bg-gray-900/80 border-b border-gray-800 sticky top-0 z-40 backdrop-blur-md">
+        <div class="yn-header-inner max-w-6xl mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+                <button onclick="toggleSidebar()" class="text-gray-300 p-2 bg-gray-800 rounded-xl">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+                <a href="/" class="text-sm font-black text-white flex items-center gap-1.5 min-w-0 shrink" aria-label="YNOVA STORE - ينوفا ستور">
+                    <img src="/assets/asset_ynova-logo.png" class="w-8 h-8 md:w-9 md:h-9 shrink-0 object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async">
+                    <span class="yn-header-brand-name">YNOVA STORE</span>
+                    {% if current_user and current_user.is_verified %}
+                    <svg class="w-4 h-4 text-cyan-400" fill="currentColor" viewBox="0 0 20 20"><path d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.25a.75.75 0 00-1.14-.976l-3.36 3.92-1.74-1.74a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.12-.08l4-4.5z"/></svg>
+                    {% endif %}
+                    
+                </a>
+            </div>
+            <div class="yn-header-actions flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {% if current_user %}
+                <a href="/notifications" aria-label="الإشعارات" class="relative inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-700 bg-slate-800/70 text-blue-200"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>{% if unread_notification_count %}<span class="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-[9px] font-black text-white flex items-center justify-center">{{unread_notification_count}}</span>{% endif %}</a><a href="/deposit" aria-label="رصيدي وشحن المحفظة" class="inline-flex items-center gap-2 bg-blue-500/10 border border-blue-400/30 text-blue-300 px-3.5 py-1.5 rounded-xl text-xs font-black hover:bg-blue-500/15 transition-colors">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="2.5"/><path d="M3 9h18M16 14h2M6 6V4.8A1.8 1.8 0 017.8 3h10.4A1.8 1.8 0 0120 4.8V6"/></svg>
+                    <span>{{ current_user.balance_usd|display_balance }}</span>
+                </a>
+                {% if current_user.role == 'admin' %}
+                <a href="/admin" class="bg-amber-500 text-gray-950 px-3 py-1.5 rounded-xl text-xs font-black">لوحة التحكم</a>
+                {% endif %}
+                {% else %}
+                <a href="/login" class="bg-cyan-500 text-gray-950 px-3.5 py-1.5 rounded-xl text-xs font-black">دخول</a>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    {% if active_store_campaign %}
+    <section id="ynCampaignBanner" class="yn-campaign-banner yn-campaign-{{ active_store_campaign.layout_style }} yn-animation-{{ active_store_campaign.animation }}" style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }};">
+      {% if active_store_campaign.image_url %}<div class="yn-campaign-image" style="background-image:url('{{ active_store_campaign.image_url|e }}')"></div>{% endif %}
+      <div class="yn-campaign-inner"><span class="yn-campaign-kicker">عرض خاص من YNOVA STORE</span><h2>{{ active_store_campaign.banner_text or active_store_campaign.title }}</h2>{% if active_store_campaign.message %}<p>{{ active_store_campaign.message }}</p>{% endif %}
+      {% if active_store_campaign.ends_at %}<div class="yn-campaign-timer-wrap">ينتهي العرض خلال <strong id="ynCampaignTimer" data-end="{{ active_store_campaign.ends_at.isoformat() }}Z">--:--:--</strong></div>{% endif %}
+      {% if active_store_campaign.discount_percent %}<span class="yn-campaign-discount">خصم {{ active_store_campaign.discount_percent|money }}%</span>{% endif %}</div>
+    </section>
+    <script>
+      (()=>{const el=document.getElementById('ynCampaignTimer');if(!el)return;const end=new Date(el.dataset.end.replace(' ','T'));const tick=()=>{let ms=Math.max(0,end.getTime()-Date.now());const d=Math.floor(ms/86400000);ms%=86400000;const h=Math.floor(ms/3600000);ms%=3600000;const m=Math.floor(ms/60000);const sec=Math.floor(ms%60000/1000);el.textContent=(d?d+' يوم ':'')+[h,m,sec].map(x=>String(x).padStart(2,'0')).join(':');if(end.getTime()<=Date.now())location.reload();};tick();setInterval(tick,1000);})();
+    </script>
+    {% endif %}
+    <main class="flex-1">{% block content %}{% endblock %}</main>
+    {% with toast_messages = get_flashed_messages(with_categories=true) %}
+      {% if toast_messages %}<div id="owjToastStack" aria-live="polite" aria-atomic="false">
+        {% for category, message in toast_messages %}
+          {% set tone = 'success' if category == 'success' else ('warning' if category in ['warning','warn'] else ('info' if category in ['info','message'] else 'error')) %}
+          <div class="owj-toast {{ tone }}" role="status">
+            <span class="text-lg leading-5">{% if tone == 'success' %}✓{% elif tone == 'warning' %}⚠{% elif tone == 'info' %}ⓘ{% else %}✕{% endif %}</span>
+            <p class="flex-1 text-xs sm:text-sm font-bold leading-6">{{ message }}</p>
+            <button type="button" class="owj-toast-close rounded-lg px-2 text-lg leading-5 opacity-80 hover:opacity-100" aria-label="إغلاق التنبيه">×</button>
+          </div>
+        {% endfor %}
+      </div>{% endif %}
+    {% endwith %}
+    <script>
+    (()=>{const stack=document.getElementById('owjToastStack');if(!stack)return;stack.querySelectorAll('.owj-toast').forEach(toast=>{let timer=setTimeout(close,5200);function close(){clearTimeout(timer);toast.classList.add('hide');setTimeout(()=>toast.remove(),320);}toast.querySelector('.owj-toast-close')?.addEventListener('click',close);});})();
+    </script>
+
+    <!-- شريط التنقل السفلي -->
+    <nav id="ynMobileNav" aria-label="التنقل الرئيسي" class="fixed bottom-0 left-0 right-0 bg-gray-950/95 border-t border-gray-800/80 backdrop-blur-lg z-40 py-2.5 px-4 shadow-2xl">
+        <div class="max-w-md mx-auto flex items-center justify-around text-center">
+            <a href="/my_orders" {% if request.path == '/my_orders' %}aria-current="page"{% endif %} class="text-gray-400 hover:text-cyan-400 text-[11px] font-bold flex flex-col items-center gap-1">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+                <span>طلباتي</span>
+            </a>
+            <a href="/deposit" {% if request.path == '/deposit' %}aria-current="page"{% endif %} class="text-gray-400 hover:text-cyan-400 text-[11px] font-bold flex flex-col items-center gap-1">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                <span>الشحن</span>
+            </a>
+            <a href="/" {% if request.path == '/' %}aria-current="page"{% endif %} class="yn-home-nav text-cyan-400 text-xs font-black flex flex-col items-center gap-1">
+                <div class="yn-home-nav-icon w-12 h-12 -mt-6 bg-cyan-500 rounded-full flex items-center justify-center text-gray-950 shadow-2xl border-4 border-[#0b0f19]">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                </div>
+                <span>الرئيسية</span>
+            </a>
+            <a href="/store/accounts" {% if request.path.startswith('/store/accounts') %}aria-current="page"{% endif %} class="text-gray-400 hover:text-cyan-400 text-[11px] font-bold flex flex-col items-center gap-1" aria-label="متجر الحسابات">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7h18l-2 13H5L3 7Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 7a4 4 0 0 1 8 0"/></svg>
+                <span>المتجر</span>
+            </a>
+            <a href="/profile" {% if request.path == '/profile' %}aria-current="page"{% endif %} class="text-gray-400 hover:text-cyan-400 text-[11px] font-bold flex flex-col items-center gap-1">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                <span>حسابي</span>
+            </a>
+        </div>
+    </nav>
+
+
+<!-- مساعد YNOVA STORE العائم: هوية محادثة بنفسجي/نيلي مستقلة عن ألوان المتجر -->
+<button id="owjBotButton" type="button" aria-label="فتح مساعد YNOVA STORE" aria-controls="owjBotWindow" aria-expanded="false" class="fixed bottom-24 left-4 z-50 w-14 h-14 rounded-full flex items-center justify-center active:scale-95 transition">
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-7 h-7"><rect x="3" y="7" width="18" height="13" rx="4"/><path d="M12 3v4M8 13h.01M16 13h.01M9 17h6"/></svg>
+ <span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#111126]"></span>
+</button>
+<section id="owjBotWindow" dir="rtl" role="dialog" aria-label="مساعد YNOVA STORE" aria-modal="false" class="fixed bottom-40 left-4 z-50 w-[calc(100vw-2rem)] max-w-sm hidden overflow-hidden rounded-3xl">
+ <header class="owj-bot-head flex items-center justify-between p-4">
+  <div class="flex items-center gap-3"><div class="w-11 h-11 shrink-0 flex items-center justify-center"><img src="/assets/asset_ynova-logo.png" class="w-full h-full object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"></div><div><h2 class="text-sm font-black text-white">مساعد YNOVA STORE</h2><p class="text-[10px] text-violet-200 flex items-center gap-1"><span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span> جاهز لمساعدتك</p></div></div>
+  <button id="owjBotClose" type="button" aria-label="إغلاق المحادثة" class="w-9 h-9 rounded-xl bg-white/10 text-white hover:bg-white/20 text-xl">×</button>
+ </header>
+ <div class="px-4 py-2 bg-[#1c1938] text-[10px] text-violet-200 border-b border-violet-400/10">اسأل عن الخدمات أو الطلبات أو شحن المحفظة</div>
+ <div id="owjBotMessages" aria-live="polite" class="h-80 overflow-y-auto p-4 space-y-3 text-xs">
+  <div class="bot-msg max-w-[92%] p-3 leading-6">أهلاً بك في YNOVA STORE<br>أنا مساعدك الرقمي، كيف فيني أساعدك اليوم؟
+   <div class="mt-3 flex flex-wrap gap-2"><button type="button" data-question="كيف أطلب خدمة؟" class="quick-question rounded-xl px-3 py-2">طريقة الطلب</button><button type="button" data-question="كيف أشحن رصيدي؟" class="quick-question rounded-xl px-3 py-2">شحن الرصيد</button><button type="button" data-question="كيف أتابع طلباتي؟" class="quick-question rounded-xl px-3 py-2">متابعة الطلبات</button></div>
+  </div>
+ </div>
+ <form id="owjBotForm" data-no-loader="true" class="flex items-center gap-2 p-3"><input id="owjBotInput" type="text" maxlength="1000" autocomplete="off" required placeholder="اكتب رسالتك هنا..." class="min-w-0 flex-1 rounded-xl px-3 py-3 text-xs outline-none"/><button id="owjBotSend" type="submit" class="rounded-xl px-4 py-3 text-xs font-black disabled:opacity-50">إرسال</button></form>
+</section>
+<script>
+(() => {
+ const button=document.getElementById('owjBotButton'),win=document.getElementById('owjBotWindow'),close=document.getElementById('owjBotClose'),form=document.getElementById('owjBotForm'),input=document.getElementById('owjBotInput'),messages=document.getElementById('owjBotMessages'),send=document.getElementById('owjBotSend');
+ if(!button||!win||!form)return;
+ function toggleBot(show){win.classList.toggle('hidden',!show);button.setAttribute('aria-expanded',String(show));if(show)input.focus();}
+ button.addEventListener('click',()=>toggleBot(win.classList.contains('hidden')));close.addEventListener('click',()=>toggleBot(false));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){toggleBot(false);document.getElementById('sidebarMenu')?.classList.remove('open');document.getElementById('sidebarOverlay')?.classList.remove('open');}});
+ function addMessage(text,type){const el=document.createElement('div');el.className=(type==='user'?'user-msg mr-auto':'bot-msg')+' max-w-[92%] p-3 leading-6 whitespace-pre-wrap break-words';el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;return el;}
+ async function askBot(question){if(!question.trim()||send.disabled)return;addMessage(question,'user');send.disabled=true;input.disabled=true;const waiting=addMessage('عم حضّرلك الرد...','bot');try{const res=await fetch('/api/ai_chat',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},credentials:'same-origin',body:JSON.stringify({message:question})});const ct=res.headers.get('content-type')||'';if(!ct.includes('application/json'))throw new Error('تعذّر قراءة رد الخادم. حدّث الصفحة وسجّل الدخول مجدداً إذا لزم الأمر.');const data=await res.json();if(!res.ok){waiting.textContent=data.reply||'تعذّر تنفيذ الطلب. حاول مجدداً.';return;}waiting.textContent=typeof data.reply==='string'&&data.reply.trim()?data.reply:'لم يصل رد واضح. حاول مجدداً.';}catch(e){waiting.textContent=e.message||'تعذّر الوصول للمساعد. تحقق من اتصالك وحاول مجدداً.';}finally{send.disabled=false;input.disabled=false;input.focus();messages.scrollTop=messages.scrollHeight;}}
+ form.addEventListener('submit',async e=>{e.preventDefault();const q=input.value.trim();if(!q)return;input.value='';await askBot(q);});messages.addEventListener('click',e=>{const b=e.target.closest('[data-question]');if(b)askBot(b.dataset.question);});
+})();
+</script>
+
+    
+    <script>
+        function applyTheme(theme) {
+            const isLight = theme === 'light';
+            document.body.classList.toggle('light-theme', isLight);
+            document.documentElement.classList.toggle('light-theme-pending', isLight);
+            const icon = document.getElementById('themeToggleIcon');
+            if (icon) icon.textContent = isLight ? '🌙' : '☀️';
+            const meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', isLight ? '#f5f7fb' : '#0b0f19');
+        }
+        function toggleTheme() {
+            const next = document.body.classList.contains('light-theme') ? 'dark' : 'light';
+            try { localStorage.setItem('owj-theme', next); } catch (e) {}
+            applyTheme(next);
+        }
+        try { applyTheme(localStorage.getItem('owj-theme') || document.documentElement.dataset.initialTheme || {{ (site_default_theme or 'dark')|tojson }}); } catch (e) { applyTheme({{ (site_default_theme or 'dark')|tojson }}); }
+        function toggleSidebar() {
+            document.getElementById('sidebarMenu').classList.toggle('open');
+            document.getElementById('sidebarOverlay').classList.toggle('open');
+        }
+    </script>
+
+
+
+<div id="novaLoading" aria-live="polite" role="status" aria-label="جاري إتمام العملية"><div class="yn-load" aria-hidden="true"><img src="/assets/asset_ynova-logo.png" alt="" width="320" height="320"><p><i></i><i></i><i></i></p></div></div>
+<script>
+(function(){const overlay=document.getElementById('novaLoading');if(!overlay)return;
+document.addEventListener('submit',e=>{if(e.defaultPrevented)return;if(e.target.matches('form')&&!e.target.dataset.noLoader&&!['owjBotForm','fullChatForm'].includes(e.target.id)&&!e.target.closest('#owjBotWindow')){overlay.classList.add('active');}});
+document.addEventListener('click',e=>{if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;const a=e.target.closest('a[href]');if(a&&!a.target&&!a.hasAttribute('download')&&!a.pathname.includes('export')&&!a.href.startsWith('javascript:')&&!a.href.includes('#')&&a.origin===location.origin){overlay.classList.add('active');}});
+window.addEventListener('pageshow',()=>overlay.classList.remove('active'));
+})();
+</script>
 </body>
 </html>

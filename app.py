@@ -933,6 +933,12 @@ def process_weekly_merchant_bonus(user):
         db.session.commit()
         return
     if now - application.last_bonus_at >= timedelta(days=7):
+        # Lock and re-read so two parallel requests cannot pay the same week twice.
+        application = lock_row(MerchantApplication, application.id)
+        user = lock_row(User, user.id)
+        if now - application.last_bonus_at < timedelta(days=7):
+            db.session.rollback()
+            return
         user.balance_usd = float(user.balance_usd or 0) + bonus
         application.last_bonus_at = now
         db.session.commit()
@@ -1907,7 +1913,7 @@ def refund_order_once(order, reason=''):
     """Credit the customer's site price exactly once, even if two status checks race."""
     if order.refunded:
         return False
-    user = db.session.get(User, order.user_id)
+    user = lock_row(User, order.user_id)
     if not user:
         app.logger.error('Cannot refund order #%s: user #%s is missing', order.id, order.user_id)
         return False
@@ -2116,7 +2122,7 @@ def place_order(service_id):
         if missing_fields:
             flash('يرجى تعبئة جميع الخانات المطلوبة: ' + '، '.join(missing_fields), 'error')
             return redirect(url_for('product_page', service_id=service.id))
-        link = '\\n'.join(f'{label}: {value}' for label, value in submitted_fields)[:1000]
+        link = '\n'.join(f'{label}: {value}' for label, value in submitted_fields)[:1000]
     else:
         link = request.form.get('link','').strip()
     if service.service_type in ('manual', 'smm_fixed', 'digital_no_fields'): 
@@ -2191,6 +2197,15 @@ def place_order(service_id):
     user = lock_row(User, user.id)
     if user.balance_usd < total:
         flash('رصيدك غير كافٍ. يرجى شحن المحفظة أولاً.', 'error'); return redirect(url_for('deposit'))
+    # Re-check the coupon under row locks, before the provider is contacted.
+    if applied_coupon:
+        applied_coupon = lock_row(Coupon, applied_coupon.id)
+        if (not applied_coupon or not applied_coupon.is_active
+                or (applied_coupon.max_uses and applied_coupon.used_count >= applied_coupon.max_uses)
+                or CouponUse.query.filter_by(coupon_id=applied_coupon.id, user_id=user.id).first()):
+            db.session.rollback()
+            flash('لم يعد كود الخصم متاحاً. لم يتم خصم رصيدك، حاول مجدداً.', 'error')
+            return redirect(url_for('product_page', service_id=service_id))
     provider_order_id = ''
     if service.service_type in ('smm', 'smm_fixed'):
         if service.service_type == 'smm_fixed':
@@ -3700,9 +3715,17 @@ def withdraw_balance():
 @app.route('/admin/send_balance', methods=['POST'])
 @admin_required
 def send_balance():
-    user=User.query.get(request.form.get('user_id',type=int)); amount=request.form.get('amount',type=float)
-    if not user or amount is None or not math.isfinite(amount) or amount <= 0: flash('تحقق من ID والمبلغ.', 'error')
-    else: user.balance_usd += amount; db.session.commit(); flash('تم إرسال الرصيد.', 'success')
+    user_id = request.form.get('user_id', type=int)
+    amount = request.form.get('amount', type=float)
+    user = lock_row(User, user_id) if user_id else None
+    if not user or amount is None or not math.isfinite(amount) or round(amount, 2) <= 0:
+        flash('تحقق من ID والمبلغ.', 'error')
+    else:
+        amount = round(amount, 2)
+        user.balance_usd = round((user.balance_usd or 0) + amount, 2)
+        db.session.add(WalletTransaction(user_id=user.id, admin_id=current_user().id, transaction_type='deposit', amount=amount, reason='إضافة رصيد بواسطة الإدارة'))
+        db.session.commit()
+        flash('تم إرسال الرصيد.', 'success')
     return redirect(url_for('admin_wallet_page'))
 
 @app.route('/admin/add_employee', methods=['POST'])
@@ -3790,7 +3813,7 @@ def balance_sender_send():
     if not user_id or amount is None or not math.isfinite(amount) or amount <= 0 or amount > 100000:
         flash('تحقق من ID العميل والمبلغ (أكبر من صفر وبحد أقصى 100000 دولار).', 'error')
         return redirect(url_for('balance_sender_dashboard'))
-    customer = db.session.get(User, user_id)
+    customer = lock_row(User, user_id)
     if not customer or customer.is_banned:
         flash('لم يتم العثور على حساب عميل صالح بهذا ID.', 'error')
         return redirect(url_for('balance_sender_dashboard'))

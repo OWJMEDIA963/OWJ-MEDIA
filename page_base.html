@@ -1302,8 +1302,8 @@ html body.light-theme .yn-load img{filter:drop-shadow(0 0 1px rgba(11,23,51,.75)
 
 
 
-<style>.yn-ring{position:relative;width:92px;height:92px;display:grid;place-items:center}.yn-ring:before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid rgba(100,116,139,.3);border-top-color:#2f7df6;animation:ynSpin 1.4s linear infinite}@keyframes ynSpin{to{transform:rotate(360deg)}}.yn-load b{font-size:15px;color:#fff}body.light-theme .yn-load b{color:#0b1733}</style>
-<div id="novaLoading" aria-live="polite" role="status" aria-label="جاري إتمام العملية"><div class="yn-load" aria-hidden="true"><span class="yn-ring"><img src="/assets/asset_ynova-logo.png" alt="" width="320" height="320"></span><b>لحظة من فضلك</b></div></div>
+<style>html body .yn-load{width:92px;height:92px;display:grid;place-items:center;background:#070c16;border:1px solid #243352;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.35)}.yn-ring{position:relative;width:64px;height:64px;display:grid;place-items:center}.yn-ring svg{position:absolute;inset:0;width:100%;height:100%;animation:ynSpin 1.1s linear infinite}html body .yn-load img{width:34px!important;height:34px!important;filter:none!important}@keyframes ynSpin{to{transform:rotate(360deg)}}</style>
+<div id="novaLoading" aria-live="polite" role="status" aria-label="جاري إتمام العملية"><div class="yn-load" aria-hidden="true"><span class="yn-ring"><svg viewBox="0 0 90 90" fill="none" stroke-width="5" stroke-linecap="round"><circle cx="45" cy="45" r="42" stroke="#2f7df6" stroke-dasharray="50 214"/><circle cx="45" cy="45" r="42" stroke="#fff" stroke-dasharray="50 214" stroke-dashoffset="-132"/></svg><img src="/assets/asset_ynova-logo.png" alt="" width="320" height="320"></span></div></div>
 <script>
 (function(){const overlay=document.getElementById('novaLoading');if(!overlay)return;
 document.addEventListener('submit',e=>{if(e.defaultPrevented)return;if(e.target.matches('form')&&!e.target.dataset.noLoader&&!['owjBotForm','fullChatForm'].includes(e.target.id)&&!e.target.closest('#owjBotWindow')){overlay.classList.add('active');}});

@@ -5,67 +5,67 @@
 /* Account page: clear, consistent tap targets while keeping every existing action intact. */
 .profile-panel { border-radius: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.16); }
 .profile-panel > summary {
-  min-height: 62px; width:100%; border-radius: 14px; background: rgba(15,23,42,.82);
-  border:1px solid rgba(148,163,184,.14); cursor:pointer; user-select:none;
+  min-height: 62px; width:100%; border-radius: 14px; background: rgba(20,28,37,.82);
+  border:1px solid rgba(151,164,181,.14); cursor:pointer; user-select:none;
   transition: background .18s ease, border-color .18s ease, transform .16s ease;
 }
-.profile-panel[open] > summary { background: rgba(30,41,59,.95); border-color:rgba(96,165,250,.35); border-radius: 14px 14px 0 0; }
-.profile-panel > summary:hover { background:rgba(51,65,85,.72); border-color:rgba(96,165,250,.35); }
+.profile-panel[open] > summary { background: rgba(31,43,58,.95); border-color:rgba(129,169,217,.35); border-radius: 14px 14px 0 0; }
+.profile-panel > summary:hover { background:rgba(56,67,80,.72); border-color:rgba(129,169,217,.35); }
 .profile-panel > summary:active { transform:scale(.992); }
 .profile-panel > summary::-webkit-details-marker { display:none; }
 .profile-panel > summary:focus-visible, .profile-action:focus-visible {
-  outline: 2px solid #22d3ee; outline-offset: 3px;
+  outline: 2px solid #4982c7; outline-offset: 3px;
 }
 .profile-action { min-height: 48px; border-radius: 13px; font-weight: 800; transition: transform .16s ease, background .16s ease; }
 .profile-action:active { transform: scale(.985); }
-#ynReferralCode { display:block; min-height:58px; font-size:clamp(20px,5vw,27px); letter-spacing:.18em; border:1px solid rgba(96,165,250,.55); box-shadow:inset 0 0 22px rgba(59,130,246,.10); }
-.profile-section-title { display:flex; align-items:center; gap:10px; margin-bottom:12px; font-size:14px; font-weight:900; color:#f8fafc; }
-.profile-section-title:before { content:""; width:4px; height:19px; border-radius:8px; background:#22d3ee; }
+#ynReferralCode { display:block; min-height:58px; font-size:clamp(20px,5vw,27px); letter-spacing:.18em; border:1px solid rgba(129,169,217,.55); box-shadow:inset 0 0 22px rgba(97,147,208,.10); }
+.profile-section-title { display:flex; align-items:center; gap:10px; margin-bottom:12px; font-size:14px; font-weight:900; color:#f9fafb; }
+.profile-section-title:before { content:""; width:4px; height:19px; border-radius:8px; background:#4982c7; }
 @media(max-width:480px) {
   .profile-panel > summary { padding:13px!important; font-size:13px!important; }
   .profile-panel > summary .profile-summary-icon { width:36px;height:36px; }
 }
 
 /* Light mode account panels and action buttons: eliminate dark leftover controls */
-body.light-theme main .profile-panel{background:#fff!important;border:1px solid #d4deeb!important;box-shadow:0 6px 20px rgba(25,55,95,.07)!important}
-body.light-theme main .profile-panel>summary,body.light-theme main .profile-panel[open]>summary,body.light-theme main .profile-panel>summary:hover{background:#edf4ff!important;color:#17243b!important;border-color:#c7d8f2!important}
-body.light-theme main .profile-action,body.light-theme main a.profile-action,body.light-theme main button.profile-action{background:#2457d6!important;color:#fff!important;border-color:#2457d6!important}
-body.light-theme main .profile-action.gold,body.light-theme main a.profile-action.gold,body.light-theme main button.profile-action.gold{background:#f4c542!important;color:#17243b!important;border-color:#d7a91c!important}
-body.light-theme main .profile-section-title{color:#17243b!important}
+body.light-theme main .profile-panel{background:#fff!important;border:1px solid #dbdfe4!important;box-shadow:0 6px 20px rgba(42,58,78,.07)!important}
+body.light-theme main .profile-panel>summary,body.light-theme main .profile-panel[open]>summary,body.light-theme main .profile-panel>summary:hover{background:#f3f6f9!important;color:#1d2835!important;border-color:#d4dce5!important}
+body.light-theme main .profile-action,body.light-theme main a.profile-action,body.light-theme main button.profile-action{background:#4677b4!important;color:#fff!important;border-color:#4677b4!important}
+body.light-theme main .profile-action.gold,body.light-theme main a.profile-action.gold,body.light-theme main button.profile-action.gold{background:#f4c542!important;color:#1d2835!important;border-color:#d7a91c!important}
+body.light-theme main .profile-section-title{color:#1d2835!important}
 
 /* Final contrast pass: account page is readable in both themes on small screens. */
-#yn-profile-page{color:#eaf2ff}
-#yn-profile-page>div:first-child{background:#0d1728!important;border-color:#263b59!important}
-#yn-profile-page .profile-wallet-balance{background:linear-gradient(135deg,#102e55,#123f78)!important;border:1px solid #3474c5!important}
-#yn-profile-page .profile-wallet-balance p:first-child{color:#dbeafe!important;font-weight:800}
-#yn-profile-page .profile-wallet-balance p:last-child{color:#fff!important;text-shadow:0 1px 2px #071426}
-#yn-profile-page form[action="/currency/set"]{background:#10233d!important;border-color:#3474c5!important}
-#yn-profile-page form[action="/currency/set"] label{color:#dbeafe!important}
-#yn-profile-page form[action="/currency/set"] select{background:#071426!important;color:#fff!important;border:1px solid #52749d!important;min-height:52px}
-#yn-profile-page .profile-panel>summary{color:#f8fbff!important;background:#14243b!important;border-color:#385475!important}
-#yn-profile-page .profile-panel[open]>summary{background:#1b3454!important}
-#yn-profile-page .profile-panel>div,#yn-profile-page .profile-panel>form{color:#e7eef9}
-#yn-profile-page input,#yn-profile-page textarea{background:#0a1424!important;color:#f8fafc!important;border:1px solid #405675!important}
-#yn-profile-page input::placeholder,#yn-profile-page textarea::placeholder{color:#9eacc0!important}
-#yn-profile-page .text-gray-300{color:#d3deec!important}
-#yn-profile-page .text-gray-400{color:#aebdd0!important}
-#yn-profile-page .text-gray-500{color:#91a2ba!important}
-body.light-theme #yn-profile-page{color:#17243a!important}
-body.light-theme #yn-profile-page>div:first-child{background:#fff!important;border-color:#d4deeb!important;box-shadow:0 8px 26px rgba(25,55,95,.08)!important}
-body.light-theme #yn-profile-page .profile-wallet-balance{background:linear-gradient(135deg,#e7f0ff,#dceaff)!important;border:1px solid #9bb9e8!important}
-body.light-theme #yn-profile-page .profile-wallet-balance p:first-child{color:#27466f!important}
-body.light-theme #yn-profile-page .profile-wallet-balance p:last-child{color:#123c78!important;text-shadow:none!important}
-body.light-theme #yn-profile-page form[action="/currency/set"]{background:#f0f6ff!important;border-color:#b9cdee!important}
-body.light-theme #yn-profile-page form[action="/currency/set"] label{color:#183b68!important}
-body.light-theme #yn-profile-page form[action="/currency/set"] select{background:#fff!important;color:#17243a!important;border:1px solid #a9bfdc!important}
-body.light-theme #yn-profile-page .profile-panel>summary,body.light-theme #yn-profile-page .profile-panel[open]>summary{background:#f2f6fc!important;color:#17243a!important;border-color:#cbd8e8!important}
-body.light-theme #yn-profile-page .profile-panel>div,body.light-theme #yn-profile-page .profile-panel>form{color:#25364f!important}
-body.light-theme #yn-profile-page input,body.light-theme #yn-profile-page textarea{background:#fff!important;color:#17243a!important;border:1px solid #bdcadd!important}
-body.light-theme #yn-profile-page input::placeholder,body.light-theme #yn-profile-page textarea::placeholder{color:#687990!important}
-body.light-theme #yn-profile-page .text-gray-300,body.light-theme #yn-profile-page .text-gray-400{color:#52627a!important}
-body.light-theme #yn-profile-page .text-gray-500{color:#64748b!important}
+#yn-profile-page{color:#f1f4f8}
+#yn-profile-page>div:first-child{background:#131a22!important;border-color:#353e4a!important}
+#yn-profile-page .profile-wallet-balance{background:linear-gradient(135deg,#233142,#254265)!important;border:1px solid #5078a9!important}
+#yn-profile-page .profile-wallet-balance p:first-child{color:#e6ecf3!important;font-weight:800}
+#yn-profile-page .profile-wallet-balance p:last-child{color:#fff!important;text-shadow:0 1px 2px #10161d}
+#yn-profile-page form[action="/currency/set"]{background:#1b2532!important;border-color:#5078a9!important}
+#yn-profile-page form[action="/currency/set"] label{color:#e6ecf3!important}
+#yn-profile-page form[action="/currency/set"] select{background:#10161d!important;color:#fff!important;border:1px solid #63758c!important;min-height:52px}
+#yn-profile-page .profile-panel>summary{color:#fafbfd!important;background:#1c2633!important;border-color:#485565!important}
+#yn-profile-page .profile-panel[open]>summary{background:#273648!important}
+#yn-profile-page .profile-panel>div,#yn-profile-page .profile-panel>form{color:#ecf0f4}
+#yn-profile-page input,#yn-profile-page textarea{background:#10161e!important;color:#f9fafb!important;border:1px solid #4b596a!important}
+#yn-profile-page input::placeholder,#yn-profile-page textarea::placeholder{color:#a1aebd!important}
+#yn-profile-page .text-gray-300{color:#dbdfe4!important}
+#yn-profile-page .text-gray-400{color:#b4beca!important}
+#yn-profile-page .text-gray-500{color:#96a4b5!important}
+body.light-theme #yn-profile-page{color:#1c2735!important}
+body.light-theme #yn-profile-page>div:first-child{background:#fff!important;border-color:#dbdfe4!important;box-shadow:0 8px 26px rgba(42,58,78,.08)!important}
+body.light-theme #yn-profile-page .profile-wallet-balance{background:linear-gradient(135deg,#eff3f7,#e8edf3)!important;border:1px solid #aabfd9!important}
+body.light-theme #yn-profile-page .profile-wallet-balance p:first-child{color:#354961!important}
+body.light-theme #yn-profile-page .profile-wallet-balance p:last-child{color:#254265!important;text-shadow:none!important}
+body.light-theme #yn-profile-page form[action="/currency/set"]{background:#f5f7fa!important;border-color:#c3d2e4!important}
+body.light-theme #yn-profile-page form[action="/currency/set"] label{color:#273e59!important}
+body.light-theme #yn-profile-page form[action="/currency/set"] select{background:#fff!important;color:#1c2735!important;border:1px solid #b8c1cd!important}
+body.light-theme #yn-profile-page .profile-panel>summary,body.light-theme #yn-profile-page .profile-panel[open]>summary{background:#f5f7f9!important;color:#1c2735!important;border-color:#d3d9e0!important}
+body.light-theme #yn-profile-page .profile-panel>div,body.light-theme #yn-profile-page .profile-panel>form{color:#29384b!important}
+body.light-theme #yn-profile-page input,body.light-theme #yn-profile-page textarea{background:#fff!important;color:#1c2735!important;border:1px solid #c4ccd6!important}
+body.light-theme #yn-profile-page input::placeholder,body.light-theme #yn-profile-page textarea::placeholder{color:#687a90!important}
+body.light-theme #yn-profile-page .text-gray-300,body.light-theme #yn-profile-page .text-gray-400{color:#556477!important}
+body.light-theme #yn-profile-page .text-gray-500{color:#64768b!important}
 body.light-theme #yn-profile-page .profile-action{color:#fff!important}
-body.light-theme #yn-profile-page .profile-action.gold{color:#17243a!important}
+body.light-theme #yn-profile-page .profile-action.gold{color:#1c2735!important}
 @media(max-width:480px){
   #yn-profile-page{padding-left:12px;padding-right:12px}
   #yn-profile-page .profile-wallet-balance p:last-child{font-size:28px}

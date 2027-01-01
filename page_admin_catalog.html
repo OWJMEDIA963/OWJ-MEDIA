@@ -44,7 +44,7 @@
       <label class="text-xs text-gray-300 sm:col-span-2">اسم المناسبة / العرض<input name="title" required maxlength="180" placeholder="مثال: عيد تحرير سوريا" class="mt-1 w-full rounded-xl border border-gray-700 bg-gray-900 p-3 text-sm text-white"></label>
       <label class="text-xs text-gray-300 sm:col-span-2">الكتابة الرئيسية على البانر<input name="banner_text" maxlength="240" placeholder="مثال: عروض النصر والحرية 🇸🇾" class="mt-1 w-full rounded-xl border border-gray-700 bg-gray-900 p-3 text-sm text-white"></label>
       <label class="text-xs text-gray-300 sm:col-span-2">وصف أو تفاصيل العرض<textarea name="message" rows="2" maxlength="500" placeholder="اكتب التفاصيل التي تريد أن تظهر للزوار" class="mt-1 w-full rounded-xl border border-gray-700 bg-gray-900 p-3 text-sm text-white"></textarea></label>
-      <label class="text-xs text-gray-300">لون خلفية البانر<input name="background_color" type="color" value="#101b35" class="mt-1 h-11 w-full rounded-xl border border-gray-700 bg-gray-900 p-1"></label>
+      <label class="text-xs text-gray-300">لون خلفية البانر<input name="background_color" type="color" value="#18212d" class="mt-1 h-11 w-full rounded-xl border border-gray-700 bg-gray-900 p-1"></label>
       <label class="text-xs text-gray-300">لون الكتابة<input name="text_color" type="color" value="#ffffff" class="mt-1 h-11 w-full rounded-xl border border-gray-700 bg-gray-900 p-1"></label>
       <label class="text-xs text-gray-300">لون الأزرار والتفاصيل<input name="accent_color" type="color" value="#f5c542" class="mt-1 h-11 w-full rounded-xl border border-gray-700 bg-gray-900 p-1"></label>
       <label class="text-xs text-gray-300">صورة أو تصميم البانر (اختياري)<input name="banner_image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="mt-1 w-full rounded-xl border border-gray-700 bg-gray-900 p-2 text-xs text-white"></label>
@@ -719,26 +719,26 @@
 <style>
 /* YNOVA admin grouped dashboard */
 .yn-admin-groups{display:grid;gap:14px;margin:0 0 18px}
-.yn-admin-group{overflow:hidden;border:1px solid #29415f;border-radius:22px;background:linear-gradient(145deg,#10233d,#0b1b30);box-shadow:0 10px 28px rgba(0,0,0,.12)}
-.yn-admin-group>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:17px;color:#eaf3ff;font-weight:900}
+.yn-admin-group{overflow:hidden;border:1px solid #384350;border-radius:22px;background:linear-gradient(145deg,#1b2532,#151d26);box-shadow:0 10px 28px rgba(0,0,0,.12)}
+.yn-admin-group>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:17px;color:#f1f4f8;font-weight:900}
 .yn-admin-group>summary::-webkit-details-marker{display:none}
-.yn-admin-group>summary .yn-group-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:#1b3a60;color:#8bdcff;font-size:20px;flex:none}
-.yn-admin-group>summary .yn-group-meta{display:block;font-size:11px;font-weight:600;color:#9bb1ca;margin-top:3px}
-.yn-admin-group>summary:after{content:'＋';margin-right:auto;font-size:20px;color:#7dd3fc;transition:transform .2s}
+.yn-admin-group>summary .yn-group-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:#283b53;color:#a6c2e4;font-size:20px;flex:none}
+.yn-admin-group>summary .yn-group-meta{display:block;font-size:11px;font-weight:600;color:#a5b1c0;margin-top:3px}
+.yn-admin-group>summary:after{content:'＋';margin-right:auto;font-size:20px;color:#99b9e0;transition:transform .2s}
 .yn-admin-group[open]>summary:after{content:'−'}
 .yn-admin-group .yn-group-content{display:grid;gap:14px;padding:0 14px 14px}
 .yn-admin-group .yn-group-content>*{min-width:0}
-.yn-admin-backup{order:-100;border:1px solid #0e9fbb!important;background:linear-gradient(120deg,#0d344b,#10233d)!important}
+.yn-admin-backup{order:-100;border:1px solid #2f5f9a!important;background:linear-gradient(120deg,#1f2b39,#1b2532)!important}
 .yn-maintenance-motion{position:relative;overflow:hidden;isolation:isolate}
 .yn-maintenance-motion:before{content:'';position:absolute;inset:-60% auto -60% -35%;width:35%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);transform:rotate(18deg);animation:ynMaintenanceShine 5s ease-in-out infinite;z-index:-1}
-.yn-maintenance-motion:after{content:'✦  ✧  ✦';position:absolute;top:12px;left:16px;color:#38bdf8;opacity:.45;letter-spacing:10px;animation:ynMaintenanceFloat 4s ease-in-out infinite;pointer-events:none}
+.yn-maintenance-motion:after{content:'✦  ✧  ✦';position:absolute;top:12px;left:16px;color:#6092d0;opacity:.45;letter-spacing:10px;animation:ynMaintenanceFloat 4s ease-in-out infinite;pointer-events:none}
 @keyframes ynMaintenanceShine{0%,65%{left:-45%}100%{left:130%}}
 @keyframes ynMaintenanceFloat{0%,100%{transform:translateY(0);opacity:.25}50%{transform:translateY(-7px);opacity:.7}}
-body.light-theme .yn-admin-group{background:linear-gradient(145deg,#fff,#f4f8fd);border-color:#d5e0ef;box-shadow:0 8px 24px rgba(35,60,95,.07)}
-body.light-theme .yn-admin-group>summary{color:#17243a}
-body.light-theme .yn-admin-group>summary .yn-group-icon{background:#e8f1ff;color:#2457a7}
-body.light-theme .yn-admin-group>summary .yn-group-meta{color:#64748b}
-body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#e8f8fc,#f5f9ff)!important;border-color:#8bd7e8!important}
+body.light-theme .yn-admin-group{background:linear-gradient(145deg,#fff,#f7f8fa);border-color:#dde1e7;box-shadow:0 8px 24px rgba(46,63,84,.07)}
+body.light-theme .yn-admin-group>summary{color:#1c2735}
+body.light-theme .yn-admin-group>summary .yn-group-icon{background:#f0f3f7;color:#3d618e}
+body.light-theme .yn-admin-group>summary .yn-group-meta{color:#64768b}
+body.light-theme .yn-admin-backup{background:linear-gradient(120deg,#eef2f6,#f8fafc)!important;border-color:#9db7d6!important}
 @media(prefers-reduced-motion:reduce){.yn-maintenance-motion:before,.yn-maintenance-motion:after{animation:none!important}}
 </style>
 <script>

@@ -2,49 +2,49 @@
 {% block title %}{{ service.name }} | NOVA STORE{% endblock %}
 {% block content %}
 <style>
-.product-page{max-width:760px;margin:0 auto;padding:12px 12px 30px;color:#e5edf7}
-.product-back{display:inline-flex;align-items:center;gap:7px;color:#9eb7ce;font-size:12px;font-weight:800;margin:2px 0 12px}
-.product-panel{background:linear-gradient(160deg,#14243a,#0d1728);border:1px solid rgba(89,174,210,.22);border-radius:20px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.2)}
+.product-page{max-width:760px;margin:0 auto;padding:12px 12px 30px;color:#eaeef2}
+.product-back{display:inline-flex;align-items:center;gap:7px;color:#aab5c2;font-size:12px;font-weight:800;margin:2px 0 12px}
+.product-panel{background:linear-gradient(160deg,#1b2633,#131a22);border:1px solid rgba(112,146,187,.22);border-radius:20px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.2)}
 .product-hero{display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px;align-items:center;padding:14px}
-.product-image{width:112px;aspect-ratio:1/1;object-fit:contain;background:#f5f7fa;border-radius:14px;padding:6px;box-sizing:border-box}
-.product-image-placeholder{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#dceef2,#f7fafc);color:#0e7490;font-size:32px;font-weight:900}
+.product-image{width:112px;aspect-ratio:1/1;object-fit:contain;background:#f7f7f8;border-radius:14px;padding:6px;box-sizing:border-box}
+.product-image-placeholder{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#e3e7eb,#f9f9fa);color:#274b77;font-size:32px;font-weight:900}
 .product-name{font-size:clamp(17px,4vw,23px);font-weight:900;line-height:1.45;margin:0 0 7px;overflow-wrap:anywhere}
 .product-price{font-size:19px;color:#5ee6bf;font-weight:900}
-.product-description{padding:0 14px 12px;font-size:12px;line-height:1.8;color:#d0dce9;white-space:pre-line;overflow-wrap:anywhere}
-.product-meta{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid rgba(148,163,184,.13);font-size:11px;color:#b7c7d8}
-.product-form{padding:clamp(14px,3vw,22px);display:flex;flex-direction:column;gap:15px;background:linear-gradient(180deg,rgba(12,27,45,.72),rgba(8,19,33,.35))}.product-field{padding:12px;border:1px solid rgba(125,177,211,.14);border-radius:14px;background:rgba(4,14,27,.42)}.product-field-number{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:7px;margin-left:7px;background:rgba(56,189,248,.13);color:#7dd3fc;font-size:10px}.product-label{font-size:12px;color:#dce9f5;margin-bottom:8px}.product-input{min-height:45px;border-color:#2a435d;border-radius:12px;font-size:13px}.product-submit{min-height:48px;border-radius:14px;font-size:14px;letter-spacing:.1px}
-.product-label{display:block;font-size:11px;font-weight:800;color:#c5d3e2;margin-bottom:5px}
-.product-input{width:100%;min-height:39px;box-sizing:border-box;background:#091322;border:1px solid #263d56;border-radius:11px;padding:9px 11px;color:#fff;font-size:12px;outline:none}
-.product-input:focus{border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.12)}
-.product-price-box{border:1px solid rgba(56,189,248,.2);background:rgba(2,8,20,.55);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.product-description{padding:0 14px 12px;font-size:12px;line-height:1.8;color:#d8dce2;white-space:pre-line;overflow-wrap:anywhere}
+.product-meta{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid rgba(151,164,181,.13);font-size:11px;color:#bec7d1}
+.product-form{padding:clamp(14px,3vw,22px);display:flex;flex-direction:column;gap:15px;background:linear-gradient(180deg,rgba(20,28,37,.72),rgba(14,20,27,.35))}.product-field{padding:12px;border:1px solid rgba(141,165,195,.14);border-radius:14px;background:rgba(11,15,20,.42)}.product-field-number{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:7px;margin-left:7px;background:rgba(96,146,208,.13);color:#99b9e0;font-size:10px}.product-label{font-size:12px;color:#e3e8ee;margin-bottom:8px}.product-input{min-height:45px;border-color:#38424f;border-radius:12px;font-size:13px}.product-submit{min-height:48px;border-radius:14px;font-size:14px;letter-spacing:.1px}
+.product-label{display:block;font-size:11px;font-weight:800;color:#ccd3db;margin-bottom:5px}
+.product-input{width:100%;min-height:39px;box-sizing:border-box;background:#0f151c;border:1px solid #333d49;border-radius:11px;padding:9px 11px;color:#fff;font-size:12px;outline:none}
+.product-input:focus{border-color:#6092d0;box-shadow:0 0 0 2px rgba(96,146,208,.12)}
+.product-price-box{border:1px solid rgba(96,146,208,.2);background:rgba(8,11,14,.55);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .product-price-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px}
-.product-total{border-top:1px solid rgba(56,189,248,.2);padding-top:9px;margin-top:2px;font-size:13px;font-weight:900}
+.product-total{border-top:1px solid rgba(96,146,208,.2);padding-top:9px;margin-top:2px;font-size:13px;font-weight:900}
 .product-total strong{font-size:22px;color:#5ee6bf}
-.product-submit{width:100%;min-height:43px;border:0;border-radius:12px;background:#22d3ee;color:#082f49;font-size:13px;font-weight:900;box-shadow:0 6px 16px rgba(34,211,238,.18);cursor:pointer}
+.product-submit{width:100%;min-height:43px;border:0;border-radius:12px;background:#4982c7;color:#1c2735;font-size:13px;font-weight:900;box-shadow:0 6px 16px rgba(73,130,199,.18);cursor:pointer}
 .product-submit:disabled{opacity:.6;cursor:wait}
-.product-extra{margin:0 14px 14px;border:1px solid rgba(56,189,248,.17);border-radius:12px;padding:10px 12px;font-size:11px;color:#c4d6e8;line-height:1.8}
-.product-extra summary{font-weight:800;cursor:pointer;color:#8bdcf2}
+.product-extra{margin:0 14px 14px;border:1px solid rgba(96,146,208,.17);border-radius:12px;padding:10px 12px;font-size:11px;color:#cfd5dd;line-height:1.8}
+.product-extra summary{font-weight:800;cursor:pointer;color:#9fbbde}
 @media(max-width:420px){.product-page{padding:8px 9px 22px}.product-hero{grid-template-columns:86px minmax(0,1fr);gap:10px;padding:11px}.product-image{width:86px;border-radius:11px}.product-name{font-size:16px}.product-price{font-size:17px}.product-description{padding:0 11px 10px;font-size:11px}.product-meta{padding:9px 11px}.product-form{padding:11px;gap:10px}.product-field{padding:10px}.product-input{min-height:43px}.product-price-box{padding:10px}.product-total strong{font-size:20px}}
 </style>
 <style id="yn-order-form">
-.product-page{--f-bg:#0e182b;--f-box:#131f36;--f-line:#294063;--f-in:#0a1222;--f-text:#f2f6ff;--f-soft:#a3b5d3;--f-ok:#5ee6bf}
-body.light-theme .product-page{--f-bg:#f4f8ff;--f-box:#fff;--f-line:#d3e1f8;--f-in:#f8fbff;--f-text:#10234a;--f-soft:#536a92;--f-ok:#047857}
+.product-page{--f-bg:#141c25;--f-box:#1a232f;--f-line:#3a4552;--f-in:#0f151d;--f-text:#f6f8fb;--f-soft:#afbac7;--f-ok:#5ee6bf}
+body.light-theme .product-page{--f-bg:#f8f9fb;--f-box:#fff;--f-line:#dee5ed;--f-in:#fafbfd;--f-text:#202c3b;--f-soft:#5f7186;--f-ok:#047857}
 html body .product-page .product-form{background:var(--f-bg)!important;gap:12px;padding:14px;border-top:1px solid var(--f-line)}
 html body .product-page .yn-form-title{display:flex;align-items:center;gap:8px;margin:4px 0 0!important;font-size:14px;font-weight:900;color:var(--f-text)!important}
-html body .product-page .yn-form-title:before{content:"";width:4px;height:16px;border-radius:4px;background:#238bfa}
+html body .product-page .yn-form-title:before{content:"";width:4px;height:16px;border-radius:4px;background:#5288cb}
 html body .product-page .product-form>.product-field,html body .product-page .product-form>div:has(>.product-input),html body .product-page .product-price-box{background:var(--f-box)!important;border:1px solid var(--f-line)!important;border-radius:16px;padding:13px}
 html body .product-page .product-label{display:flex;align-items:center;font-size:12px;margin-bottom:8px;color:var(--f-text)!important}
-html body .product-page .product-field-number{background:#1d6ff2!important;color:#fff!important}
+html body .product-page .product-field-number{background:#4781c8!important;color:#fff!important}
 html body .product-page .product-input{min-height:46px;font-size:16px;border-radius:12px;background:var(--f-in)!important;border:1px solid var(--f-line)!important;color:var(--f-text)!important}
 html body .product-page .product-input::placeholder{color:var(--f-soft);font-size:13px}
-html body .product-page .product-input:focus{border-color:#238bfa!important;box-shadow:0 0 0 3px rgba(35,139,250,.22)!important}
+html body .product-page .product-input:focus{border-color:#5288cb!important;box-shadow:0 0 0 3px rgba(82,136,203,.22)!important}
 html body .product-page .product-price-row{font-size:12px;color:var(--f-text)!important}
 html body .product-page .product-price-row span{color:var(--f-soft)!important}
 html body .product-page .product-total span{color:var(--f-text)!important;font-size:14px}
 html body .product-page .product-total strong,html body .product-page #productDiscount{color:var(--f-ok)!important}
-html body .product-page .product-submit{min-height:62px;border-radius:16px;font-size:19px;background:linear-gradient(135deg,#1d6ff2,#1290e8)!important;color:#fff!important}
+html body .product-page .product-submit{min-height:62px;border-radius:16px;font-size:19px;background:linear-gradient(135deg,#4781c8,#3b76bf)!important;color:#fff!important}
 html body.light-theme .product-page .product-price,html body.light-theme .product-page .product-price+div{color:#047857!important}
-html body.light-theme .product-page .product-back{color:#1d4ed8}
+html body.light-theme .product-page .product-back{color:#4175b4}
 </style>
 <div class="product-page" dir="rtl">
   <a class="product-back" href="{{ url_for('category_services', category_id=service.category_id) }}">← العودة إلى المنتجات</a>
@@ -62,12 +62,12 @@ html body.light-theme .product-page .product-back{color:#1d4ed8}
         {% set campaign_pct = campaign_discount_for(service) %}
         {% set product_pct = (service.discount_percent or 0) if service.discount_active else 0 %}
         {% set all_pct = 1 - (1 - campaign_pct / 100) * (1 - product_pct / 100) %}
-        <div class="product-price">{% if all_pct %}<span style="font-size:13px;text-decoration:line-through;opacity:.6;margin-inline-end:7px">{{ shown_price|display_price }}</span>{{ (shown_price * (1 - all_pct))|display_price }} <span style="font-size:10px;background:#dc2626;color:#fff;border-radius:7px;padding:3px 6px">{% if product_pct %}خصم {{ product_pct|money }}%{% else %}خصم {{ (all_pct * 100)|money }}%{% endif %}</span>{% else %}{{ shown_price|display_price }}{% endif %}{% if service.service_type in ['smm', 'manual_quantity'] %} <span style="font-size:10px;color:#9fb2c7">/ لكل 1000</span>{% endif %}</div>
+        <div class="product-price">{% if all_pct %}<span style="font-size:13px;text-decoration:line-through;opacity:.6;margin-inline-end:7px">{{ shown_price|display_price }}</span>{{ (shown_price * (1 - all_pct))|display_price }} <span style="font-size:10px;background:#dc2626;color:#fff;border-radius:7px;padding:3px 6px">{% if product_pct %}خصم {{ product_pct|money }}%{% else %}خصم {{ (all_pct * 100)|money }}%{% endif %}</span>{% else %}{{ shown_price|display_price }}{% endif %}{% if service.service_type in ['smm', 'manual_quantity'] %} <span style="font-size:10px;color:#a6b2c0">/ لكل 1000</span>{% endif %}</div>
         <div style="margin-top:7px;font-size:10px;font-weight:800;color:{% if service.is_available %}#5ee6bf{% else %}#fda4af{% endif %}">{% if service.is_available %}● متوفر للطلب{% else %}● غير متوفر حالياً{% endif %}</div>
       </div>
     </section>
     {% if service.description %}<div class="product-description">{{ service.description }}</div>{% endif %}
-    <div class="product-meta"><span>◷</span><span><b style="color:#e5edf7">وقت البدء:</b> {{ service.start_time or 'حسب طبيعة الخدمة' }}</span></div>
+    <div class="product-meta"><span>◷</span><span><b style="color:#eaeef2">وقت البدء:</b> {{ service.start_time or 'حسب طبيعة الخدمة' }}</span></div>
     {% if service.is_available %}
     <form class="product-form" id="productOrderForm" method="POST" action="{{ url_for('place_order', service_id=service.id) }}">
       <div id="productValidation" role="alert" style="display:none;background:rgba(127,29,29,.3);border:1px solid rgba(248,113,113,.4);color:#fca5a5;padding:9px;border-radius:10px;font-size:11px;font-weight:800"></div>
@@ -100,8 +100,8 @@ html body.light-theme .product-page .product-back{color:#1d4ed8}
       </div>
       <h2 class="yn-form-title">ملخص السعر</h2>
       <div class="product-price-box" aria-live="polite">
-        <div class="product-price-row"><span style="color:#9fb2c7">السعر الأصلي</span><b id="productOriginal">{{ ((shown_price or 0) * ((service.min_quantity or 1) / 1000) if service.service_type in ['smm', 'manual_quantity'] else (shown_price or 0))|display_price }}</b></div>
-        <div class="product-price-row"><span style="color:#9fb2c7">قيمة الخصم</span><b id="productDiscount" style="color:#5ee6bf">{{ 0|display_price }}</b></div>
+        <div class="product-price-row"><span style="color:#a6b2c0">السعر الأصلي</span><b id="productOriginal">{{ ((shown_price or 0) * ((service.min_quantity or 1) / 1000) if service.service_type in ['smm', 'manual_quantity'] else (shown_price or 0))|display_price }}</b></div>
+        <div class="product-price-row"><span style="color:#a6b2c0">قيمة الخصم</span><b id="productDiscount" style="color:#5ee6bf">{{ 0|display_price }}</b></div>
         <div class="product-price-row product-total"><span>السعر النهائي</span><strong id="productTotal">{{ ((shown_price or 0) * ((service.min_quantity or 1) / 1000) if service.service_type in ['smm', 'manual_quantity'] else (shown_price or 0))|display_price }}</strong></div>
       </div>
       <button class="product-submit" id="productSubmit" type="submit">تأكيد وإرسال الطلب</button>

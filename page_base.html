@@ -1084,14 +1084,23 @@ html body.light-theme .yn-load img{filter:drop-shadow(0 0 1px rgba(11,23,51,.75)
       #ynSplash small{color:#a9bfe6;font:700 13px system-ui,sans-serif}
       #ynSplash i{margin-top:12px;width:min(46vw,180px);height:4px;border-radius:4px;background:#1c2b52;overflow:hidden;direction:ltr}
       #ynSplash i:after{content:"";display:block;height:100%;background:linear-gradient(90deg,#238bfa,#5ee0ff);transform-origin:left;animation:ynBar .8s ease-out both}
+      html.yn-splash-on.light-theme-pending #ynSplash{background:radial-gradient(circle at 50% 40%,#fff 0,#eaf3ff 45%,#dce9fc 80%)}
+      html.light-theme-pending #ynSplash .yn-mark{box-shadow:0 18px 44px rgba(30,64,175,.2)}
+      html.light-theme-pending #ynSplash b{color:#10295c}
+      html.light-theme-pending #ynSplash small{color:#47608c}
+      html.light-theme-pending #ynSplash i{background:#c9daf5}
       #ynSplash.yn-done{opacity:0;visibility:hidden;pointer-events:none}
+      html.yn-splash-light #ynSplash{background:radial-gradient(circle at 50% 40%,#fff 0,#eaf3ff 45%,#dbe9ff 100%)}
+      html.yn-splash-light #ynSplash b{color:#0b2a6f}
+      html.yn-splash-light #ynSplash small{color:#45608c}
+      html.yn-splash-light #ynSplash i{background:#c9dcfa}
       @keyframes ynIn{from{opacity:.3;transform:scale(.9)}}
       @keyframes ynBar{from{transform:scaleX(0)}}
       @keyframes ynFail{to{visibility:hidden}}
       @media (prefers-reduced-motion:reduce){ #ynSplash .yn-mark,#ynSplash i:after{animation:none}}
     </style>
     <script>
-      try{if(!sessionStorage.getItem('yn-splash')){sessionStorage.setItem('yn-splash','1');document.documentElement.classList.add('yn-splash-on');}}catch(e){}
+      try{if(!sessionStorage.getItem('yn-splash')){sessionStorage.setItem('yn-splash','1');document.documentElement.classList.add('yn-splash-on');var t=localStorage.getItem('owj-theme')||document.documentElement.dataset.initialTheme||{{ (site_default_theme or 'dark')|tojson }};if(t==='light')document.documentElement.classList.add('yn-splash-light');}}catch(e){}
     </script>
 <style id="yn-v14">
 body:not(.light-theme){background:radial-gradient(900px 420px at 50% -80px,rgba(35,139,250,.18),transparent),#070c18!important}
@@ -1105,8 +1114,17 @@ body #sidebarMenu .yn-app-box a{background:#fff!important;color:#0b3a8f!importan
 main :is(button[type=submit],button:not([type])):not([class*=rose]):not([class*=red]):not([class*=emerald]):not([class*=amber]){background-image:linear-gradient(135deg,#1d6ff2,#1290e8)!important;color:#fff!important}
 body.light-theme #sidebarMenu form[action="/currency/set"]{background:#eef5ff!important;border-color:#cfe0fa!important}
 body.light-theme #sidebarMenu form[action="/currency/set"] :is(label,p){color:#1e3a6e!important}
+html body:not(.light-theme) main section.yn-ref{background:#0f2344!important}
+html body:not(.light-theme) main section.yn-ref :is(h2,h3,p,span,label){color:#e3eeff!important}
 html body.light-theme main section.yn-ref{background:#eef5ff!important}
 html body.light-theme main section.yn-ref :is(h2,h3,p,span,label){color:#1e3a6e!important}
+html body.light-theme #sidebarMenu .yn-app-box{background:linear-gradient(135deg,#e3efff,#f4f9ff);border:1px solid #c4dafb}
+html body.light-theme #sidebarMenu .yn-app-box h4{color:#0b2a6f!important}
+html body.light-theme #sidebarMenu .yn-app-box p{color:#3d5680!important}
+html body.light-theme #sidebarMenu .yn-app-box a{background:#1668e3!important;color:#fff!important}
+html body:not(.light-theme) #sidebarMenu form[action="/currency/set"]{background:#101a30!important;border-color:#27406b!important}
+html body:not(.light-theme) #sidebarMenu form[action="/currency/set"] label{color:#bfe0ff!important}
+html body:not(.light-theme) #sidebarMenu form[action="/currency/set"] p{color:#a8b8d4!important}
 main :is(a,button):focus-visible,#sidebarMenu :is(a,button):focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
 </style>
 </head>
@@ -1142,6 +1160,11 @@ main :is(a,button):focus-visible,#sidebarMenu :is(a,button):focus-visible{outlin
                 </button>
             </div>
             
+                <section class="yn-app-box mb-4" aria-labelledby="ynAppTitle">
+                    <img src="/assets/asset_ynova-logo.png" alt="" width="40" height="40">
+                    <div><h4 id="ynAppTitle">تحميل تطبيقنا</h4><p>{% if app_download_url %}YNOVA STORE على هاتفك{% else %}رابط التحميل قريباً{% endif %}</p></div>
+                    {% if app_download_url %}<a href="{{ app_download_url }}" target="_blank" rel="noopener">تحميل</a>{% endif %}
+                </section>
             <button type="button" onclick="toggleTheme()" class="w-full flex items-center justify-between px-4 py-3 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-xs font-bold mb-4"><span>المظهر: ليلي / نهاري</span><span id="themeToggleIcon">☀️</span></button>
             <form method="post" action="/currency/set" class="mb-4 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3">
               <label for="storeCurrencyMenu" class="mb-2 block text-xs font-black text-sky-200">💱 عملة عرض الأسعار</label>
@@ -1186,11 +1209,6 @@ main :is(a,button):focus-visible,#sidebarMenu :is(a,button):focus-visible{outlin
                 </a>
                 {% endif %}
                 {% endif %}
-                <section class="yn-app-box" aria-labelledby="ynAppTitle">
-                    <img src="/assets/asset_ynova-logo.png" alt="" width="40" height="40">
-                    <div><h4 id="ynAppTitle">تحميل تطبيقنا</h4><p>{% if app_download_url %}YNOVA STORE على هاتفك{% else %}رابط التحميل قريباً{% endif %}</p></div>
-                    {% if app_download_url %}<a href="{{ app_download_url }}" target="_blank" rel="noopener">تحميل</a>{% endif %}
-                </section>
                 {% if current_user and current_user.role == 'admin' %}<a href="/admin/app-download" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800"><span>🔗</span><span>رابط تحميل التطبيق</span></a>{% endif %}
                 <a href="/profile" class="yn-account-menu flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
                     <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
@@ -1361,6 +1379,10 @@ html body .yn-ring:before{content:"";position:absolute;inset:0;border-radius:50%
 html body .yn-ring span{width:84px;height:84px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 10px 32px rgba(35,139,250,.4)}
 html body .yn-ring img{width:60px!important;height:60px!important;object-fit:contain;filter:none!important}
 html body .yn-load b{color:#fff;font-size:13px;font-weight:800}
+html body.light-theme #novaLoading{background:rgba(236,244,255,.84)!important}
+html body.light-theme .yn-load b{color:#10295c!important}
+html body.light-theme .yn-ring span{box-shadow:0 10px 28px rgba(30,64,175,.22),0 0 0 1px #d6e4fb}
+html body:not(.light-theme) .yn-load b{color:#fff!important}
 @keyframes ynSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){html body .yn-ring:before{animation-duration:3s}}
 </style>

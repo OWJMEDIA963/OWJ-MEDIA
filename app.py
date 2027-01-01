@@ -2018,8 +2018,15 @@ def submit_to_provider(provider, code, link, quantity, user_id):
         sama_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
         if link:
             sama_payload['playerId'] = link
-        api_result = samacard_request(provider, 'POST', f'client/api/newOrder/{code}/params',
-            sama_payload, timeout=25)
+        for attempt in (1, 2):
+            try:
+                api_result = samacard_request(provider, 'GET', f'client/api/newOrder/{code}/params',
+                    params=sama_payload, timeout=25)
+                break
+            except requests.exceptions.RequestException as exc:
+                status = getattr(exc.response, 'status_code', None)
+                if attempt == 2 or (status is not None and status < 500):
+                    raise
         body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
         remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
         if isinstance(body, dict) and str(body.get('status', '')).lower() in ('reject', 'failed', 'error'):
@@ -2063,7 +2070,7 @@ def submit_to_provider(provider, code, link, quantity, user_id):
             delivery = json.dumps(found.get('delivery'), ensure_ascii=False)
     elif provider.api_protocol == 'serva':
         delivery = str(api_result.get('delivery') or '')
-    elif provider.api_protocol == 'alwan_store' and isinstance(inner, dict) and inner.get('replay_api'):
+    elif provider.api_protocol in ('alwan_store', 'samacard') and isinstance(inner, dict) and inner.get('replay_api'):
         delivery = json.dumps(inner['replay_api'], ensure_ascii=False, indent=2)
     return str(remote_id), delivery[:10000]
 
@@ -2137,9 +2144,11 @@ def refresh_api_order_status(order):
             if isinstance(payload, dict) and payload.get('delivery'):
                 order.delivery_details = str(payload.get('delivery'))[:10000]
         elif provider.api_protocol == 'samacard':
-            checked = samacard_request(provider, 'GET', 'client/api/check', params={'orders': json.dumps([str(order.provider_order_id)]), 'uuid': 1}, timeout=10)
+            checked = samacard_request(provider, 'GET', 'client/api/check', params={'orders': f'[{order.provider_order_id}]'}, timeout=10)
             rows = checked.get('data', checked) if isinstance(checked, dict) else checked
             payload = rows[0] if isinstance(rows, list) and rows else (rows if isinstance(rows, dict) else {})
+            if payload.get('replay_api'):
+                order.delivery_details = json.dumps(payload['replay_api'], ensure_ascii=False, indent=2)[:10000]
         elif provider.api_protocol == 'alwan_store':
             checked = alwan_store_request(provider, 'GET', 'client/api/check/', params={'orders': json.dumps([str(order.provider_order_id)])}, timeout=8)
             rows = checked.get('data', checked) if isinstance(checked, dict) else checked
@@ -2162,6 +2171,8 @@ def refresh_api_order_status(order):
             'failed': 'فشل الطلب', 'failure': 'فشل الطلب', 'reject': 'فشل الطلب', 'refunded': 'تم استرداد المبلغ',
             'delivered': 'مكتمل',
         }
+        if provider.api_protocol == 'samacard':
+            status_map['accept'] = 'مكتمل'
         new_status = status_map.get(raw)
         if not new_status:
             return
@@ -4129,22 +4140,28 @@ def samacard_request(provider, method, path, payload=None, params=None, timeout=
                  'Content-Type': 'application/json'},
         json=payload if method.upper() in ('POST', 'PUT', 'PATCH') else None,
         params=params, timeout=timeout)
-    response.raise_for_status()
+    if getattr(response, 'status_code', 200) >= 500:
+        response.raise_for_status()
     try:
         data = response.json()
     except ValueError:
+        response.raise_for_status()
         raise ValueError('استجابة SamaCard ليست JSON صالحاً.')
     if isinstance(data, dict):
         status = str(data.get('status', '')).lower()
+        if str(data.get('code')) in ('114', '500'):
+            raise RuntimeError('SamaCard: خطأ غير معروف، تحقق من لوحة المزوّد.')
         if data.get('success') is False or data.get('error') or status in ('error', 'failed'):
             raise ValueError(str(data.get('message') or data.get('error') or 'رفض SamaCard الطلب'))
         try:
             code = int(data.get('code'))
         except (TypeError, ValueError):
             code = None
-        if code in (100, 105, 106, 107, 108, 109, 110, 111, 112, 120, 121, 122, 123, 130):
-            labels = {100:'الرصيد غير كافٍ',105:'الكمية غير متوفرة',106:'الكمية غير مسموحة',107:'معرّف اللاعب محظور',108:'مطلوب تحقق بخطوتين',109:'المنتج محذوف أو غير موجود',110:'المنتج غير متاح الآن',111:'أعد المحاولة لاحقاً',112:'الكمية صغيرة جداً',120:'مفتاح API مطلوب',121:'مفتاح API خاطئ',122:'استخدام API غير مسموح',123:'عنوان IP غير مسموح',130:'الموقع تحت الصيانة'}
+        if code in (100, 105, 106, 107, 108, 109, 110, 111, 112, 113, 120, 121, 122, 123, 130):
+            labels = {100:'الرصيد غير كافٍ',105:'الكمية غير متوفرة',106:'الكمية غير مسموحة',107:'معرّف اللاعب محظور',108:'مطلوب تحقق بخطوتين',109:'المنتج محذوف أو غير موجود',110:'المنتج غير متاح الآن',111:'أعد المحاولة لاحقاً',112:'الكمية صغيرة جداً',113:'الكمية كبيرة جداً',120:'مفتاح API مطلوب',121:'مفتاح API خاطئ',122:'استخدام API غير مسموح',123:'عنوان IP غير مسموح',130:'الموقع تحت الصيانة'}
             raise ValueError(f"{labels.get(code, 'خطأ SamaCard')} ({code})")
+    if getattr(response, 'status_code', 200) >= 400:
+        response.raise_for_status()
     return data
 
 
@@ -4363,6 +4380,12 @@ def fetch_smm_services(provider_id):
             qty_values = item.get('qty_values') if isinstance(item.get('qty_values'), dict) else {}
             minimum = item.get('min_quantity', item.get('min', qty_values.get('min', 1))) or 1
             maximum = item.get('max_quantity', item.get('max', qty_values.get('max', 10000))) or 10000
+            if provider.api_protocol == 'samacard':
+                allowed = item.get('qty_values')
+                if allowed is None:
+                    minimum, maximum = 1, 1
+                elif isinstance(allowed, list) and allowed:
+                    minimum, maximum = min(allowed, key=float), max(allowed, key=float)
             try: minimum=max(1,int(minimum)); maximum=max(minimum,int(maximum))
             except (TypeError,ValueError): minimum,maximum=1,10000
             db.session.add(SMMCatalogService(provider_id=provider.id, service_code=str(code),

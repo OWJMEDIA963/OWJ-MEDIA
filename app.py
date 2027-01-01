@@ -860,7 +860,7 @@ def inject_globals():
     if store_currency == 'SYP' and currency_rate <= 0:
         store_currency = 'USD'
         session['store_currency'] = 'USD'
-    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service), 'service_price_for': service_price_for, 'store_currency': store_currency, 'currency_rate': currency_rate}
+    return {'current_user': user, 'site_name': 'YNOVA STORE', 'unread_notification_count': unread_count, 'site_default_theme': get_site_setting('default_theme', 'dark'), 'active_store_campaign': active_campaign_for(user), 'campaign_discount_for': lambda service: campaign_discount_for(user, service), 'service_price_for': service_price_for, 'store_currency': store_currency, 'currency_rate': currency_rate, 'app_download_url': get_site_setting('app_download_url', '')}
 
 def login_required(fn):
     @wraps(fn)
@@ -1101,6 +1101,26 @@ def maintenance_page():
     if get_site_setting('maintenance_mode', '0') != '1':
         return redirect(url_for('index'))
     return render_template('page_maintenance.html'), 503
+
+
+@app.route('/admin/app-download', methods=['GET', 'POST'])
+@admin_required
+def admin_app_download():
+    row = SiteSetting.query.filter_by(key='app_download_url').first()
+    if request.method == 'POST':
+        url = (request.form.get('url') or '').strip()
+        parsed = urlparse(url)
+        if url and (parsed.scheme not in ('http', 'https') or not parsed.netloc or len(url) > 500):
+            flash('الرابط غير صحيح. يجب أن يبدأ بـ https://', 'error')
+        else:
+            if row is None:
+                row = SiteSetting(key='app_download_url')
+                db.session.add(row)
+            row.value = url
+            db.session.commit()
+            flash('تم حفظ رابط تحميل التطبيق.', 'success')
+        return redirect(url_for('admin_app_download'))
+    return render_template('page_admin_app_download.html', url=row.value if row else '')
 
 
 @app.route('/admin/maintenance')

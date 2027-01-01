@@ -1077,24 +1077,42 @@ html body.light-theme .yn-load img{filter:drop-shadow(0 0 1px rgba(11,23,51,.75)
     <link rel="manifest" href="/manifest.json">
     <style>
       #ynSplash{display:none}
-      html.yn-splash-on #ynSplash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0a1128;transition:opacity .22s,visibility .22s;animation:ynFail 0s 2.5s forwards}
-      #ynSplash img{width:112px;height:112px;object-fit:contain;animation:ynIn .55s ease-out both}
-      #ynSplash b{color:#fff;font:900 18px system-ui,sans-serif;letter-spacing:.14em;direction:ltr}
-      #ynSplash i{width:140px;height:3px;border-radius:3px;background:#1c2b52;overflow:hidden;direction:ltr}
-      #ynSplash i:after{content:"";display:block;height:100%;background:#238bfa;transform-origin:left;animation:ynBar .8s ease-out both}
+      html.yn-splash-on #ynSplash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:radial-gradient(circle at 50% 40%,#123276 0,#0a1535 38%,#060b1c 75%);transition:opacity .22s,visibility .22s;animation:ynFail 0s 2.5s forwards}
+      #ynSplash .yn-mark{width:min(34vw,136px);aspect-ratio:1;display:grid;place-items:center;border-radius:32px;background:#fff;box-shadow:0 18px 50px rgba(35,139,250,.38);animation:ynIn .5s ease-out both}
+      #ynSplash .yn-mark img{width:76%;height:76%;object-fit:contain}
+      #ynSplash b{margin-top:8px;color:#fff;font:900 clamp(20px,6vw,26px) system-ui,sans-serif;letter-spacing:.12em;direction:ltr}
+      #ynSplash small{color:#a9bfe6;font:700 13px system-ui,sans-serif}
+      #ynSplash i{margin-top:12px;width:min(46vw,180px);height:4px;border-radius:4px;background:#1c2b52;overflow:hidden;direction:ltr}
+      #ynSplash i:after{content:"";display:block;height:100%;background:linear-gradient(90deg,#238bfa,#5ee0ff);transform-origin:left;animation:ynBar .8s ease-out both}
       #ynSplash.yn-done{opacity:0;visibility:hidden;pointer-events:none}
       @keyframes ynIn{from{opacity:.3;transform:scale(.9)}}
       @keyframes ynBar{from{transform:scaleX(0)}}
       @keyframes ynFail{to{visibility:hidden}}
-      @media (prefers-reduced-motion:reduce){ #ynSplash img,#ynSplash i:after{animation:none}}
+      @media (prefers-reduced-motion:reduce){ #ynSplash .yn-mark,#ynSplash i:after{animation:none}}
     </style>
     <script>
       try{if(!sessionStorage.getItem('yn-splash')){sessionStorage.setItem('yn-splash','1');document.documentElement.classList.add('yn-splash-on');}}catch(e){}
     </script>
+<style id="yn-v14">
+body:not(.light-theme){background:radial-gradient(900px 420px at 50% -80px,rgba(35,139,250,.18),transparent),#070c18!important}
+body.light-theme{background:linear-gradient(180deg,#eaf3ff,#f7f9fd 420px)!important}
+#sidebarMenu .yn-app-box{display:flex;align-items:center;gap:10px;padding:12px;border-radius:18px;background:linear-gradient(135deg,#0b2a6f,#1668e3);color:#fff}
+#sidebarMenu .yn-app-box img{width:40px;height:40px;padding:4px;border-radius:12px;background:#fff;object-fit:contain}
+#sidebarMenu .yn-app-box div{flex:1;min-width:0}
+#sidebarMenu .yn-app-box h4{margin:0;font-size:13px;font-weight:900;color:#fff!important}
+#sidebarMenu .yn-app-box p{margin:2px 0 0;font-size:10px;color:#dbeafe!important}
+body #sidebarMenu .yn-app-box a{background:#fff!important;color:#0b3a8f!important;border:0!important;border-radius:12px;padding:9px 14px;font-size:12px;font-weight:900}
+main :is(button[type=submit],button:not([type])):not([class*=rose]):not([class*=red]):not([class*=emerald]):not([class*=amber]){background-image:linear-gradient(135deg,#1d6ff2,#1290e8)!important;color:#fff!important}
+body.light-theme #sidebarMenu form[action="/currency/set"]{background:#eef5ff!important;border-color:#cfe0fa!important}
+body.light-theme #sidebarMenu form[action="/currency/set"] :is(label,p){color:#1e3a6e!important}
+html body.light-theme main section.yn-ref{background:#eef5ff!important}
+html body.light-theme main section.yn-ref :is(h2,h3,p,span,label){color:#1e3a6e!important}
+main :is(a,button):focus-visible,#sidebarMenu :is(a,button):focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
+</style>
 </head>
 <body class="min-h-screen flex flex-col justify-between pb-28 {% if active_store_campaign and active_store_campaign.layout_style == 'full' %}yn-campaign-full{% endif %}" {% if active_store_campaign %}style="--campaign-bg:{{ active_store_campaign.background_color }};--campaign-text:{{ active_store_campaign.text_color }};--campaign-accent:{{ active_store_campaign.accent_color }}"{% endif %}>
 <script>document.body.classList.toggle('light-theme', document.documentElement.dataset.initialTheme === 'light');</script>
-    <div id="ynSplash" aria-hidden="true"><img src="/assets/asset_ynova-logo.png" alt="" width="112" height="112"><b>YNOVA STORE</b><i></i></div>
+    <div id="ynSplash" aria-hidden="true"><span class="yn-mark"><img src="/assets/asset_ynova-logo.png" alt="" width="112" height="112"></span><b>YNOVA STORE</b><small>متجرك للخدمات الرقمية</small><i></i></div>
     <script>
     (function(){if(!document.documentElement.classList.contains('yn-splash-on'))return;
       var el=document.getElementById('ynSplash'),start=Date.now();
@@ -1168,6 +1186,12 @@ html body.light-theme .yn-load img{filter:drop-shadow(0 0 1px rgba(11,23,51,.75)
                 </a>
                 {% endif %}
                 {% endif %}
+                <section class="yn-app-box" aria-labelledby="ynAppTitle">
+                    <img src="/assets/asset_ynova-logo.png" alt="" width="40" height="40">
+                    <div><h4 id="ynAppTitle">تحميل تطبيقنا</h4><p>{% if app_download_url %}YNOVA STORE على هاتفك{% else %}رابط التحميل قريباً{% endif %}</p></div>
+                    {% if app_download_url %}<a href="{{ app_download_url }}" target="_blank" rel="noopener">تحميل</a>{% endif %}
+                </section>
+                {% if current_user and current_user.role == 'admin' %}<a href="/admin/app-download" class="flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800"><span>🔗</span><span>رابط تحميل التطبيق</span></a>{% endif %}
                 <a href="/profile" class="yn-account-menu flex items-center gap-4 px-4 py-3.5 bg-gray-900/90 text-gray-200 rounded-2xl text-xs font-bold border border-gray-800">
                     <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                     <span>حسابي الشخصي</span>
@@ -1328,8 +1352,19 @@ html body.light-theme .yn-load img{filter:drop-shadow(0 0 1px rgba(11,23,51,.75)
 
 
 
-<style>html body #novaLoading.active{position:fixed!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important}html body #novaLoading{background:rgba(3,8,18,.55)!important}html body .yn-load{width:170px;height:160px;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#070c16;border:1px solid #243352;border-radius:24px;box-shadow:0 16px 40px rgba(0,0,0,.4)}html body .yn-load img{width:76px!important;height:76px!important;filter:none!important}.yn-line{position:relative;width:100px;height:3px;border-radius:3px;background:#1e293b;overflow:hidden}.yn-line i{position:absolute;top:0;left:0;width:40px;height:3px;background:#2f7df6;animation:ynSlide 1.2s ease-in-out infinite alternate}@keyframes ynSlide{to{transform:translateX(60px)}}</style>
-<div id="novaLoading" aria-live="polite" role="status" aria-label="جاري إتمام العملية"><div class="yn-load" aria-hidden="true"><img src="/assets/asset_ynova-logo.png" alt="" width="320" height="320"><span class="yn-line"><i></i></span></div></div>
+<style>
+html body #novaLoading,html body.light-theme #novaLoading{background:rgba(5,10,26,.66)!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+html body #novaLoading.active{position:fixed!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important}
+html body .yn-load{display:flex;flex-direction:column;align-items:center;gap:14px}
+html body .yn-ring{position:relative;width:108px;height:108px;display:grid;place-items:center}
+html body .yn-ring:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 20%,#238bfa,#5ee0ff);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));animation:ynSpin .9s linear infinite}
+html body .yn-ring span{width:84px;height:84px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 10px 32px rgba(35,139,250,.4)}
+html body .yn-ring img{width:60px!important;height:60px!important;object-fit:contain;filter:none!important}
+html body .yn-load b{color:#fff;font-size:13px;font-weight:800}
+@keyframes ynSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){html body .yn-ring:before{animation-duration:3s}}
+</style>
+<div id="novaLoading" aria-live="polite" role="status" aria-label="جاري التحميل"><div class="yn-load"><div class="yn-ring" aria-hidden="true"><span><img src="/assets/asset_ynova-logo.png" alt="" width="320" height="320"></span></div><b>لحظة من فضلك…</b></div></div>
 <script>
 (function(){const overlay=document.getElementById('novaLoading');if(!overlay)return;
 document.addEventListener('submit',e=>{if(e.defaultPrevented)return;if(e.target.matches('form')&&!e.target.dataset.noLoader&&!['owjBotForm','fullChatForm'].includes(e.target.id)&&!e.target.closest('#owjBotWindow')){overlay.classList.add('active');}});

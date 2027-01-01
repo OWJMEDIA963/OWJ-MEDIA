@@ -1,0 +1,14 @@
+{% extends "page_base.html" %}
+{% block title %}رابط تحميل التطبيق | YNOVA STORE{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-xl space-y-4 px-4 py-6 pb-28" dir="rtl">
+  <h1 class="text-2xl font-black text-white">رابط تحميل التطبيق</h1>
+  <form method="post" class="space-y-3 rounded-3xl border border-slate-700 bg-slate-900 p-5">
+    <label for="url" class="block text-sm font-bold text-slate-300">ضع رابط صفحة التحميل</label>
+    <input id="url" name="url" type="url" dir="ltr" maxlength="500" value="{{ url }}" placeholder="https://" class="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white">
+    <p class="text-xs text-slate-400">اتركه فارغاً لإخفاء زر التحميل.</p>
+    <button type="submit" class="w-full rounded-xl bg-blue-600 py-3 text-sm font-black text-white">حفظ الرابط</button>
+  </form>
+  <a href="/admin" class="block text-center text-sm font-bold text-sky-300">رجوع للوحة التحكم</a>
+</div>
+{% endblock %}

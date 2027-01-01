@@ -2203,6 +2203,7 @@ def refresh_api_order_status(order):
             url_for('my_orders'),
         )
         db.session.commit()
+        send_telegram_notification(f'تحديث الطلب #{order.id}', f'{order.service_name}: من «{previous}» إلى «{new_status}». المستخدم #{order.user_id}.', url_for('admin_orders_page'))
     except Exception as exc:
         db.session.rollback()
         app.logger.warning('Could not refresh provider status for local order #%s: %s', order.id, exc)
@@ -3096,6 +3097,8 @@ def redeem_loyalty_points():
         db.session.add(WalletTransaction(user_id=user.id, admin_id=user.id, transaction_type='loyalty', amount=float(dollars), reason=f'استبدال {dollars*100} نقطة ولاء'))
         db.session.commit()
         send_user_notification(user.id, 'تم استبدال نقاط المكافآت', f'تمت إضافة ${dollars} إلى رصيدك.', '/profile')
+        db.session.commit()
+        send_telegram_notification('استبدال نقاط المكافآت', f'المستخدم {user.username} (#{user.id}) حوّل نقاطه إلى ${dollars}.', url_for('admin_wallet_page'))
         flash(f'تم تحويل {dollars*100} نقطة إلى ${dollars}.', 'success')
     return redirect(url_for('profile'))
 
@@ -3312,7 +3315,7 @@ def review_order(order_id):
     rating = max(1, min(5, rating))
     comment = (request.form.get('comment') or '').strip()[:500]
     db.session.add(ServiceReview(order_id=order.id, user_id=current_user().id, rating=rating, comment=comment))
-    db.session.commit(); flash('شكراً لتقييمك!', 'success'); return redirect(url_for('my_orders'))
+    db.session.commit(); flash('شكراً لتقييمك!', 'success'); send_telegram_notification(f'تقييم جديد للطلب #{order.id}', f'{rating}/5 من المستخدم #{order.user_id}. {comment}', url_for('admin_orders_page')); return redirect(url_for('my_orders'))
 
 @app.route('/admin/analytics')
 @admin_required

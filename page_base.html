@@ -51,7 +51,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="/assets/asset_tailwind.css?v=9">
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Changa:wght@700;800&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Cairo', sans-serif; background-color: #0b0f19; color: #f3f4f6; touch-action: manipulation; }
 
@@ -1125,6 +1125,7 @@ html body.light-theme #sidebarMenu .yn-app-box a{background:#1668e3!important;co
 html body:not(.light-theme) #sidebarMenu form[action="/currency/set"]{background:#101a30!important;border-color:#27406b!important}
 html body:not(.light-theme) #sidebarMenu form[action="/currency/set"] label{color:#bfe0ff!important}
 html body:not(.light-theme) #sidebarMenu form[action="/currency/set"] p{color:#a8b8d4!important}
+html body main :is(.owj-category-name,.owj-subcategory-card,.owj-subcategory-card>div){font-family:'Changa','Cairo',sans-serif!important;font-size:clamp(14px,3.9vw,19px)!important;font-weight:800!important;line-height:1.5!important}
 main :is(a,button):focus-visible,#sidebarMenu :is(a,button):focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
 </style>
 </head>
@@ -1393,8 +1394,22 @@ html body .yn-load em i{width:7px;height:7px;border-radius:50%;background:#238bf
 html body .yn-load em i:nth-child(2){animation-delay:.15s}
 html body .yn-load em i:nth-child(3){animation-delay:.3s}
 @keyframes ynDot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+html body .yn-load{width:min(172px,60vw);padding:18px 12px 14px;gap:7px;border-radius:22px}
+html body .yn-ring{width:74px;height:74px}
+html body .yn-ring span{width:58px;height:58px}
+html body .yn-ring img{width:42px!important;height:42px!important}
+html body .yn-load b{font-size:13px!important;margin-top:4px}
+html body .yn-load small{display:none}
 @keyframes ynSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){html body .yn-ring:before{animation-duration:3s}}
+html body .yn-load{width:min(158px,60vw);padding:16px 12px 14px;gap:6px;border-radius:20px}
+html body .yn-ring{width:64px;height:64px}
+html body .yn-ring span{width:50px;height:50px}
+html body .yn-ring img{width:36px!important;height:36px!important}
+html body .yn-load b{font-size:12px!important;margin-top:4px}
+html body .yn-load small{font-size:9px}
+html body .yn-load em{gap:4px;margin-top:2px}
+html body .yn-load em i{width:5px;height:5px}
 </style>
 <div id="novaLoading" aria-live="polite" role="status" aria-label="جاري التحميل"><div class="yn-load"><div class="yn-ring" aria-hidden="true"><span><img src="/assets/asset_ynova-logo.png" alt="" width="320" height="320"></span></div><b>لحظة من فضلك</b><small>جاري التحميل</small><em><i></i><i></i><i></i></em></div></div>
 <script>

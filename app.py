@@ -23,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from urllib.parse import urlparse
 from functools import wraps
+from concurrent.futures import ThreadPoolExecutor
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -701,10 +702,38 @@ def send_admin_email_notification(title, message, url='/admin'):
         return False
 
 
+_telegram_pool = ThreadPoolExecutor(max_workers=2)
+
+
+def _post_telegram(token, chat_id, text):
+    """Return (ok, error). Never log the request URL: it contains the bot token."""
+    try:
+        r = requests.post(f'https://api.telegram.org/bot{token}/sendMessage',
+                          json={'chat_id': chat_id, 'text': text[:4000]}, timeout=10)
+        data = r.json()
+        if data.get('ok'):
+            return True, ''
+        error = str(data.get('description', 'خطأ غير معروف'))
+    except Exception as exc:
+        error = type(exc).__name__
+    app.logger.warning('Telegram notification failed: %s', error)
+    return False, error
+
+
+def send_telegram_notification(title, message, url='/admin'):
+    token = get_site_setting('telegram_bot_token', '')
+    chat_id = get_site_setting('telegram_chat_id', '')
+    if not (token and chat_id) or get_site_setting('telegram_enabled', '0') != '1':
+        return
+    link = app.config['SITE_URL'].rstrip('/') + url
+    _telegram_pool.submit(_post_telegram, token, chat_id, f'🔔 {title}\n\n{message}\n\n{link}')
+
+
 def notify_admins(title, message, url='/admin'):
     """Send in-site, phone push, and configured email notifications to administrators."""
     for admin_user in User.query.filter_by(role='admin').all():
         send_user_notification(admin_user.id, title, message, url)
+    send_telegram_notification(title, message, url)
     send_admin_email_notification(title, message, url)
 
 
@@ -1116,6 +1145,7 @@ def buy_digital_account(product_id):
     product.is_available=False
     purchase=DigitalAccountPurchase(product_id=product.id,user_id=user.id,price_paid=product.price)
     db.session.add(purchase); db.session.commit()
+    notify_admins(f'شراء حساب رقمي #{purchase.id}', f'المستخدم {user.username} (#{user.id}) اشترى {product.title} بقيمة ${format_money(product.price)}.', url_for('admin_digital_accounts'))
     send_user_notification(user.id,'تم شراء الحساب',f'بيانات حساب {product.title} جاهزة للعرض.',url_for('my_digital_account',purchase_id=purchase.id))
     return redirect(url_for('my_digital_account',purchase_id=purchase.id))
 
@@ -1629,6 +1659,7 @@ def merchant_request():
             user.is_trusted_merchant = True
         db.session.add(req)
         db.session.commit()
+        notify_admins('تاجر جديد', f'تم تفعيل حساب تاجر للمستخدم {user.username} (#{user.id}).', url_for('admin_requests_extra'))
         send_user_notification(user.id, 'تم تفعيل حساب التاجر', 'تم قبول طلبك تلقائياً بعد التحقق من اكتمال البيانات وصيغة رابط التواصل ورقم الهاتف.', url_for('profile'))
         db.session.commit()
         flash('تم استلام بياناتك وتفعيل حساب التاجر تلقائياً.', 'success')
@@ -3262,6 +3293,49 @@ def update_site_settings():
     return redirect(url_for('admin') + '#site-appearance')
 
 
+def _save_setting(key, value):
+    row = SiteSetting.query.filter_by(key=key).first()
+    if row:
+        row.value = value
+    else:
+        db.session.add(SiteSetting(key=key, value=value))
+
+
+@app.route('/admin/telegram', methods=['GET', 'POST'])
+@admin_required
+def admin_telegram():
+    if request.method == 'POST':
+        action = request.form.get('action')
+        if action == 'save':
+            token = request.form.get('token', '').strip() or get_site_setting('telegram_bot_token', '')
+            chat_id = request.form.get('chat_id', '').strip()
+            if not re.fullmatch(r'\d{5,20}:[A-Za-z0-9_-]{30,100}', token):
+                flash('توكن البوت غير صحيح. انسخه كاملاً من BotFather.', 'error')
+            elif not re.fullmatch(r'-?\d{4,20}', chat_id):
+                flash('الآيدي يجب أن يكون أرقاماً فقط.', 'error')
+            else:
+                _save_setting('telegram_bot_token', token)
+                _save_setting('telegram_chat_id', chat_id)
+                _save_setting('telegram_enabled', '1' if request.form.get('enabled') else '0')
+                db.session.commit()
+                flash('تم حفظ إعدادات تيليجرام.', 'success')
+        elif action == 'test':
+            ok, error = _post_telegram(get_site_setting('telegram_bot_token', ''),
+                                       get_site_setting('telegram_chat_id', ''),
+                                       '✅ تم ربط البوت مع YNOVA STORE')
+            flash('وصلت الرسالة التجريبية، تفقد البوت.' if ok else f'فشل الإرسال: {error}', 'success' if ok else 'error')
+        elif action == 'unlink':
+            for key in ('telegram_bot_token', 'telegram_chat_id', 'telegram_enabled'):
+                _save_setting(key, '')
+            db.session.commit()
+            flash('تم فك ربط البوت.', 'success')
+        return redirect(url_for('admin_telegram'))
+    return render_template('page_admin_telegram.html',
+                           has_token=bool(get_site_setting('telegram_bot_token', '')),
+                           chat_id=get_site_setting('telegram_chat_id', ''),
+                           enabled=get_site_setting('telegram_enabled', '1') != '0')
+
+
 @app.route('/admin/wallet')
 @admin_required
 def admin_wallet_page():
@@ -3493,6 +3567,7 @@ def submit_ban_appeal(user_id):
     else:
         user.ban_appeal = appeal[:3000]
         user.appeal_status = 'قيد المراجعة'
+        notify_admins('اعتراض على حظر', f'أرسل {user.username} (#{user.id}) اعتراضاً على الحظر.', url_for('admin_accounts', account_id=user.id))
         db.session.commit()
         flash('تم إرسال اعتراضك للإدارة بنجاح.', 'success')
     return redirect(url_for('banned_account', user_id=user.id))

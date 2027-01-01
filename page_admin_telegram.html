@@ -1,0 +1,35 @@
+{% extends "page_base.html" %}
+{% block title %}بوت تيليجرام | YNOVA STORE{% endblock %}
+{% block content %}
+<style>
+.tg{max-width:34rem;margin:auto;padding:24px 16px 110px;color:#f8fafc}
+.tg form{background:#0f1d33;border:1px solid #263b5b;border-radius:16px;padding:16px;margin-top:14px}
+.tg label{display:block;font-weight:700;margin-bottom:14px}
+.tg input:not([type=checkbox]){width:100%;margin-top:6px;padding:12px;border-radius:10px;background:#071426;color:#fff;border:1px solid #49698f}
+.tg button{width:100%;padding:12px;border-radius:10px;background:#229ed9;color:#04121f;font-weight:900;margin-top:8px}
+.tg .danger{background:transparent;color:#f87171;border:1px solid #f87171}
+.tg a{color:#38bdf8}
+body.light-theme .tg{color:#10223b}
+body.light-theme .tg form{background:#fff;border-color:#cbdced}
+body.light-theme .tg input:not([type=checkbox]){background:#fff;color:#10223b}
+</style>
+<div class="tg" dir="rtl">
+  <a href="/admin">رجوع للوحة التحكم</a>
+  <h1 class="text-2xl font-black mt-3">بوت تيليجرام للإشعارات</h1>
+  <p class="text-sm mt-2">أنشئ البوت من @BotFather، ثم افتحه واضغط Start قبل التجربة.</p>
+  <form method="post">
+    <label>توكن البوت
+      <input name="token" type="password" dir="ltr" autocomplete="off" placeholder="{{ 'محفوظ، اتركه فارغاً للإبقاء عليه' if has_token else '123456789:AA...' }}"></label>
+    <label>آيدي حسابك (Chat ID)
+      <input name="chat_id" dir="ltr" inputmode="numeric" required value="{{ chat_id }}"></label>
+    <label><input type="checkbox" name="enabled" {% if enabled %}checked{% endif %}> تفعيل الإشعارات</label>
+    <button name="action" value="save">حفظ الإعدادات</button>
+  </form>
+  {% if has_token %}
+  <form method="post">
+    <button name="action" value="test">إرسال رسالة تجريبية</button>
+    <button name="action" value="unlink" class="danger">فك ربط البوت</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

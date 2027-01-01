@@ -1,0 +1,26 @@
+{% extends "page_base.html" %}
+{% block title %}المزوّد الاحتياطي | YNOVA STORE{% endblock %}
+{% block content %}
+<style>
+.bk{max-width:40rem;margin:auto;padding:24px 16px 110px}
+.bk form{border:1px solid #49698f;border-radius:14px;padding:14px;margin-top:12px}
+.bk select,.bk input:not([type=hidden]){width:100%;margin-top:8px;padding:10px;border-radius:10px;background:#071426;color:#fff;border:1px solid #49698f}
+.bk button{width:100%;margin-top:8px;padding:10px;border-radius:10px;background:#38bdf8;color:#04121f;font-weight:900}
+</style>
+<div class="bk" dir="rtl">
+  <a href="/admin">رجوع للوحة التحكم</a>
+  <h1 class="text-2xl font-black mt-3">المزوّد الاحتياطي للمنتجات</h1>
+  <p class="text-sm mt-2">إذا رفض الأساسي الطلب يتحوّل للاحتياطي، وإذا فشل الاثنان يصبح يدوياً ويصلك تنبيه.</p>
+  {% for s in services %}
+  <form method="post" id="p{{ s.id }}">
+    <input type="hidden" name="service_id" value="{{ s.id }}">
+    <b>{{ s.name }}</b>
+    <select name="provider_id"><option value="">بدون احتياطي</option>
+      {% for p in providers %}<option value="{{ p.id }}" {% if s.backup_provider_id == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+    </select>
+    <input name="code" dir="ltr" value="{{ s.backup_service_id or '' }}" placeholder="رقم الخدمة عند المزوّد الاحتياطي">
+    <button>حفظ</button>
+  </form>
+  {% else %}<p class="mt-4">لا توجد منتجات مربوطة بـ API حالياً.</p>{% endfor %}
+</div>
+{% endblock %}

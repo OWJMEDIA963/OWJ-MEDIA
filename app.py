@@ -60,6 +60,21 @@ def flat_public_asset(filename):
     return send_from_directory(app.root_path, filename)
 
 
+# PWA / TWA files (served from the project root)
+_PWA_FILES = {'manifest.json': 'application/manifest+json', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png',
+              'icon-maskable-192.png': 'image/png', 'icon-maskable-512.png': 'image/png'}
+
+
+@app.route('/.well-known/assetlinks.json')
+def assetlinks():
+    return send_from_directory(app.root_path, 'assetlinks.json', mimetype='application/json')
+
+
+@app.route('/<any("manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-192.png", "icon-maskable-512.png"):filename>')
+def pwa_file(filename):
+    return send_from_directory(app.root_path, filename, mimetype=_PWA_FILES[filename])
+
+
 @app.route('/favicon.ico')
 def site_favicon():
     return send_from_directory(app.root_path, 'favicon.ico', mimetype='image/vnd.microsoft.icon')
@@ -371,6 +386,8 @@ class Service(db.Model):
     start_time = db.Column(db.String(180), default='')
     is_available = db.Column(db.Boolean, default=True)
     sort_order = db.Column(db.Integer, default=0, nullable=False)
+    backup_provider_id = db.Column(db.Integer, nullable=True)
+    backup_service_id = db.Column(db.String(80), default='')
     category = db.relationship('Category', backref=db.backref('services', lazy=True))
 
 class SMMProvider(db.Model):
@@ -461,6 +478,7 @@ class Order(db.Model):
     refunded = db.Column(db.Boolean, default=False, nullable=False)
     loyalty_awarded = db.Column(db.Boolean, default=False, nullable=False)
     delivery_details = db.Column(db.Text, default='')
+    fallback_stage = db.Column(db.Integer, default=0, nullable=False)  # 0 primary, 1 backup, 2 manual
     status_note = db.Column(db.Text, default='')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     user = db.relationship('User', backref='orders')
@@ -736,31 +754,6 @@ def notify_admins(title, message, url='/admin'):
     send_telegram_notification(title, message, url)
     send_admin_email_notification(title, message, url)
 
-
-
-def provider_outage_kind(exc):
-    """None = رفض عادي؛ 'not_sent' = الطلب لم يصل؛ 'unknown' = ربما وصل للمزوّد."""
-    text = str(exc)
-    if isinstance(exc, requests.exceptions.ConnectTimeout) or '(130)' in text:
-        return 'not_sent'
-    if isinstance(exc, (requests.exceptions.ConnectionError, requests.exceptions.Timeout, json.JSONDecodeError)):
-        return 'unknown'
-    if isinstance(exc, requests.exceptions.HTTPError):
-        code = getattr(exc.response, 'status_code', 0) or 0
-        return 'unknown' if code >= 500 else None
-    if re.search(r'GH Store 5\d\d', text) or 'JSON' in text or 'لم يرجع' in text or 'غير مفهومة' in text:
-        return 'unknown'
-    return None
-
-
-def notify_manual_fallback(order, user, service, kind):
-    warning = ('✅ الطلب لم يصل للمزوّد: نفّذه يدوياً.' if kind == 'not_sent'
-               else '⚠️ ربما وصل الطلب للمزوّد: تأكد من لوحة المزوّد قبل التنفيذ حتى لا يتكرر.')
-    notify_admins(f'🚨 مهم: طلب يدوي #{order.id} (API متوقف)',
-        f'{warning}\nالمنتج: {service.name} (رمز المزوّد: {service.api_service_id or "-"})\n'
-        f'الكمية: {order.quantity}\nبيانات الزبون: {order.link or "-"}\n'
-        f'المستخدم: {user.username} (#{user.id})\nالقيمة: ${format_money(order.total_price)}',
-        url_for('admin_orders_page'))
 
 
 def notify_provider_outage(provider, title, message, cooldown_minutes=15):
@@ -1070,19 +1063,17 @@ def security_headers(response):
 
 @app.before_request
 def enforce_account_ban():
-    if request.endpoint in {'service_worker', 'web_manifest', 'app_icon'}:
-        return None
     user_id = session.get('user_id')
     if not user_id:
         return None
     user = db.session.get(User, user_id)
-    if user and user.is_trusted_merchant and not user.is_banned and request.endpoint not in {'static'}:
+    if user and user.is_trusted_merchant and not user.is_banned and request.endpoint not in {'static', 'assetlinks', 'pwa_file'}:
         process_weekly_merchant_bonus(user)
-    if user and user.is_banned and request.endpoint not in {'banned_account', 'submit_ban_appeal', 'logout', 'static'}:
+    if user and user.is_banned and request.endpoint not in {'banned_account', 'submit_ban_appeal', 'logout', 'static', 'assetlinks', 'pwa_file'}:
         session.clear(); session['banned_uid'] = user.id
         return redirect(url_for('banned_account', user_id=user.id))
     # Optional per-account site lock. All pages stay inaccessible until unlocked.
-    if user and request.endpoint not in {'static', 'site_lock', 'site_lock_unlock', 'logout'}:
+    if user and request.endpoint not in {'static', 'site_lock', 'site_lock_unlock', 'logout', 'assetlinks', 'pwa_file'}:
         lock = SiteLock.query.filter_by(user_id=user.id).first()
         if lock and session.get('site_unlocked_user_id') != user.id:
             return redirect(url_for('site_lock'))
@@ -1092,9 +1083,7 @@ def enforce_account_ban():
 @app.before_request
 def enforce_global_maintenance():
     """During maintenance, keep administrators and static assets available; block all visitor traffic."""
-    if request.endpoint in {'service_worker', 'web_manifest', 'app_icon'}:
-        return None
-    if request.endpoint in {'static', 'flat_public_asset', 'site_favicon', 'site_lock', 'site_lock_unlock', 'recover_site_lock', 'login', 'google_auth', 'google_auth_complete'}:
+    if request.endpoint in {'static', 'assetlinks', 'pwa_file', 'flat_public_asset', 'site_favicon', 'site_lock', 'site_lock_unlock', 'recover_site_lock', 'login', 'google_auth', 'google_auth_complete'}:
         return None
     if get_site_setting('maintenance_mode', '0') != '1':
         return None
@@ -1835,52 +1824,9 @@ def public_api_create_order():
     user = lock_row(User, user.id)
     if float(user.balance_usd or 0) + 1e-9 < total:
         return jsonify(success=False, error='insufficient_balance', balance=round(float(user.balance_usd or 0), 2), required=round(total, 4), currency='USD'), 402
-    provider_order_id = ''
-    manual_kind = None
+    provider_order_id, delivery, stage, notes = '', '', 0, []
     if service.service_type in ('smm', 'smm_fixed'):
-        provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
-        if not provider or not service.api_service_id:
-            manual_kind = 'not_sent'
-        else:
-            try:
-                if provider.api_protocol == 'samacard':
-                    result = samacard_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params',
-                        {'qty': int(quantity), 'playerId': link, 'order_uuid': str(uuid.uuid4())}, timeout=35)
-                    body = result.get('data', result) if isinstance(result, dict) else {}
-                    remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
-                    if isinstance(body, dict) and str(body.get('status', '')).lower() in ('reject', 'failed', 'error'):
-                        raise ValueError('SamaCard رفض الطلب.')
-                elif provider.api_protocol == 'alwan_store':
-                    result = alwan_store_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params/',
-                        {'qty': int(quantity), 'playerId': link, 'order_uuid': str(uuid.uuid4())}, timeout=35)
-                    body = result.get('data', result) if isinstance(result, dict) else {}
-                    remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
-                    if isinstance(body, dict) and str(body.get('status', '')).lower() == 'reject':
-                        raise ValueError('علوان ستور رفض الطلب.')
-                elif provider.api_protocol == 'syria_market':
-                    result = syria_market_request(provider, 'POST', 'orders', {
-                        'product_id': str(service.api_service_id), 'qty': int(quantity),
-                        'params': {'playerId': link}
-                    }, timeout=35)
-                    body = result.get('data', result) if isinstance(result, dict) else {}
-                    remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
-                else:
-                    payload = {'key': reveal_api_key(provider.api_key), 'action': 'add', 'service': str(service.api_service_id), 'link': link, 'quantity': str(quantity)}
-                    response = requests.post(provider.api_url, data=payload, headers={'Content-Type': 'application/x-www-form-urlencoded'}, timeout=30)
-                    response.raise_for_status(); result = response.json()
-                    if not isinstance(result, dict) or result.get('error'):
-                        raise ValueError(str(result.get('error') if isinstance(result, dict) else 'Invalid provider response'))
-                    remote_id = result.get('order')
-                if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
-                provider_order_id = str(remote_id)
-            except Exception as exc:
-                app.logger.warning('API customer provider order failed: %s', exc)
-                manual_kind = provider_outage_kind(exc)
-                if not manual_kind:
-                    provider_label = provider.name if provider else f'المزوّد #{service.api_provider_id or "غير محدد"}'
-                    notify_admins('فشل طلب API خارجي', f'فشل تنفيذ طلب API للخدمة «{service.name}» من حساب المستخدم #{user.id}. المزوّد: {provider_label}. السبب: {str(exc)[:260]}. لم يتم خصم الرصيد.', url_for('admin_orders_page'))
-                    db.session.commit()
-                    return jsonify(success=False, error='provider_rejected', message='المزوّد لم يقبل الطلب. تم تنبيه الإدارة ولم يتم خصم رصيدك.'), 502
+        stage, provider_order_id, delivery, notes = fulfil_order(service, link, quantity, user.id)
     # Recheck balance immediately before debit to reduce concurrent overspending.
     db.session.refresh(user)
     if float(user.balance_usd or 0) + 1e-9 < total:
@@ -1889,7 +1835,7 @@ def public_api_create_order():
     order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link,
                   quantity=quantity, total_price=total,
                   status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'),
-                  provider_order_id=provider_order_id)
+                  provider_order_id=provider_order_id, delivery_details=delivery, fallback_stage=stage)
     db.session.add(order)
     try:
         db.session.commit()
@@ -1897,14 +1843,12 @@ def public_api_create_order():
         db.session.rollback()
         app.logger.exception('Could not save API order after provider response')
         return jsonify(success=False, error='order_save_failed', message='تعذر حفظ الطلب. تواصل مع الدعم قبل إعادة المحاولة.'), 500
-    if manual_kind:
-        notify_manual_fallback(order, user, service, manual_kind)
-    else:
-        notify_admins(f'طلب API جديد #{order.id}', f'المستخدم {user.username} (#{user.id}) أرسل طلب API للخدمة {service.name} بقيمة ${format_money(total)}.', url_for('admin'))
+    alert_fallback(order, stage, notes)
+    notify_admins(f'طلب API جديد #{order.id}', f'المستخدم {user.username} (#{user.id}) أرسل طلب API للخدمة {service.name} بقيمة ${format_money(total)}.', url_for('admin'))
     db.session.commit()
     return jsonify(success=True, order_id=order.id, service_id=service.id, service=service.name,
                    quantity=quantity, charge=round(total, 4), balance=round(float(user.balance_usd), 2),
-                   currency='USD', status=order.status, provider_order_id=provider_order_id), 201
+                   currency='USD', status=order.status, provider_order_id=str(order.id)), 201
 
 
 @app.route('/api/v1/orders', methods=['GET'])
@@ -1997,17 +1941,169 @@ def refund_order_once(order, reason=''):
     return True
 
 
+class ProviderUncertain(Exception):
+    """The provider may have accepted the order, so it must not be sent again."""
+
+
+def submit_to_provider(provider, code, link, quantity, user_id):
+    """Send one order. Returns (remote_id, delivery_text)."""
+    if provider.api_protocol == 'serva':
+        serva_payload = {'action': 'add', 'service': str(code),
+            'idempotency_key': f'ynova-order-{user_id}-{uuid.uuid4()}'}
+        if link:
+            serva_payload['link'] = link
+        api_result = serva_api_request(provider, serva_payload, timeout=25)
+        remote_id = api_result.get('order') if isinstance(api_result, dict) else None
+        if isinstance(api_result, dict) and api_result.get('test'):
+            raise ValueError('تم استخدام مفتاح التجربة؛ لا يمكن اعتماد طلب حقيقي.')
+    elif provider.api_protocol == 'gh_store':
+        try:
+            package_data = json.loads(next((x.package_json for x in SMMCatalogService.query.filter_by(provider_id=provider.id, service_code=str(code)).limit(1)), '{}') or '{}')
+        except (TypeError, ValueError):
+            package_data = {}
+        package = package_data.get('package') or {}
+        raw_fields = package.get('fields') or []
+        submitted = {}
+        for i, field_def in enumerate(raw_fields):
+            label_obj = field_def.get('label', {}) if isinstance(field_def, dict) else {}
+            label = label_obj.get('ar') or label_obj.get('en') or field_def.get('key', '')
+            key = str(field_def.get('key') or '')
+            value = ''
+            for line in (link or '').splitlines():
+                if ':' in line:
+                    k, v = line.split(':', 1)
+                    if k.strip() in (str(label), key):
+                        value = v.strip(); break
+            if field_def.get('required') and not value:
+                raise ValueError('بيانات الباقة المطلوبة غير مكتملة.')
+            if value:
+                if field_def.get('pattern') and not re.fullmatch(str(field_def['pattern']), value):
+                    raise ValueError('صيغة أحد الحقول غير صحيحة.')
+                submitted[key] = value
+        qty = int(quantity) if package.get('maxQuantity', 1) > 1 else 1
+        amount_mode = package.get('amount') is not None
+        gh_payload = {'packageId': str(code), 'fields': submitted}
+        if amount_mode:
+            # In GH Store, amount is the requested number of units; package.amount
+            # only marks that this package uses amount-based purchasing.
+            gh_payload['amount'] = qty
+        else:
+            gh_payload['quantity'] = qty
+        gh_reference = f'ynova-{user_id}-{uuid.uuid4().hex}'
+        api_result = gh_store_request(provider, 'POST', 'orders', gh_payload, timeout=25, reference=gh_reference)
+        gh_body = gh_unwrap(api_result, 'order')
+        remote_id = gh_body.get('id') or gh_body.get('number') if isinstance(gh_body, dict) else None
+        pass
+    elif provider.api_protocol == 'samacard':
+        sama_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
+        if link:
+            sama_payload['playerId'] = link
+        api_result = samacard_request(provider, 'POST', f'client/api/newOrder/{code}/params',
+            sama_payload, timeout=25)
+        body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
+        remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
+        if isinstance(body, dict) and str(body.get('status', '')).lower() in ('reject', 'failed', 'error'):
+            raise ValueError('SamaCard رفض الطلب.')
+    elif provider.api_protocol == 'alwan_store':
+        alwan_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
+        if link:
+            alwan_payload['playerId'] = link
+        api_result = alwan_store_request(provider, 'POST', f'client/api/newOrder/{code}/params/',
+            alwan_payload, timeout=25)
+        body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
+        remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
+        if isinstance(body, dict) and str(body.get('status', '')).lower() == 'reject':
+            raise ValueError('علوان ستور رفض الطلب.')
+    elif provider.api_protocol == 'syria_market':
+        api_result = syria_market_request(provider, 'POST', 'orders', {
+            'product_id': str(code), 'qty': int(quantity),
+            'params': {'playerId': link}
+        }, timeout=25)
+        body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
+        remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
+    else:
+        response = requests.post(provider.api_url, data={
+            'key': reveal_api_key(provider.api_key), 'action': 'add',
+            'service': str(code), 'link': link, 'quantity': str(quantity)},
+            headers={'Content-Type': 'application/x-www-form-urlencoded'}, timeout=25)
+        response.raise_for_status(); api_result = response.json()
+        if not isinstance(api_result, dict) or api_result.get('error'):
+            raise ValueError(str(api_result.get('error') or 'استجابة غير متوقعة من مزوّد الخدمة.'))
+        remote_id = api_result.get('order')
+    inner = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
+    if remote_id in (None, ''):
+        codes = [str(x.get('code')) for x in (api_result, inner) if isinstance(x, dict)]
+        if set(codes) & {'100', '105', '106', '107', '108', '109', '110', '111', '112'}:
+            raise ValueError('رفض المزوّد الطلب (رمز ' + '/'.join(codes) + ')')
+        raise ProviderUncertain('لم يرجع المزوّد رقم الطلب.')
+    delivery = ''
+    if provider.api_protocol == 'gh_store':
+        found = gh_unwrap(api_result, 'order')
+        if isinstance(found, dict) and found.get('delivery'):
+            delivery = json.dumps(found.get('delivery'), ensure_ascii=False)
+    elif provider.api_protocol == 'serva':
+        delivery = str(api_result.get('delivery') or '')
+    elif provider.api_protocol == 'alwan_store' and isinstance(inner, dict) and inner.get('replay_api'):
+        delivery = json.dumps(inner['replay_api'], ensure_ascii=False, indent=2)
+    return str(remote_id), delivery[:10000]
+
+
+def _definitely_rejected(exc):
+    """True only when we know the provider did not take the order."""
+    if isinstance(exc, requests.exceptions.ConnectTimeout):
+        return True
+    if isinstance(exc, requests.exceptions.ConnectionError):
+        return 'NewConnectionError' in str(exc)
+    if isinstance(exc, requests.exceptions.HTTPError):
+        return exc.response is not None and 400 <= exc.response.status_code < 500
+    if isinstance(exc, json.JSONDecodeError) or type(exc).__name__ == 'JSONDecodeError':
+        return False
+    text = str(exc)
+    return isinstance(exc, ValueError) and 'invalid_json' not in text and not text.startswith('GH Store 5') and 'ليست JSON' not in text
+
+
+def fulfil_order(service, link, quantity, user_id, first_stage=0):
+    """Try primary then backup. Returns (stage, remote_id, delivery, failure_notes)."""
+    targets = [(service.api_provider_id, service.api_service_id), (service.backup_provider_id, service.backup_service_id)]
+    notes = []
+    for stage in range(first_stage, 2):
+        provider_id, code = targets[stage]
+        label = 'الأساسي' if stage == 0 else 'الاحتياطي'
+        provider = SMMProvider.query.filter_by(id=provider_id, is_active=True).first() if provider_id else None
+        if not provider or not code:
+            notes.append(f'{label}: غير مربوط أو متوقف')
+            continue
+        try:
+            remote_id, delivery = submit_to_provider(provider, code, link, quantity, user_id)
+            return stage, remote_id, delivery, notes
+        except Exception as exc:
+            app.logger.warning('Provider %s order failed: %s', provider.id, type(exc).__name__)
+            notes.append(f'{label} ({provider.name}): {str(exc)[:200]}')
+            if not _definitely_rejected(exc):
+                notes.append('النتيجة غير مؤكدة: تحقق من لوحة المزوّد قبل التنفيذ اليدوي حتى لا يتكرر الطلب.')
+                break
+    return 2, '', '', notes
+
+
+def alert_fallback(order, stage, notes):
+    if not notes:
+        return
+    title = f'🚨 مهم: الطلب #{order.id} يحتاج تنفيذ يدوي' if stage == 2 else f'⚠️ الطلب #{order.id} تحوّل للمزوّد الاحتياطي'
+    notify_admins(title, f'{order.service_name} | الكمية {order.quantity}\n{order.link}\n' + '\n'.join(notes), url_for('admin_orders_page'))
+
+
 def refresh_api_order_status(order):
     """Refresh provider-backed orders using the same SMM API used to create them."""
     if order.admin_status_override or not order.provider_order_id or not order.service:
         return
     if order.status in ('مكتمل', 'تم استرداد المبلغ', 'مرفوض'):
         return
-    if order.service.service_type not in ('smm', 'smm_fixed') or not order.service.api_provider_id:
+    if order.service.service_type not in ('smm', 'smm_fixed'):
         return
-    provider = SMMProvider.query.filter_by(id=order.service.api_provider_id, is_active=True).first()
+    provider_id = order.service.backup_provider_id if order.fallback_stage == 1 else order.service.api_provider_id
+    provider = SMMProvider.query.filter_by(id=provider_id, is_active=True).first()
     if not provider:
-        notify_provider_outage(order.service.api_provider_id or 0, 'تنبيه: مزوّد API متوقف أو غير موجود', f'الطلب #{order.id} مرتبط بمزوّد API غير نشط أو محذوف. الخدمة: {order.service_name}. يرجى مراجعة إعدادات المزوّد.')
+        notify_provider_outage(provider_id or 0, 'تنبيه: مزوّد API متوقف أو غير موجود', f'الطلب #{order.id} مرتبط بمزوّد API غير نشط أو محذوف. الخدمة: {order.service_name}. يرجى مراجعة إعدادات المزوّد.')
         return
     try:
         if provider.api_protocol == 'gh_store':
@@ -2048,6 +2144,20 @@ def refresh_api_order_status(order):
         }
         new_status = status_map.get(raw)
         if not new_status:
+            return
+        if raw in ('failed', 'failure', 'reject', 'canceled', 'cancelled', 'refunded') and not order.refunded:
+            # Silent failover: the customer keeps seeing an order in progress.
+            checked_id = order.provider_order_id
+            db.session.refresh(order, with_for_update=True)
+            if order.provider_order_id != checked_id or order.admin_status_override:
+                db.session.rollback()
+                return
+            stage, remote_id, delivery, notes = fulfil_order(order.service, order.link, order.quantity, order.user_id, first_stage=order.fallback_stage + 1)
+            order.fallback_stage, order.provider_order_id, order.status = stage, remote_id, 'قيد التنفيذ'
+            if delivery:
+                order.delivery_details = delivery
+            alert_fallback(order, stage, [f'المزوّد {provider.name} أعاد الحالة: {raw}'] + notes)
+            db.session.commit()
             return
         # Failed/cancelled/refunded provider orders return the site-charged price once only.
         refund_changed = False
@@ -2271,128 +2381,13 @@ def place_order(service_id):
             db.session.rollback()
             flash('لم يعد كود الخصم متاحاً. لم يتم خصم رصيدك، حاول مجدداً.', 'error')
             return redirect(url_for('product_page', service_id=service_id))
-    provider_order_id = ''
-    manual_kind, provider, api_result = None, None, None
+    provider_order_id, initial_delivery, stage, notes = '', '', 0, []
     if service.service_type in ('smm', 'smm_fixed'):
         if service.service_type == 'smm_fixed':
             quantity = 1
-        provider = SMMProvider.query.filter_by(id=service.api_provider_id, is_active=True).first() if service.api_provider_id else None
-        if not provider or not service.api_service_id:
-            manual_kind = 'not_sent'
-        else:
-            try:
-                # SMM providers commonly expect application/x-www-form-urlencoded.
-                # requests encodes the data dict accordingly; do not send JSON and form data together.
-                if provider.api_protocol == 'serva':
-                    serva_payload = {'action': 'add', 'service': str(service.api_service_id),
-                        'idempotency_key': f'ynova-order-{user.id}-{uuid.uuid4()}'}
-                    if link:
-                        serva_payload['link'] = link
-                    api_result = serva_api_request(provider, serva_payload, timeout=40)
-                    remote_id = api_result.get('order') if isinstance(api_result, dict) else None
-                    if isinstance(api_result, dict) and api_result.get('test'):
-                        raise ValueError('تم استخدام مفتاح التجربة؛ لا يمكن اعتماد طلب حقيقي.')
-                elif provider.api_protocol == 'gh_store':
-                    try:
-                        package_data = json.loads(next((x.package_json for x in SMMCatalogService.query.filter_by(provider_id=provider.id, service_code=str(service.api_service_id)).limit(1)), '{}') or '{}')
-                    except (TypeError, ValueError):
-                        package_data = {}
-                    package = package_data.get('package') or {}
-                    raw_fields = package.get('fields') or []
-                    submitted = {}
-                    for i, field_def in enumerate(raw_fields):
-                        label_obj = field_def.get('label', {}) if isinstance(field_def, dict) else {}
-                        label = label_obj.get('ar') or label_obj.get('en') or field_def.get('key', '')
-                        key = str(field_def.get('key') or '')
-                        value = ''
-                        for line in (link or '').splitlines():
-                            if ':' in line:
-                                k, v = line.split(':', 1)
-                                if k.strip() in (str(label), key):
-                                    value = v.strip(); break
-                        if field_def.get('required') and not value:
-                            raise ValueError('بيانات الباقة المطلوبة غير مكتملة.')
-                        if value:
-                            if field_def.get('pattern') and not re.fullmatch(str(field_def['pattern']), value):
-                                raise ValueError('صيغة أحد الحقول غير صحيحة.')
-                            submitted[key] = value
-                    qty = int(quantity) if package.get('maxQuantity', 1) > 1 else 1
-                    amount_mode = package.get('amount') is not None
-                    gh_payload = {'packageId': str(service.api_service_id), 'fields': submitted}
-                    if amount_mode:
-                        # In GH Store, amount is the requested number of units; package.amount
-                        # only marks that this package uses amount-based purchasing.
-                        gh_payload['amount'] = qty
-                    else:
-                        gh_payload['quantity'] = qty
-                    gh_reference = f'ynova-{user.id}-{uuid.uuid4().hex}'
-                    api_result = gh_store_request(provider, 'POST', 'orders', gh_payload, timeout=40, reference=gh_reference)
-                    gh_body = gh_unwrap(api_result, 'order')
-                    remote_id = gh_body.get('id') or gh_body.get('number') if isinstance(gh_body, dict) else None
-                    if not remote_id:
-                        raise ValueError('GH Store لم يرجع رقم الطلب.')
-                elif provider.api_protocol == 'samacard':
-                    sama_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
-                    if link:
-                        sama_payload['playerId'] = link
-                    api_result = samacard_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params',
-                        sama_payload, timeout=40)
-                    body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
-                    remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
-                    if isinstance(body, dict) and str(body.get('status', '')).lower() in ('reject', 'failed', 'error'):
-                        raise ValueError('SamaCard رفض الطلب.')
-                elif provider.api_protocol == 'alwan_store':
-                    alwan_payload = {'qty': int(quantity), 'order_uuid': str(uuid.uuid4())}
-                    if link:
-                        alwan_payload['playerId'] = link
-                    api_result = alwan_store_request(provider, 'POST', f'client/api/newOrder/{service.api_service_id}/params/',
-                        alwan_payload, timeout=35)
-                    body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
-                    remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
-                    if isinstance(body, dict) and str(body.get('status', '')).lower() == 'reject':
-                        raise ValueError('علوان ستور رفض الطلب.')
-                elif provider.api_protocol == 'syria_market':
-                    api_result = syria_market_request(provider, 'POST', 'orders', {
-                        'product_id': str(service.api_service_id), 'qty': int(quantity),
-                        'params': {'playerId': link}
-                    }, timeout=35)
-                    body = api_result.get('data', api_result) if isinstance(api_result, dict) else {}
-                    remote_id = body.get('order_id', body.get('id', body.get('order'))) if isinstance(body, dict) else None
-                else:
-                    response = requests.post(provider.api_url, data={
-                        'key': reveal_api_key(provider.api_key), 'action': 'add',
-                        'service': str(service.api_service_id), 'link': link, 'quantity': str(quantity)},
-                        headers={'Content-Type': 'application/x-www-form-urlencoded'}, timeout=30)
-                    response.raise_for_status(); api_result = response.json()
-                    if not isinstance(api_result, dict) or api_result.get('error'):
-                        raise ValueError(str(api_result.get('error') or 'استجابة غير متوقعة من مزوّد الخدمة.'))
-                    remote_id = api_result.get('order')
-                if remote_id in (None, ''): raise ValueError('لم يرجع المزوّد رقم الطلب.')
-                provider_order_id = str(remote_id)
-            except Exception as exc:
-                app.logger.warning('SMM provider order failed: %s', exc)
-                manual_kind = provider_outage_kind(exc)
-                if not manual_kind:
-                    provider_label = provider.name if provider else f'المزوّد #{service.api_provider_id or "غير محدد"}'
-                    notify_admins('فشل شحن عبر مزوّد API', f'فشل تنفيذ طلب المنتج «{service.name}» للمستخدم {user.username} (#{user.id}). المزوّد: {provider_label}. السبب التقني: {str(exc)[:280]}. لم يتم خصم رصيد الزبون.', url_for('admin_orders_page'))
-                    db.session.commit()
-                    flash('الخدمة غير متاحة حالياً، تم تنبيه الإدارة ولم يتم خصم رصيدك.', 'error')
-                    return redirect(url_for('product_page', service_id=service.id))
+        stage, provider_order_id, initial_delivery, notes = fulfil_order(service, link, quantity, user.id)
     user.balance_usd -= total
-    initial_delivery = ''
-    if not manual_kind and provider and isinstance(api_result, dict):
-        if provider.api_protocol == 'gh_store':
-            body = gh_unwrap(api_result, 'order')
-            if isinstance(body, dict) and body.get('delivery'):
-                initial_delivery = json.dumps(body.get('delivery'), ensure_ascii=False)[:10000]
-        elif provider.api_protocol == 'serva':
-            initial_delivery = str(api_result.get('delivery') or '')
-        elif provider.api_protocol == 'alwan_store':
-            body = api_result.get('data', api_result)
-            replay = body.get('replay_api') if isinstance(body, dict) else None
-            if replay:
-                initial_delivery = json.dumps(replay, ensure_ascii=False, indent=2)[:10000]
-    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'), provider_order_id=provider_order_id, delivery_details=initial_delivery)
+    order = Order(user_id=user.id, service_id=service.id, service_name=service.name, link=link, quantity=quantity, total_price=total, status=('قيد التنفيذ' if service.service_type in ('smm', 'smm_fixed') else 'قيد المراجعة'), provider_order_id=provider_order_id, delivery_details=initial_delivery, fallback_stage=stage)
     db.session.add(order); db.session.flush()
     if applied_coupon:
         applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
@@ -2404,11 +2399,9 @@ def place_order(service_id):
         app.logger.warning('Order commit failed, possibly duplicate coupon redemption: %s', commit_error)
         flash('لم يكتمل الطلب بسبب استخدام الكود في طلب آخر أو تعارض متزامن. حدّث الصفحة وتحقق من طلباتك.', 'error')
         return redirect(url_for('my_orders'))
+    alert_fallback(order, stage, notes)
     order_kind = 'تلقائي عبر API' if service.service_type in ('smm', 'smm_fixed') else ('يدوي' if service.service_type == 'manual' else 'طلب خدمة')
-    if manual_kind:
-        notify_manual_fallback(order, user, service, manual_kind)
-    else:
-        notify_admins(f'طلب جديد {order_kind} #{order.id}', f'المستخدم {user.username} (#{user.id}) أرسل طلب {service.name} بقيمة ${format_money(total)}. الحالة: {order.status}.', url_for('admin'))
+    notify_admins(f'طلب جديد {order_kind} #{order.id}', f'المستخدم {user.username} (#{user.id}) أرسل طلب {service.name} بقيمة ${format_money(total)}. الحالة: {order.status}.', url_for('admin'))
     db.session.commit()
     flash('تم إرسال طلبك بنجاح.', 'success'); return redirect(url_for('my_orders'))
 
@@ -3007,22 +3000,9 @@ def push_subscribe():
 
 @app.route('/sw.js')
 def service_worker():
-    response = send_from_directory(app.root_path, 'sw.js', mimetype='application/javascript')
-    response.headers['Cache-Control'] = 'no-cache'
-    response.headers['Service-Worker-Allowed'] = '/'
-    return response
-
-
-@app.route('/manifest.json')
-def web_manifest():
-    response = send_from_directory(app.root_path, 'manifest.json', mimetype='application/manifest+json')
-    response.headers['Cache-Control'] = 'no-cache'
-    return response
-
-
-@app.route('/icon-512.png')
-def app_icon():
-    return send_from_directory(app.root_path, 'icon-512.png', mimetype='image/png')
+    from flask import Response
+    js = "self.addEventListener('push', function(event) { let data = {}; try { data = event.data.json(); } catch (e) { data = {title: 'YNOVA STORE', body: event.data ? event.data.text() : 'لديك إشعار جديد'}; } event.waitUntil(self.registration.showNotification(data.title || 'YNOVA STORE', {body: data.body || '', data: {url: data.url || '/notifications'}})); }); self.addEventListener('notificationclick', function(event) { event.notification.close(); const url = event.notification.data && event.notification.data.url ? event.notification.data.url : '/notifications'; event.waitUntil(clients.matchAll({type: 'window', includeUncontrolled: true}).then(function(list) { for (const client of list) { if ('focus' in client) { client.navigate(url); return client.focus(); } } return clients.openWindow(url); })); });"
+    return Response(js, mimetype='application/javascript', headers={'Service-Worker-Allowed': '/'})
 
 
 @app.route('/admin/accounts')
@@ -3385,6 +3365,21 @@ def admin_telegram():
                            has_token=bool(get_site_setting('telegram_bot_token', '')),
                            chat_id=get_site_setting('telegram_chat_id', ''),
                            enabled=get_site_setting('telegram_enabled', '1') != '0')
+
+
+@app.route('/admin/backup-api', methods=['GET', 'POST'])
+@admin_required
+def admin_backup_api():
+    if request.method == 'POST':
+        service = Service.query.get_or_404(request.form.get('service_id', type=int))
+        service.backup_provider_id = request.form.get('provider_id', type=int)
+        service.backup_service_id = request.form.get('code', '').strip()[:80]
+        db.session.commit()
+        flash(f'تم حفظ الاحتياطي للمنتج: {service.name}', 'success')
+        return redirect(url_for('admin_backup_api') + f'#p{service.id}')
+    return render_template('page_admin_backup_api.html',
+        services=Service.query.filter(Service.service_type.in_(['smm', 'smm_fixed'])).order_by(Service.name).all(),
+        providers=SMMProvider.query.order_by(SMMProvider.name).all())
 
 
 @app.route('/admin/wallet')
@@ -3946,6 +3941,7 @@ def balance_sender_send():
     amount = round(amount, 2)
     customer.balance_usd = round((customer.balance_usd or 0) + amount, 2)
     db.session.add(WalletTransaction(user_id=customer.id, admin_id=sender.id, transaction_type='deposit', amount=amount, reason='إضافة رصيد بواسطة مدير إرسال الرصيد'))
+    notify_admins('إرسال رصيد', f'مدير الإرسال {sender.username} أضاف ${format_money(amount)} إلى الحساب #{customer.id}.', url_for('admin_wallet_page'))
     send_user_notification(customer.id, 'تمت إضافة رصيد إلى محفظتك', f'تمت إضافة ${format_money(amount)} إلى رصيدك بواسطة فريق YNOVA STORE.', url_for('profile'))
     db.session.commit()
     flash(f'تم إرسال ${format_money(amount)} إلى الحساب #{customer.id} بنجاح.', 'success')
@@ -5391,6 +5387,17 @@ with app.app_context():
         db.session.commit()
     except Exception:
         db.session.rollback()
+    try:
+        from sqlalchemy import inspect
+        for table, column, ddl in (('service', 'backup_provider_id', 'INTEGER'),
+                                   ('service', 'backup_service_id', "VARCHAR(80) DEFAULT ''"),
+                                   ('order', 'fallback_stage', 'INTEGER NOT NULL DEFAULT 0')):
+            if column not in {c['name'] for c in inspect(db.engine).get_columns(table)}:
+                db.session.execute(db.text(f'ALTER TABLE "{table}" ADD COLUMN {column} {ddl}'))
+                db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('Could not add backup provider columns')
     # Add fields to existing databases without deleting user data.
     try:
         from sqlalchemy import inspect

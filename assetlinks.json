@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.ynovastore.twa",
+        "sha256_cert_fingerprints": ["13:00:0D:CA:5D:2D:7E:88:8B:33:32:D2:D3:25:7C:7E:8E:C3:72:69:C8:3E:F4:AF:AB:2D:7A:35:40:32:C1:A6"]
+      }
+    }]

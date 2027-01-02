@@ -2,28 +2,52 @@
 {% block title %}من نحن والتواصل - YNOVA STORE{% endblock %}
 {% block content %}
 <style>
-.about-wrap{max-width:850px;margin:auto;padding:28px 16px 42px}.about-card{background:linear-gradient(145deg,#161f29,#131a22);border:1px solid #38424e;border-radius:26px;padding:24px;box-shadow:0 16px 45px rgba(0,0,0,.18)}.contact-card{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#1b2633;border:1px solid #364960;border-radius:18px;padding:16px;margin-top:12px}.contact-card a{white-space:nowrap;background:#16845b;color:white;padding:10px 15px;border-radius:12px;font-size:12px;font-weight:900}.contact-number{direction:ltr;display:block;font-weight:900;letter-spacing:.5px;color:#d3ddea;margin-top:5px}
-@media(max-width:520px){.contact-card{align-items:flex-start;flex-direction:column}.contact-card a{width:100%;text-align:center}}
+.yn-about{--card:#131b24;--soft:#1b2633;--line:#34445a;--ink:#f3f6fa;--sub:#b9c5d4;--acc:#7fb0ee;max-width:850px;margin:auto;padding:20px 14px 42px}
+body.light-theme .yn-about{--card:#fff;--soft:#f3f6fa;--line:#dbe3ec;--ink:#17222f;--sub:#516175;--acc:#2d64a6}
+.yn-about .about-card{background:var(--card)!important;border:1px solid var(--line);border-radius:26px;padding:20px}
+.yn-about h1,.yn-about h2,.yn-about .name,.yn-about .contact-number{color:var(--ink)!important;font-weight:900}
+.yn-about h1{font-size:24px;text-align:center}.yn-about h2{font-size:18px;margin:30px 0 6px}
+.yn-about p{color:var(--sub)!important;line-height:2;font-size:14px}
+.yn-about .tag{color:var(--acc)!important;text-align:center}
+.yn-about svg.art{display:block;width:100%;max-width:340px;margin:0 auto 14px;color:var(--acc)}
+.yn-about .services{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+.yn-about .services div{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:14px 6px;text-align:center;font-size:12px;font-weight:700;color:var(--ink)}
+.yn-about .services svg{display:block;width:34px;height:34px;margin:0 auto 8px;color:var(--acc)}
+.yn-about .contact-card{display:flex;align-items:center;justify-content:space-between;gap:14px;background:var(--soft);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:12px}
+.yn-about .contact-card a{background:#16845b;color:#fff!important;padding:10px 16px;border-radius:12px;font-size:12px;font-weight:900;text-align:center;white-space:nowrap}
+.yn-about .contact-number{direction:ltr;display:block;text-align:right;margin-top:4px}
+.yn-about .social{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px 16px;color:var(--ink)!important}
+.yn-about .note{margin-top:28px;border:1px solid var(--line);border-inline-start:4px solid var(--acc);border-radius:14px;padding:12px 14px}
+.yn-about .note p{margin:0;font-size:12px}
+@media(max-width:520px){.yn-about .contact-card{flex-direction:column;align-items:stretch}}
 </style>
-<div class="about-wrap" dir="rtl">
+<div class="yn-about" dir="rtl">
  <section class="about-card">
-  <div class="text-center mb-7"><div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600/20 border border-blue-400/30 text-blue-300 text-xl font-black">N</div><h1 class="text-2xl font-black text-white">من نحن - YNOVA STORE</h1><p class="text-sm text-blue-200 mt-2">متجرك للخدمات الرقمية في مكان واحد</p></div>
-  <p class="text-sm leading-8 text-slate-300">YNOVA STORE منصة رقمية لتسهيل الوصول إلى الخدمات الرقمية وشحن الألعاب والخدمات المرتبطة بمنصات التواصل والحسابات الرقمية. نعمل على جعل تجربة الطلب ومتابعته واضحة وسهلة، مع توفير قنوات مباشرة للتواصل عند وجود استفسار أو مشكلة.</p>
-  <div class="mt-7"><h2 class="text-lg font-black text-white mb-2">قنوات التواصل والدعم</h2><p class="text-xs leading-6 text-slate-400 mb-4">اختر جهة التواصل المناسبة لمشكلتك حتى تصل رسالتك إلى الشخص المختص.</p>
-   <div class="contact-card"><div><div class="font-bold text-white">مؤسس ومبرمج الموقع</div><span class="contact-number">+963 952 169 815</span></div><a href="https://wa.me/963952169815" target="_blank" rel="noopener">تواصل عبر واتساب</a></div>
-   <div class="contact-card"><div><div class="font-bold text-white">دعم الشحن والإبلاغ عن مشكلة</div><span class="contact-number">+963 984 727 823</span></div><a href="https://wa.me/963984727823" target="_blank" rel="noopener">تواصل عبر واتساب</a></div>
-   <div class="contact-card"><div><div class="font-bold text-white">الطلبات أو تسريع طلب أو الإبلاغ عن خطأ</div><span class="contact-number">+963 951 287 267</span></div><a href="https://wa.me/963951287267" target="_blank" rel="noopener">تواصل عبر واتساب</a></div>
+  <svg class="art" viewBox="0 0 320 170" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<circle cx="160" cy="85" r="78" fill="currentColor" fill-opacity=".08" stroke="none"/>
+<rect x="122" y="20" width="76" height="132" rx="14"/><path d="M148 32h24M140 70h40l-4 34h-32zM150 70v-6a10 10 0 0 1 20 0v6"/>
+<rect x="28" y="48" width="66" height="42" rx="18"/><path d="M45 69h14M52 62v14M74 66h.1M80 74h.1"/>
+<path d="M232 34h56a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8h-36l-16 12V42a8 8 0 0 1-4-8zM248 55h.1M262 55h.1M276 55h.1"/>
+<rect x="224" y="110" width="66" height="42" rx="8"/><path d="M224 123h66M234 139h16"/>
+<path d="M94 70h28M198 62h30M198 130h26" stroke-dasharray="2 8"/></svg>
+  <h1>من نحن - YNOVA STORE</h1><p class="tag">متجرك للخدمات الرقمية في مكان واحد</p>
+  <p>YNOVA STORE منصة رقمية لتسهيل الوصول إلى الخدمات الرقمية وشحن الألعاب والخدمات المرتبطة بمنصات التواصل والحسابات الرقمية. نعمل على جعل تجربة الطلب ومتابعته واضحة وسهلة، مع توفير قنوات مباشرة للتواصل عند وجود استفسار أو مشكلة.</p>
+  <div class="services"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12a4 4 0 0 1 4 4v3a3 3 0 0 1-5.5 1.5L15 15H9l-1.5 1.5A3 3 0 0 1 2 15v-3a4 4 0 0 1 4-4zM7 10v3M5.5 11.5h3"/></svg>شحن الألعاب</div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H9l-5 4zM8 10h8"/></svg>خدمات التواصل</div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg>الحسابات الرقمية</div></div>
+  <div class="mt-7"><h2>قنوات التواصل والدعم</h2><p>اختر جهة التواصل المناسبة لمشكلتك حتى تصل رسالتك إلى الشخص المختص.</p>
+   <div class="contact-card"><div><div class="name">مؤسس ومبرمج الموقع</div><span class="contact-number">+963 952 169 815</span></div><a href="https://wa.me/963952169815" target="_blank" rel="noopener">تواصل عبر واتساب</a></div>
+   <div class="contact-card"><div><div class="name">دعم الشحن والإبلاغ عن مشكلة</div><span class="contact-number">+963 984 727 823</span></div><a href="https://wa.me/963984727823" target="_blank" rel="noopener">تواصل عبر واتساب</a></div>
+   <div class="contact-card"><div><div class="name">الطلبات أو تسريع طلب أو الإبلاغ عن خطأ</div><span class="contact-number">+963 951 287 267</span></div><a href="https://wa.me/963951287267" target="_blank" rel="noopener">تواصل عبر واتساب</a></div>
   </div>
   <div class="mt-7">
-   <h2 class="text-lg font-black text-white mb-3">تابع YNOVA STORE</h2>
+   <h2>تابع YNOVA STORE</h2>
    <div class="flex flex-wrap gap-3">
-    {% if social_links.get('whatsapp') %}<a href="{{ social_links.get('whatsapp') }}" target="_blank" rel="noopener" aria-label="WhatsApp" class="flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-emerald-300"><span class="text-2xl">☏</span><span><b>واتساب</b>{% if social_usernames.get('whatsapp') %}<small class="block text-[11px] opacity-80">{{ social_usernames.get('whatsapp') }}</small>{% endif %}</span></a>{% endif %}
-    {% if social_links.get('facebook') %}<a href="{{ social_links.get('facebook') }}" target="_blank" rel="noopener" aria-label="Facebook" class="flex items-center gap-2 rounded-xl border border-blue-400/30 bg-blue-500/10 px-4 py-3 text-blue-300"><span class="text-2xl font-black">f</span><span><b>فيسبوك</b>{% if social_usernames.get('facebook') %}<small class="block text-[11px] opacity-80">{{ social_usernames.get('facebook') }}</small>{% endif %}</span></a>{% endif %}
-    {% if social_links.get('instagram') %}<a href="{{ social_links.get('instagram') }}" target="_blank" rel="noopener" aria-label="Instagram" class="flex items-center gap-2 rounded-xl border border-pink-400/30 bg-pink-500/10 px-4 py-3 text-pink-300"><span class="text-2xl">◎</span><span><b>إنستغرام</b>{% if social_usernames.get('instagram') %}<small class="block text-[11px] opacity-80">@{{ social_usernames.get('instagram').lstrip('@') }}</small>{% endif %}</span></a>{% endif %}
+    {% if social_links.get('whatsapp') %}<a href="{{ social_links.get('whatsapp') }}" target="_blank" rel="noopener" aria-label="WhatsApp" class="social"><span class="text-2xl">☏</span><span><b>واتساب</b>{% if social_usernames.get('whatsapp') %}<small class="block text-[11px] opacity-80">{{ social_usernames.get('whatsapp') }}</small>{% endif %}</span></a>{% endif %}
+    {% if social_links.get('facebook') %}<a href="{{ social_links.get('facebook') }}" target="_blank" rel="noopener" aria-label="Facebook" class="social"><span class="text-2xl font-black">f</span><span><b>فيسبوك</b>{% if social_usernames.get('facebook') %}<small class="block text-[11px] opacity-80">{{ social_usernames.get('facebook') }}</small>{% endif %}</span></a>{% endif %}
+    {% if social_links.get('instagram') %}<a href="{{ social_links.get('instagram') }}" target="_blank" rel="noopener" aria-label="Instagram" class="social"><span class="text-2xl">◎</span><span><b>إنستغرام</b>{% if social_usernames.get('instagram') %}<small class="block text-[11px] opacity-80">@{{ social_usernames.get('instagram').lstrip('@') }}</small>{% endif %}</span></a>{% endif %}
    </div>
    {% if not social_links.get('whatsapp') and not social_links.get('facebook') and not social_links.get('instagram') %}<p class="text-xs text-slate-500">سيتم عرض روابط حساباتنا هنا بعد إضافتها من لوحة الإدارة.</p>{% endif %}
   </div>
-  <div class="mt-7 rounded-2xl border border-blue-900/60 bg-blue-950/30 p-4 text-xs leading-7 text-blue-100">تنبيه أمني: لا تشارك كلمة مرور حسابك أو رموز التحقق مع أي شخص. عند الإبلاغ عن طلب، أرسل رقم الطلب ووصف المشكلة فقط.</div>
+  <div class="note"><p>تنبيه أمني: لا تشارك كلمة مرور حسابك أو رموز التحقق مع أي شخص. عند الإبلاغ عن طلب، أرسل رقم الطلب ووصف المشكلة فقط.</p></div>
  </section>
 </div>
 {% endblock %}

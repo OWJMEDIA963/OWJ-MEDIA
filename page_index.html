@@ -54,7 +54,16 @@
 
 </style>
 <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4 sm:space-y-6">
- <section class="yn-home-hero mb-5 overflow-hidden rounded-3xl border border-blue-400/15 bg-gradient-to-l from-slate-950 via-blue-950/40 to-slate-900 p-5 md:p-7">
+ <style>
+.yn-hero-box{background:#1a2635!important;border:1px solid #3d516b;border-radius:24px;box-shadow:0 10px 28px rgba(0,0,0,.38)}
+body.light-theme .yn-hero-box{background:#fff!important;border-color:#cfdbea;box-shadow:0 10px 28px rgba(30,60,100,.16)}
+.yn-hero-box h2{color:#fff!important}.yn-hero-box p{color:#b9c5d4!important}
+body.light-theme .yn-hero-box h2{color:#17222f!important}body.light-theme .yn-hero-box p{color:#516175!important}
+.yn-hero-box img{animation:ynFloat 3s ease-in-out infinite}
+@keyframes ynFloat{0%,100%{transform:translateY(0) rotate(0) scale(1)}50%{transform:translateY(-7px) rotate(-4deg) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.yn-hero-box img{animation:none}}
+</style>
+ <section class="yn-hero-box mb-5 p-5 md:p-7">
   <div class="flex items-center gap-4 md:gap-6"><div class="w-14 h-14 md:w-16 md:h-16 shrink-0 flex items-center justify-center"><img src="/assets/asset_ynova-logo.png" class="w-11 h-11 object-contain" alt="شعار YNOVA" width="320" height="320" loading="eager" decoding="async"></div><div class="min-w-0"><div class="text-[10px] md:text-xs tracking-[.22em] font-bold text-blue-300">NOVA DIGITAL MARKET</div><h2 class="text-lg md:text-2xl font-black mt-1">كل خدماتك الرقمية في مكان واحد</h2><p class="text-xs md:text-sm text-slate-400 mt-1">تجربة شراء واضحة، خدمات متنوعة، ودعم يتابع طلبك.</p></div></div>
 </section>
 
